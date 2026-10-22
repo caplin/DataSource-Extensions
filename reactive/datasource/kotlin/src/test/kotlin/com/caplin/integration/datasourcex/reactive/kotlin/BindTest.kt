@@ -760,4 +760,49 @@ class BindTest :
               mapOf("username" to "john/doe", "productPair" to "EUR/USD")
         }
       }
+
+      // Liberator substitutes an empty segment when the session's mapping data has no such key.
+      context("a %{application} object mapping beside %u") {
+        suspend fun bindSettings(): () -> Request? {
+          var captured: Request? = null
+          dataSource.bind(scope = backgroundScope) {
+            active {
+              json {
+                namespace(
+                    AntPatternNamespace(
+                        "/PRIVATE/{username}/{application}/USER/SETTINGS",
+                        setOf("username", "application"),
+                    ),
+                    {
+                      objectMappings = mapOf("username" to "%u", "application" to "%{application}")
+                    },
+                ) {
+                  captured = this
+                  MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
+                }
+              }
+            }
+          }
+          return { captured }
+        }
+
+        test("is exposed raw when named raw") {
+          val captured = bindSettings()
+
+          dataProviderCaptor.onRequest("/PRIVATE/user1/app%2F1/USER/SETTINGS")
+          delay(1.milliseconds)
+
+          captured()!!.pathVariables shouldBeEqual
+              mapOf("username" to "user1", "application" to "app%2F1")
+        }
+
+        test("binds with an empty application segment") {
+          val captured = bindSettings()
+
+          dataProviderCaptor.onRequest("/PRIVATE/user1//USER/SETTINGS")
+          delay(1.milliseconds)
+
+          captured()!!.pathVariables shouldBeEqual mapOf("username" to "user1", "application" to "")
+        }
+      }
     })

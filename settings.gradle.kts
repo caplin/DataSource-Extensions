@@ -3,21 +3,16 @@ dependencyResolutionManagement {
     mavenCentral()
     maven {
       url = uri("https://artifactory.caplin.com/artifactory/caplin-release")
-      credentials {
-        val artifactoryUsername: String? by settings
-        val artifactoryPassword: String? by settings
-        username =
-            checkNotNull(
-                artifactoryUsername ?: System.getenv("ARTIFACTORY_USERNAME"),
-            ) {
-              "Missing artifactoryUsername property or ARTIFACTORY_USERNAME environment variable"
-            }
-        password =
-            checkNotNull(
-                artifactoryPassword ?: System.getenv("ARTIFACTORY_PASSWORD"),
-            ) {
-              "Missing artifactoryPassword property or ARTIFACTORY_PASSWORD environment variable"
-            }
+      val artifactoryUsername: String? by settings
+      val artifactoryPassword: String? by settings
+      val username = artifactoryUsername ?: System.getenv("ARTIFACTORY_USERNAME")
+      val password = artifactoryPassword ?: System.getenv("ARTIFACTORY_PASSWORD")
+      // The repository is readable anonymously; credentials are sent only when given.
+      if (username != null && password != null) {
+        credentials {
+          this.username = username
+          this.password = password
+        }
       }
     }
   }
