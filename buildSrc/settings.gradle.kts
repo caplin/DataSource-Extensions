@@ -1,18 +1,27 @@
-// Only Caplin's Artifactory: do not add Maven Central or the Gradle Plugin Portal, so the build
-// works on CI runners that can reach only Caplin's hosts.
+// Public repositories by default; Caplin's Artifactory with the Gradle property `caplinProxy`, as in
+// the root build's settings.
 pluginManagement {
   repositories {
-    // Mirror for the Gradle Plugin Portal
-    maven { url = uri("https://artifactory.caplin.com/artifactory/gradle-plugins") }
-    // Mirror for Maven Central
-    maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
+    if (providers.gradleProperty("caplinProxy").isPresent) {
+      // Mirror for the Gradle Plugin Portal
+      maven { url = uri("https://artifactory.caplin.com/artifactory/gradle-plugins") }
+      // Mirror for Maven Central
+      maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
+    } else {
+      gradlePluginPortal()
+    }
   }
 }
 
 dependencyResolutionManagement {
   repositories {
-    maven { url = uri("https://artifactory.caplin.com/artifactory/gradle-plugins") }
-    maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
+    if (providers.gradleProperty("caplinProxy").isPresent) {
+      maven { url = uri("https://artifactory.caplin.com/artifactory/gradle-plugins") }
+      maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
+    } else {
+      mavenCentral()
+      gradlePluginPortal()
+    }
   }
   versionCatalogs {
     create("libs") {

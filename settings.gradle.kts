@@ -1,19 +1,28 @@
-// Only Caplin's Artifactory: do not add Maven Central or the Gradle Plugin Portal, so the build
-// works on CI runners that can reach only Caplin's hosts. Without this block Gradle would resolve
-// plugins from the Plugin Portal.
+// Public repositories by default, so the build works anywhere, GitHub's mirror included. With the
+// Gradle property `caplinProxy` (GitLab CI sets it) every plugin and dependency comes through
+// Caplin's
+// Artifactory instead, so the build works on CI runners that can reach only Caplin's hosts.
 pluginManagement {
   repositories {
-    // Mirror for the Gradle Plugin Portal
-    maven { url = uri("https://artifactory.caplin.com/artifactory/gradle-plugins") }
-    // Mirror for Maven Central
-    maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
+    if (providers.gradleProperty("caplinProxy").isPresent) {
+      // Mirror for the Gradle Plugin Portal
+      maven { url = uri("https://artifactory.caplin.com/artifactory/gradle-plugins") }
+      // Mirror for Maven Central
+      maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
+    } else {
+      gradlePluginPortal()
+    }
   }
 }
 
 dependencyResolutionManagement {
   repositories {
-    // Mirror for Maven Central
-    maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
+    if (providers.gradleProperty("caplinProxy").isPresent) {
+      // Mirror for Maven Central
+      maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
+    } else {
+      mavenCentral()
+    }
     maven {
       url = uri("https://artifactory.caplin.com/artifactory/caplin-release")
       val artifactoryUsername: String? by settings
