@@ -89,3 +89,18 @@ A `@DataMessageMapping("/subject/{var}")` — a `@MessageMapping` specialization
 
 **Ingress variable**:
 A handler parameter, marked `@IngressDestinationVariable`, filled from a Subject path variable — optionally from a Liberator token such as the user id or session id rather than a literal segment.
+
+## CI
+
+**Caplin proxy**:
+A Caplin-run service that fetches third-party dependencies on CI's behalf: Artifactory's remote repositories (npm, Maven, Gradle distributions, Docker images) and GitLab's dependency proxy.
+_Avoid_: mirror, cache, registry (when the Caplin-run fetcher is meant)
+
+**Proxy-clean**:
+Said of a repository whose CI fetches every dependency (packages, images, build tools) through a Caplin proxy, and reaches the internet directly only for named external services. The job that builds a CI image may fetch from the internet; the jobs that run on that image do not (runtime#927).
+_Avoid_: locked down
+_But_: proxy-clean is what a repository is. **Locked-down CI** is what the runners enforce.
+
+**Locked-down CI**:
+CI whose runners refuse outbound traffic except to an allow-list. The runners' owners enforce it, and a repository has to be proxy-clean before its pipelines survive it.
+_Avoid_: sandboxed CI, offline CI
