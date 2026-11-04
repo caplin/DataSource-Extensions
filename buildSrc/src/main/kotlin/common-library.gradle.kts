@@ -11,7 +11,7 @@ plugins {
   id("org.jetbrains.kotlinx.kover")
   id("org.jetbrains.kotlinx.binary-compatibility-validator")
   id("com.diffplug.spotless")
-  id("dokka-offline")
+  id("org.jetbrains.dokka")
   id("io.spring.dependency-management")
 }
 
@@ -54,6 +54,10 @@ tasks.test {
 dokka {
   dokkaSourceSets {
     configureEach {
+      jdkVersion.set(17)
+      externalDocumentationLinks.register("coroutines") {
+        url = uri("https://kotlinlang.org/api/kotlinx.coroutines/")
+      }
       sourceLink {
         localDirectory = rootDir
         remoteUrl.set(uri("https://github.com/caplin/DataSource-Extensions/tree/main"))

@@ -1,5 +1,5 @@
 plugins {
-  id("dokka-offline")
+  id("org.jetbrains.dokka")
 }
 
 dependencies {

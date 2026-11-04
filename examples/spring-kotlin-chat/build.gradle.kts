@@ -1,7 +1,7 @@
 plugins {
   kotlin("jvm")
   kotlin("plugin.spring")
-  id("dokka-offline")
+  id("org.jetbrains.dokka")
   id("com.diffplug.spotless")
   alias(libs.plugins.spring.boot)
   application
