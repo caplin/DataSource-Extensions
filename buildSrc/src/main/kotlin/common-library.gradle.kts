@@ -27,11 +27,19 @@ dependencyManagement {
 
 spotless {
     kotlin {
-        ktfmt(ktfmtVersion).kotlinlangStyle()
+        ktfmt(ktfmtVersion).kotlinlangStyle().configure {
+            it.setTrailingCommaManagementStrategy(
+                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE
+            )
+        }
         target("src/**/*.kt")
     }
     kotlinGradle {
-        ktfmt(ktfmtVersion).kotlinlangStyle()
+        ktfmt(ktfmtVersion).kotlinlangStyle().configure {
+            it.setTrailingCommaManagementStrategy(
+                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE
+            )
+        }
         target("*.gradle.kts")
     }
 }

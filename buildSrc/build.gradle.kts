@@ -21,6 +21,18 @@ dependencies {
 }
 
 spotless {
-    kotlinGradle { ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle() }
-    kotlin { ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle() }
+    kotlinGradle {
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure {
+            it.setTrailingCommaManagementStrategy(
+                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE
+            )
+        }
+    }
+    kotlin {
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure {
+            it.setTrailingCommaManagementStrategy(
+                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE
+            )
+        }
+    }
 }

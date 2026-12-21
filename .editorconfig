@@ -1,4 +1,4 @@
-# https://github.com/facebook/ktfmt/blob/main/docs/editorconfig/.editorconfig-kotlinlang
+# https://github.com/Kotlin/ktfmt/blob/main/docs/editorconfig/.editorconfig-kotlinlang
 
 [{*.kt,*.kts}]
 ij_kotlin_imports_layout = *,^
