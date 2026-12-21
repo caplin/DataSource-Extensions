@@ -251,25 +251,23 @@ private constructor(
     sl.connect()
     val connected = AtomicBoolean(true)
 
-    val state =
-        callbackFlow {
-              val listener =
-                  object : BaseConnectionListener() {
-                    override fun onConnectionStatusChange(event: ConnectionStatusEvent) {
-                      trySendBlocking(event).onFailure {
-                        if (it !is CancellationException)
-                            kLogger.error(it) { "Failed to send $event" }
-                        if (it != null) throw it
-                      }
-                    }
-                  }
-
-              sl.addConnectionListener(listener)
-              awaitClose { sl.removeConnectionListener(listener) }
+    val state = callbackFlow {
+      val listener =
+          object : BaseConnectionListener() {
+            override fun onConnectionStatusChange(event: ConnectionStatusEvent) {
+              trySendBlocking(event).onFailure {
+                if (it !is CancellationException) kLogger.error(it) { "Failed to send $event" }
+                if (it != null) throw it
+              }
             }
-            .onStart { emit(sl.connectionCurrentState.connectionStatus) }
-            .distinctUntilChanged()
-            .shareIn(scope, Lazily, 1)
+          }
+
+      sl.addConnectionListener(listener)
+      awaitClose { sl.removeConnectionListener(listener) }
+    }
+        .onStart { emit(sl.connectionCurrentState.connectionStatus) }
+        .distinctUntilChanged()
+        .shareIn(scope, Lazily, 1)
 
     return object : StreamLinkConnection, StreamLink by sl {
 

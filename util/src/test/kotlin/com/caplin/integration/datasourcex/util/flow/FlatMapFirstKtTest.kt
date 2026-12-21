@@ -48,9 +48,9 @@ class FlatMapFirstKtTest :
             .test { awaitError().shouldBeInstanceOf<IllegalArgumentException>() }
 
         flow {
-              emit("A")
-              throw IllegalArgumentException()
-            }
+          emit("A")
+          throw IllegalArgumentException()
+        }
             .flatMapFirst { first, upstream -> upstream.map { first + it } }
             .test { awaitError().shouldBeInstanceOf<IllegalArgumentException>() }
       }

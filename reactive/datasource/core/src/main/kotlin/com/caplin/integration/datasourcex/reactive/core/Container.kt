@@ -45,60 +45,58 @@ internal class Container<T : Any>(
     @JvmInline value class Completed(val throwable: Throwable? = null) : ContainerState<Nothing>
   }
 
-  private val containerState: Flow<ContainerState<T>> =
-      flow {
-            logger.info { "Creating container $containerPath" }
-            emit(ContainerState.Initialising)
-            var rows = persistentMapOf<String, MutableStateFlow<T>>()
+  private val containerState: Flow<ContainerState<T>> = flow {
+    logger.info { "Creating container $containerPath" }
+    emit(ContainerState.Initialising)
+    var rows = persistentMapOf<String, MutableStateFlow<T>>()
 
-            supplier(containerPath)
-                .onStart { emit(ContainerEvent.Bulk(emptyList())) }
-                .bufferingDebounce(config.structureDebounce)
-                .collect { containerEvents ->
-                  rows =
-                      rows.mutate { mutableRows ->
-                        fun handleEvent(event: ContainerEvent.RowEvent<T>) {
-                          val rowPath =
-                              "$containerPath${config.rowPathSuffix}/${URLEncoder.encode(event.key, Charsets.UTF_8)}"
-                          when (event) {
-                            is ContainerEvent.RowEvent.Remove -> mutableRows.remove(rowPath)
-                            is ContainerEvent.RowEvent.Upsert ->
-                                mutableRows[rowPath]?.let { it.value = event.value }
-                                    ?: run { mutableRows[rowPath] = MutableStateFlow(event.value) }
-                          }
-                        }
+    supplier(containerPath)
+        .onStart { emit(ContainerEvent.Bulk(emptyList())) }
+        .bufferingDebounce(config.structureDebounce)
+        .collect { containerEvents ->
+          rows = rows.mutate { mutableRows ->
+            fun handleEvent(event: ContainerEvent.RowEvent<T>) {
+              val rowPath =
+                  "$containerPath${config.rowPathSuffix}/${URLEncoder.encode(event.key, Charsets.UTF_8)}"
+              when (event) {
+                is ContainerEvent.RowEvent.Remove -> mutableRows.remove(rowPath)
+                is ContainerEvent.RowEvent.Upsert ->
+                    mutableRows[rowPath]?.let { it.value = event.value }
+                        ?: run { mutableRows[rowPath] = MutableStateFlow(event.value) }
+              }
+            }
 
-                        containerEvents.forEach { event ->
-                          when (event) {
-                            is ContainerEvent.Bulk -> event.events.forEach(::handleEvent)
-                            is ContainerEvent.RowEvent<T> -> handleEvent(event)
-                          }
-                        }
-                      }
-
-                  emit(ContainerState.Content(rows))
-                }
-            emit(ContainerState.Content(emptyMap()))
-          }
-          .distinctUntilChanged()
-          .onCompletion {
-            if (it == null) {
-              logger.info { "Completing container $containerPath" }
-              emit(ContainerState.Completed())
-            } else if (it is CancellationException) {
-              logger.info { "Cancelling container $containerPath" }
+            containerEvents.forEach { event ->
+              when (event) {
+                is ContainerEvent.Bulk -> event.events.forEach(::handleEvent)
+                is ContainerEvent.RowEvent<T> -> handleEvent(event)
+              }
             }
           }
-          .catch { e ->
-            logger.warn(e) { "Unhandled exception in container $containerPath" }
-            emit(ContainerState.Completed(e))
-          }
-          .shareIn(
-              scope = scope,
-              started = SharingStarted.WhileSubscribed(0, 0),
-              replay = 1,
-          )
-          .takeWhile { it !is ContainerState.Completed }
+
+          emit(ContainerState.Content(rows))
+        }
+    emit(ContainerState.Content(emptyMap()))
+  }
+      .distinctUntilChanged()
+      .onCompletion {
+        if (it == null) {
+          logger.info { "Completing container $containerPath" }
+          emit(ContainerState.Completed())
+        } else if (it is CancellationException) {
+          logger.info { "Cancelling container $containerPath" }
+        }
+      }
+      .catch { e ->
+        logger.warn(e) { "Unhandled exception in container $containerPath" }
+        emit(ContainerState.Completed(e))
+      }
+      .shareIn(
+          scope = scope,
+          started = SharingStarted.WhileSubscribed(0, 0),
+          replay = 1,
+      )
+      .takeWhile { it !is ContainerState.Completed }
 
   val containerEventsFlow: Flow<List<InternalContainerEvent>> = flow {
     var previousRows: Set<String>?

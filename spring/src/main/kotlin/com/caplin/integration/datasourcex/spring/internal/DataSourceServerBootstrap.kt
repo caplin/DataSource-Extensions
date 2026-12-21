@@ -162,32 +162,31 @@ internal class DataSourceServerBootstrap(
 
           when (dataSourceRequestType) {
             is RequestType.Channel -> {
-              fun <I : Any> createFlow(path: String, receiveFlow: Flow<Any>): Flow<I> =
-                  flow {
-                        val sendFlow = AtomicReference<Flow<I>>()
-                        val route = routeMatcher.parseRoute(path)
-                        handleMessage(
-                                MessageBuilder.createMessage(
-                                    receiveFlow,
-                                    createHeaders(route, dataSourceRequestType, sendFlow),
-                                )
-                            )
-                            .awaitSingleOrNull()
+              fun <I : Any> createFlow(path: String, receiveFlow: Flow<Any>): Flow<I> = flow {
+                val sendFlow = AtomicReference<Flow<I>>()
+                val route = routeMatcher.parseRoute(path)
+                handleMessage(
+                        MessageBuilder.createMessage(
+                            receiveFlow,
+                            createHeaders(route, dataSourceRequestType, sendFlow),
+                        )
+                    )
+                    .awaitSingleOrNull()
 
-                        @Suppress("UNCHECKED_CAST")
-                        if (dataSourceRequestType.fireAndForget) emit(fireAndForgetOkResponse as I)
-                        else emitAll(sendFlow.get())
-                      }
-                      .onStart {
-                        logger.info {
-                          "$path matching ${destinationMessageCondition.patterns} started"
-                        }
-                      }
-                      .onCompletion {
-                        logger.info {
-                          "$path matching ${destinationMessageCondition.patterns} completed"
-                        }
-                      }
+                @Suppress("UNCHECKED_CAST")
+                if (dataSourceRequestType.fireAndForget) emit(fireAndForgetOkResponse as I)
+                else emitAll(sendFlow.get())
+              }
+                  .onStart {
+                    logger.info {
+                      "$path matching ${destinationMessageCondition.patterns} started"
+                    }
+                  }
+                  .onCompletion {
+                    logger.info {
+                      "$path matching ${destinationMessageCondition.patterns} completed"
+                    }
+                  }
 
               when (val type = dataSourceRequestType.type) {
                 RequestType.Channel.ObjectType.JSON -> {
@@ -235,31 +234,30 @@ internal class DataSourceServerBootstrap(
             }
 
             is RequestType.Stream -> {
-              fun <I : Any> createFlow(path: String) =
-                  flow {
-                        val sendFlow = AtomicReference<Flow<I>>()
-                        val route = routeMatcher.parseRoute(path)
-                        handleMessage(
-                                MessageBuilder.createMessage(
-                                    emptyPayload,
-                                    createHeaders(route, dataSourceRequestType, sendFlow),
-                                )
-                            )
-                            .awaitSingleOrNull()
+              fun <I : Any> createFlow(path: String) = flow {
+                val sendFlow = AtomicReference<Flow<I>>()
+                val route = routeMatcher.parseRoute(path)
+                handleMessage(
+                        MessageBuilder.createMessage(
+                            emptyPayload,
+                            createHeaders(route, dataSourceRequestType, sendFlow),
+                        )
+                    )
+                    .awaitSingleOrNull()
 
-                        emitAll(sendFlow.get())
-                        if (dataSourceRequestType is RequestType.Stream.Static) awaitCancellation()
-                      }
-                      .onStart {
-                        logger.info {
-                          "$path matching ${destinationMessageCondition.patterns} started"
-                        }
-                      }
-                      .onCompletion {
-                        logger.info {
-                          "$path matching ${destinationMessageCondition.patterns} completed"
-                        }
-                      }
+                emitAll(sendFlow.get())
+                if (dataSourceRequestType is RequestType.Stream.Static) awaitCancellation()
+              }
+                  .onStart {
+                    logger.info {
+                      "$path matching ${destinationMessageCondition.patterns} started"
+                    }
+                  }
+                  .onCompletion {
+                    logger.info {
+                      "$path matching ${destinationMessageCondition.patterns} completed"
+                    }
+                  }
 
               when (val type = dataSourceRequestType.type) {
                 RequestType.Stream.ObjectType.MAPPING ->

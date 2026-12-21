@@ -84,23 +84,22 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
         }
   }
 
-  override fun valueFlow(key: K): Flow<V?> =
-      flow {
-            var highest = Long.MIN_VALUE
-            signal
-                .onSubscription {
-                  val initial = withContext(dispatcher) { readThrough(key) }
-                  highest = initial?.version ?: Long.MIN_VALUE
-                  this@flow.emit(initial?.valueOrNull())
-                }
-                .collect { event ->
-                  if (event.key == key && event.version > highest) {
-                    highest = event.version
-                    this@flow.emit(event.toEntry().valueOrNull())
-                  }
-                }
+  override fun valueFlow(key: K): Flow<V?> = flow {
+    var highest = Long.MIN_VALUE
+    signal
+        .onSubscription {
+          val initial = withContext(dispatcher) { readThrough(key) }
+          highest = initial?.version ?: Long.MIN_VALUE
+          this@flow.emit(initial?.valueOrNull())
+        }
+        .collect { event ->
+          if (event.key == key && event.version > highest) {
+            highest = event.version
+            this@flow.emit(event.toEntry().valueOrNull())
           }
-          .distinctUntilChanged()
+        }
+  }
+      .distinctUntilChanged()
 }
 
 private fun <V> CacheEntry<V>.valueOrNull(): V? =

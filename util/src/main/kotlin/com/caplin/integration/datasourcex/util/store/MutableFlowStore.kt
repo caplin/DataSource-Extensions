@@ -81,11 +81,10 @@ internal class MutableFlowStoreImpl<K : Any, V : Any, T>(
     val versions = writer.writeAll(from, ctx)
     // Build the deltas eagerly, before commit, so a writer that omits a key fails the transaction
     // here rather than throwing from the post-commit callback after the writes are durable.
-    val deltas =
-        from.map { (key, value) ->
-          val version = versions[key] ?: error("writeAll returned no version for key $key")
-          VersionedMapEvent.Upsert(key, value, version)
-        }
+    val deltas = from.map { (key, value) ->
+      val version = versions[key] ?: error("writeAll returned no version for key $key")
+      VersionedMapEvent.Upsert(key, value, version)
+    }
     ctx.onCommitEnd { deltas.forEach(::publish) }
   }
 

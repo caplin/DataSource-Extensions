@@ -300,10 +300,9 @@ internal open class DataSourceMessageHandler :
       val destination = getDestination(message)
       checkNotNull(destination) { "Missing destination header" }
       val vars = routeMatcher.matchAndExtract(pattern, destination)
-      val decodedVars =
-          vars?.mapValues {
-            URLDecoder.decode(it.value, DataSourceServerBootstrap.bootstrapCharset)
-          }
+      val decodedVars = vars?.mapValues {
+        URLDecoder.decode(it.value, DataSourceServerBootstrap.bootstrapCharset)
+      }
       if (!CollectionUtils.isEmpty(vars)) {
         val mha = MessageHeaderAccessor.getAccessor(message, MessageHeaderAccessor::class.java)
         Assert.state(mha != null && mha.isMutable, "Mutable MessageHeaderAccessor required")

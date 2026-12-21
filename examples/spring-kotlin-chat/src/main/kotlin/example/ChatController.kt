@@ -46,12 +46,11 @@ class ChatController(
    * @see RoomInfo
    */
   @MessageMapping("/info/{roomId}")
-  fun info(@DestinationVariable roomId: String): Flow<RoomInfo> =
-      callbackFlow {
-            val handle = chatService.addInfoListener(roomId) { trySendBlocking(it) }
-            awaitClose { chatService.removeInfoListener(handle) }
-          }
-          .map { RoomInfo(it.messageCount, it.uniqueUsersCount) }
+  fun info(@DestinationVariable roomId: String): Flow<RoomInfo> = callbackFlow {
+    val handle = chatService.addInfoListener(roomId) { trySendBlocking(it) }
+    awaitClose { chatService.removeInfoListener(handle) }
+  }
+      .map { RoomInfo(it.messageCount, it.uniqueUsersCount) }
 
   /**
    * Returns the message for the requested [roomId] and [messageId].
@@ -74,20 +73,19 @@ class ChatController(
    * @see Message
    */
   @MessageMapping("/tail/{roomId}")
-  fun tail(@DestinationVariable roomId: String): Flow<List<Message>> =
-      callbackFlow {
-            val handle = chatService.addMessageListener(roomId) { trySendBlocking(it) }
-            awaitClose { chatService.removeMessageListener(handle) }
-          }
-          .map { messageIds ->
-            messageIds
-                .asFlow()
-                .map { messageId -> chatService.getMessage(roomId, messageId).await() }
-                .map { Message(it.userId, it.message, it.timestamp) }
-                .toList()
-          }
-          .scan(emptyList<Message>()) { emitted, toEmit -> (emitted + toEmit).takeLast(10) }
-          .drop(1)
+  fun tail(@DestinationVariable roomId: String): Flow<List<Message>> = callbackFlow {
+    val handle = chatService.addMessageListener(roomId) { trySendBlocking(it) }
+    awaitClose { chatService.removeMessageListener(handle) }
+  }
+      .map { messageIds ->
+        messageIds
+            .asFlow()
+            .map { messageId -> chatService.getMessage(roomId, messageId).await() }
+            .map { Message(it.userId, it.message, it.timestamp) }
+            .toList()
+      }
+      .scan(emptyList<Message>()) { emitted, toEmit -> (emitted + toEmit).takeLast(10) }
+      .drop(1)
 
   /**
    * Posts a message to a room and responds with the created message's ID. The [userId] is extracted

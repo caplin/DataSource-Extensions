@@ -52,35 +52,31 @@ fun Fory.registerDataSourceSerializers(preserveExceptionTypes: Boolean = false):
 fun Fory.registerPersistentCollectionSerializers(): Fory = apply {
   // Register concrete serializers for the internal PersistentMap implementations
   runCatching {
-        Class.forName(
-            "kotlinx.collections.immutable.implementations.immutableMap.PersistentHashMap"
-        )
-      }
+    Class.forName("kotlinx.collections.immutable.implementations.immutableMap.PersistentHashMap")
+  }
       .getOrNull()
       ?.let { registerSerializer(it, PersistentHashMapSerializer::class.java) }
 
   runCatching {
-        Class.forName(
-            "kotlinx.collections.immutable.implementations.persistentOrderedMap.PersistentOrderedMap"
-        )
-      }
+    Class.forName(
+        "kotlinx.collections.immutable.implementations.persistentOrderedMap.PersistentOrderedMap"
+    )
+  }
       .getOrNull()
       ?.let { registerSerializer(it, PersistentOrderedMapSerializer::class.java) }
 
   // Register concrete serializers for the internal PersistentSet implementations
   runCatching {
-        Class.forName(
-            "kotlinx.collections.immutable.implementations.immutableSet.PersistentHashSet"
-        )
-      }
+    Class.forName("kotlinx.collections.immutable.implementations.immutableSet.PersistentHashSet")
+  }
       .getOrNull()
       ?.let { registerSerializer(it, PersistentHashSetSerializer::class.java) }
 
   runCatching {
-        Class.forName(
-            "kotlinx.collections.immutable.implementations.persistentOrderedSet.PersistentOrderedSet"
-        )
-      }
+    Class.forName(
+        "kotlinx.collections.immutable.implementations.persistentOrderedSet.PersistentOrderedSet"
+    )
+  }
       .getOrNull()
       ?.let { registerSerializer(it, PersistentOrderedSetSerializer::class.java) }
 

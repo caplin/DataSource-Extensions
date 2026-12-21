@@ -127,18 +127,17 @@ fun Flow<*>.materializeUnboxed(): Flow<Any?> = flow {
  * with [materializeUnboxed], so must know what type to cast updates to.
  */
 @DelicateCoroutinesApi
-fun <T> Flow<Any?>.dematerializeUnboxed(): Flow<T> =
-    transformWhile { valueOrCompletion ->
-          when (valueOrCompletion) {
-            is Completion -> {
-              valueOrCompletion.throwable?.let { throw it }
-              false
-            }
+fun <T> Flow<Any?>.dematerializeUnboxed(): Flow<T> = transformWhile { valueOrCompletion ->
+  when (valueOrCompletion) {
+    is Completion -> {
+      valueOrCompletion.throwable?.let { throw it }
+      false
+    }
 
-            else -> {
-              emit(valueOrCompletion)
-              true
-            }
-          }
-        }
-        .cast()
+    else -> {
+      emit(valueOrCompletion)
+      true
+    }
+  }
+}
+    .cast()

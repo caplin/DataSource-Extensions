@@ -17,9 +17,9 @@ class ValueOrCompletionTest :
     FunSpec({
       test("Naturally completing materialize unboxed") {
         flow {
-              emit("a")
-              emit("b")
-            }
+          emit("a")
+          emit("b")
+        }
             .materializeUnboxed()
             .test {
               awaitItem().shouldNotBeNull() shouldBeEqual "a"
@@ -31,10 +31,10 @@ class ValueOrCompletionTest :
 
       test("Throw completing materialize unboxed") {
         flow {
-              emit("a")
-              emit("b")
-              error("aah")
-            }
+          emit("a")
+          emit("b")
+          error("aah")
+        }
             .materializeUnboxed()
             .test {
               awaitItem().shouldNotBeNull() shouldBeEqual "a"
@@ -49,10 +49,10 @@ class ValueOrCompletionTest :
 
       test("Downstream cancel completing materialize unboxed") {
         flow {
-              emit("a")
-              emit("b")
-              awaitCancellation()
-            }
+          emit("a")
+          emit("b")
+          awaitCancellation()
+        }
             .materializeUnboxed()
             .test {
               awaitItem().shouldNotBeNull() shouldBeEqual "a"
@@ -63,9 +63,9 @@ class ValueOrCompletionTest :
 
       test("Naturally completing unboxed") {
         flow {
-              emit("a")
-              emit("b")
-            }
+          emit("a")
+          emit("b")
+        }
             .materializeUnboxed()
             .dematerializeUnboxed<String>()
             .test {
@@ -77,10 +77,10 @@ class ValueOrCompletionTest :
 
       test("Throw completing unboxed") {
         flow {
-              emit("a")
-              emit("b")
-              error("aah")
-            }
+          emit("a")
+          emit("b")
+          error("aah")
+        }
             .materializeUnboxed()
             .dematerializeUnboxed<String>()
             .test {
@@ -92,9 +92,9 @@ class ValueOrCompletionTest :
 
       test("Naturally completing materialize boxed") {
         flow {
-              emit("a")
-              emit("b")
-            }
+          emit("a")
+          emit("b")
+        }
             .materialize()
             .test {
               awaitItem() shouldBeEqual Value("a")
@@ -106,10 +106,10 @@ class ValueOrCompletionTest :
 
       test("Throw completing materialize boxed") {
         flow {
-              emit("a")
-              emit("b")
-              error("aah")
-            }
+          emit("a")
+          emit("b")
+          error("aah")
+        }
             .materialize()
             .test {
               awaitItem() shouldBeEqual Value("a")
@@ -124,10 +124,10 @@ class ValueOrCompletionTest :
 
       test("Downstream cancel completing materialize boxed") {
         flow {
-              emit("a")
-              emit("b")
-              awaitCancellation()
-            }
+          emit("a")
+          emit("b")
+          awaitCancellation()
+        }
             .materialize()
             .test {
               awaitItem() shouldBeEqual Value("a")
@@ -138,9 +138,9 @@ class ValueOrCompletionTest :
 
       test("Naturally completing boxed") {
         flow {
-              emit("a")
-              emit("b")
-            }
+          emit("a")
+          emit("b")
+        }
             .materialize()
             .dematerialize()
             .test {
@@ -152,10 +152,10 @@ class ValueOrCompletionTest :
 
       test("Throw completing boxed") {
         flow {
-              emit("a")
-              emit("b")
-              error { "aah" }
-            }
+          emit("a")
+          emit("b")
+          error { "aah" }
+        }
             .materialize()
             .dematerialize()
             .test {

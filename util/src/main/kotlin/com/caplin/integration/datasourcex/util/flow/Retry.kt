@@ -22,12 +22,12 @@ fun <T> Flow<T>.retryWithExponentialBackoff(
     var nextDelay = minMillis
     emitAll(
         retry {
-              if (onRetry(it, nextDelay)) {
-                delay(nextDelay)
-                nextDelay = minOf(maxMillis, nextDelay * 2)
-                true
-              } else false
-            }
+          if (onRetry(it, nextDelay)) {
+            delay(nextDelay)
+            nextDelay = minOf(maxMillis, nextDelay * 2)
+            true
+          } else false
+        }
             .onEach { nextDelay = minMillis }
     )
   }

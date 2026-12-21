@@ -275,24 +275,23 @@ private class FlowMapImpl<K : Any, V : Any>(initialMap: PersistentMap<K, V>) :
     }
   }
 
-  override fun valueFlow(key: K): Flow<V?> =
-      flow {
-            var first = true
-            signal.collect { flowMapEvent ->
-              if (first) {
-                first = false
-                emit(flowMapEvent.map[key])
-              } else {
-                for (event in flowMapEvent.events) {
-                  if (event.key == key) {
-                    emit(event.newValue)
-                    break
-                  }
-                }
-              }
-            }
+  override fun valueFlow(key: K): Flow<V?> = flow {
+    var first = true
+    signal.collect { flowMapEvent ->
+      if (first) {
+        first = false
+        emit(flowMapEvent.map[key])
+      } else {
+        for (event in flowMapEvent.events) {
+          if (event.key == key) {
+            emit(event.newValue)
+            break
           }
-          .distinctUntilChanged()
+        }
+      }
+    }
+  }
+      .distinctUntilChanged()
 
   override fun put(key: K, value: V): V? =
       synchronized(writeLock) {
@@ -338,11 +337,10 @@ private class FlowMapImpl<K : Any, V : Any>(initialMap: PersistentMap<K, V>) :
   override fun putAll(from: Map<out K, V>) =
       synchronized(writeLock) {
         val cur = currentMap
-        val events =
-            from.mapNotNull { (key, newValue) ->
-              val oldValue = cur[key]
-              if (newValue != oldValue) Upsert(key, oldValue, newValue) else null
-            }
+        val events = from.mapNotNull { (key, newValue) ->
+          val oldValue = cur[key]
+          if (newValue != oldValue) Upsert(key, oldValue, newValue) else null
+        }
         if (events.isEmpty()) return@synchronized
         val next = cur.putAll(from)
         currentMap = next
