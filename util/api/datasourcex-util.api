@@ -636,6 +636,7 @@ public final class com/caplin/integration/datasourcex/util/store/FlowStoreKt {
 
 public abstract interface class com/caplin/integration/datasourcex/util/store/MutableFlowStore : com/caplin/integration/datasourcex/util/store/FlowStore {
 	public abstract fun get (Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+	public synthetic fun getAsync ()Lcom/caplin/integration/datasourcex/util/store/AsyncFlowStore;
 	public abstract fun getAsync ()Lcom/caplin/integration/datasourcex/util/store/AsyncMutableFlowStore;
 	public abstract fun put (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V
 	public abstract fun putAll (Ljava/util/Map;Ljava/lang/Object;)V

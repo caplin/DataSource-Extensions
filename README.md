@@ -1,12 +1,13 @@
 # Extensions for DataSource
 
-Requires Kotlin 2.2 or later and JDK 17 or later.
+Requires Kotlin 2.4 or later and JDK 17 or later.
 
 ## Compatibility
 
 | Library version | Branch              | Spring Boot | Default JSON binding                                                                                          | Kotlin  |
 |------------------|---------------------|-------------|---------------------------------------------------------------------------------------------------------------|---------|
-| `3.x`            | `main`              | 4.0.x       | Jackson 3 (Jackson 2 available via [`spring-boot-jackson2`](https://docs.spring.io/spring-boot/reference/features/json.html)) | 2.2.21+ |
+| `3.4+`           | `main`              | 4.2.x       | Jackson 3 (Jackson 2 available via [`spring-boot-jackson2`](https://docs.spring.io/spring-boot/reference/features/json.html)) | 2.4.21+ |
+| `3.0`–`3.3`      |                     | 4.0.x       | Jackson 3 (Jackson 2 available via [`spring-boot-jackson2`](https://docs.spring.io/spring-boot/reference/features/json.html)) | 2.2.21+ |
 
 Upgrading from `2.x` (Spring Boot 3.5) to `3.x` (Spring Boot 4.0)? See the
 [migration guide](./MIGRATION.md).
