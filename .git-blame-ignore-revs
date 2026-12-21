@@ -1,0 +1,5 @@
+# Formatting-only commits, which git blame skips (git config blame.ignoreRevsFile .git-blame-ignore-revs).
+# Spotless 8.12 and ktfmt 0.64
+607fcf61b75032b18df6943fbbb812010202b2a2
+# ktfmt kotlinlang style
+2546283436f986b28f16509a0bfe8a6aa0e39ae6
