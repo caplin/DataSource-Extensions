@@ -50,7 +50,7 @@ stages:
 
 build_libraries:
   stage: build
-  image: ${CAPLIN_DOCKERHUB_PROXY}/eclipse-temurin:17-jdk
+  image: registry.access.redhat.com/ubi9/openjdk-17
   script:
     - ./gradlew --console=colored classes
   cache:
@@ -63,7 +63,7 @@ build_libraries:
 
 test_libraries:
   stage: test
-  image: ${CAPLIN_DOCKERHUB_PROXY}/eclipse-temurin:17-jdk
+  image: registry.access.redhat.com/ubi9/openjdk-17
   script:
     - ./gradlew --console=colored --continue check koverXmlReport
   cache:
@@ -81,7 +81,7 @@ test_libraries:
 
 publish_libraries:
   stage: publish
-  image: ${CAPLIN_DOCKERHUB_PROXY}/eclipse-temurin:17-jdk
+  image: registry.access.redhat.com/ubi9/openjdk-17
   script:
     - ./gradlew --console=colored --no-configuration-cache publishAllPublicationsToArtifactoryRepository
   cache:
@@ -99,7 +99,7 @@ publish_libraries:
 # SONATYPE_GPG_KEY_BASE64 is a file variable holding the base64-encoded armoured private key.
 publish_maven_central:
   stage: publish
-  image: ${CAPLIN_DOCKERHUB_PROXY}/eclipse-temurin:17-jdk
+  image: registry.access.redhat.com/ubi9/openjdk-17
   variables:
     # The key that published every release up to 3.1.0; SONATYPE_GPG_KEY_ID overrides it.
     ORG_GRADLE_PROJECT_signingInMemoryKeyId: "BD2A1230"
