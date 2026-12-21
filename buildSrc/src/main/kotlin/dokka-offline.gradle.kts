@@ -1,4 +1,4 @@
-// Dokka without the network, so the docs build on CI runners that can reach only Caplin's hosts.
+// Dokka without the network, so the docs build on runners without internet access.
 // The links to the JDK, the Kotlin standard library and kotlinx.coroutines stay: Dokka reads their
 // package-lists from gradle/dokka, copies of what those sites serve, instead of fetching them.
 // Refresh a copy from its site when its library's API changes in a way the docs should link to:

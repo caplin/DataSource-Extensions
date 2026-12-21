@@ -5,19 +5,17 @@ default:
     # second JVM, so a build that runs long enough is OOMKilled. Compile in the Gradle daemon
     # instead of forking that second JVM, and cap it to leave room for the test JVMs.
     # GRADLE_USER_HOME properties override the project's, so this stays out of local builds.
-    # caplinProxy takes every plugin and dependency through Caplin's Artifactory (settings.gradle.kts),
-    # so CI runs on runners that can reach only Caplin's hosts. Without it, as on GitHub, the build
-    # uses the public repositories.
+    # CI has no internet access. Take Maven Central, the Gradle Plugin Portal and the Gradle
+    # distribution from mirrors in Artifactory. The settings read the mirrors' Gradle properties.
     - mkdir -p "$GRADLE_USER_HOME"
     - |
-      cat > "$GRADLE_USER_HOME/gradle.properties" <<'PROPS'
+      cat > "$GRADLE_USER_HOME/gradle.properties" <<PROPS
       org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g
       kotlin.compiler.execution.strategy=in-process
-      caplinProxy=true
+      mavenCentralMirror=${ARTIFACTORY_URL:?}/repo1
+      pluginPortalMirror=${ARTIFACTORY_URL:?}/gradle-plugins
       PROPS
-    # The wrapper names services.gradle.org, which GitHub's build needs; CI downloads the same
-    # distribution from Artifactory's Gradle distributions remote instead.
-    - sed -i 's#https\\://services.gradle.org/distributions/#https\\://artifactory.caplin.com/artifactory/gradle-distributions/#' gradle/wrapper/gradle-wrapper.properties
+    - sed -i 's#https\\://services.gradle.org/distributions/#'"$ARTIFACTORY_URL"'/gradle-distributions/#' gradle/wrapper/gradle-wrapper.properties
 
 variables:
   KUBERNETES_CPU_REQUEST: "4"

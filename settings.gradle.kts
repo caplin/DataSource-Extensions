@@ -1,28 +1,22 @@
-// Public repositories by default, so the build works anywhere, GitHub's mirror included. With the
-// Gradle property `caplinProxy` (GitLab CI sets it) every plugin and dependency comes through
-// Caplin's
-// Artifactory instead, so the build works on CI runners that can reach only Caplin's hosts.
+// The public repositories by default. Each Gradle property below replaces one with a mirror at the
+// URL it gives, for builds without internet access. buildSrc/settings.gradle.kts reads the same.
+// - mavenCentralMirror: Maven Central
+// - pluginPortalMirror: the Gradle Plugin Portal
 pluginManagement {
   repositories {
-    if (providers.gradleProperty("caplinProxy").isPresent) {
-      // Mirror for the Gradle Plugin Portal
-      maven { url = uri("https://artifactory.caplin.com/artifactory/gradle-plugins") }
-      // Mirror for Maven Central
-      maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
-    } else {
-      gradlePluginPortal()
-    }
+    val pluginPortalMirror = providers.gradleProperty("pluginPortalMirror").orNull
+    val mavenCentralMirror = providers.gradleProperty("mavenCentralMirror").orNull
+    if (pluginPortalMirror != null) maven { url = uri(pluginPortalMirror) }
+    else gradlePluginPortal()
+    if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) }
   }
 }
 
+val mavenCentralMirror = providers.gradleProperty("mavenCentralMirror").orNull
+
 dependencyResolutionManagement {
   repositories {
-    if (providers.gradleProperty("caplinProxy").isPresent) {
-      // Mirror for Maven Central
-      maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
-    } else {
-      mavenCentral()
-    }
+    if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) } else mavenCentral()
     maven {
       url = uri("https://artifactory.caplin.com/artifactory/caplin-release")
       val artifactoryUsername: String? by settings

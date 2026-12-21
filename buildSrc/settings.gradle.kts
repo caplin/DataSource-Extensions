@@ -1,27 +1,21 @@
-// Public repositories by default; Caplin's Artifactory with the Gradle property `caplinProxy`, as in
-// the root build's settings.
+// The public repositories, or the mirrors that the Gradle properties mavenCentralMirror and
+// pluginPortalMirror give, as in the root build's settings.
 pluginManagement {
   repositories {
-    if (providers.gradleProperty("caplinProxy").isPresent) {
-      // Mirror for the Gradle Plugin Portal
-      maven { url = uri("https://artifactory.caplin.com/artifactory/gradle-plugins") }
-      // Mirror for Maven Central
-      maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
-    } else {
-      gradlePluginPortal()
-    }
+    val pluginPortalMirror = providers.gradleProperty("pluginPortalMirror").orNull
+    val mavenCentralMirror = providers.gradleProperty("mavenCentralMirror").orNull
+    if (pluginPortalMirror != null) maven { url = uri(pluginPortalMirror) } else gradlePluginPortal()
+    if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) }
   }
 }
 
+val mavenCentralMirror = providers.gradleProperty("mavenCentralMirror").orNull
+val pluginPortalMirror = providers.gradleProperty("pluginPortalMirror").orNull
+
 dependencyResolutionManagement {
   repositories {
-    if (providers.gradleProperty("caplinProxy").isPresent) {
-      maven { url = uri("https://artifactory.caplin.com/artifactory/gradle-plugins") }
-      maven { url = uri("https://artifactory.caplin.com/artifactory/repo1") }
-    } else {
-      mavenCentral()
-      gradlePluginPortal()
-    }
+    if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) } else mavenCentral()
+    if (pluginPortalMirror != null) maven { url = uri(pluginPortalMirror) } else gradlePluginPortal()
   }
   versionCatalogs {
     create("libs") {
