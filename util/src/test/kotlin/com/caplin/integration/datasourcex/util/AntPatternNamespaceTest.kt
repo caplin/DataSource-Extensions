@@ -18,7 +18,7 @@ class AntPatternNamespaceTest :
             val namespace = AntPatternNamespace("/CALENDAR/TENORDATES/{productPair}")
 
             namespace.extractPathVariables(
-                "/CALENDAR/TENORDATES/EURUSD?locationType=ONSHORE"
+                "/CALENDAR/TENORDATES/EURUSD?locationType=ONSHORE",
             ) shouldBe mapOf("productPair" to "EURUSD")
             namespace.extractPathVariables("/CALENDAR/TENORDATES/EURUSD") shouldBe
                 mapOf("productPair" to "EURUSD")
@@ -27,7 +27,7 @@ class AntPatternNamespaceTest :
         test("extractPathVariables URL-decodes values") {
             AntPatternNamespace("/CALENDAR/TENORDATES/{productPair}")
                 .extractPathVariables(
-                    "/CALENDAR/TENORDATES/EUR%2FUSD?locationType=ONSHORE"
+                    "/CALENDAR/TENORDATES/EUR%2FUSD?locationType=ONSHORE",
                 ) shouldBe mapOf("productPair" to "EUR/USD")
         }
 
@@ -67,7 +67,7 @@ class AntPatternNamespaceTest :
         test("extractQueryParameters parses multiple parameters") {
             AntPatternNamespace("/CALENDAR/TENORDATES/{productPair}")
                 .extractQueryParameters(
-                    "/CALENDAR/TENORDATES/EURUSD?locationType=ONSHORE&tenor=SPOT"
+                    "/CALENDAR/TENORDATES/EURUSD?locationType=ONSHORE&tenor=SPOT",
                 ) shouldBe mapOf("locationType" to "ONSHORE", "tenor" to "SPOT")
         }
 
@@ -96,7 +96,7 @@ class AntPatternNamespaceTest :
 
         test("object maps are created as expected") {
             AntPatternNamespace(
-                    "/PRIVATE/{mapping1}/FX/{baseCurrency}/{termCurrency}/*/{mapping2}/**"
+                    "/PRIVATE/{mapping1}/FX/{baseCurrency}/{termCurrency}/*/{mapping2}/**",
                 )
                 .getObjectMap(mapOf("mapping1" to "%u", "mapping2" to "%g"))
                 .run {
@@ -105,7 +105,7 @@ class AntPatternNamespaceTest :
                 }
 
             AntPatternNamespace(
-                    "/PRIVATE/{mapping1}/{mapping2}/FX/{baseCurrency}/{termCurrency}/*/**"
+                    "/PRIVATE/{mapping1}/{mapping2}/FX/{baseCurrency}/{termCurrency}/*/**",
                 )
                 .getObjectMap(mapOf("mapping1" to "%u", "mapping2" to "%g"))
                 .run {

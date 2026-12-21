@@ -14,8 +14,8 @@ internal class DataSourceRequestTypeMessageCondition(val requestTypes: Set<Reque
         ) =
             DataSourceRequestTypeMessageCondition(
                 setOf(
-                    RequestType.Channel(ChannelType.UNIDIRECTIONAL_STREAM, payloadType, true, type)
-                )
+                    RequestType.Channel(ChannelType.UNIDIRECTIONAL_STREAM, payloadType, true, type),
+                ),
             )
 
         fun channelRequestStreamCondition(
@@ -24,8 +24,13 @@ internal class DataSourceRequestTypeMessageCondition(val requestTypes: Set<Reque
         ) =
             DataSourceRequestTypeMessageCondition(
                 setOf(
-                    RequestType.Channel(ChannelType.UNIDIRECTIONAL_STREAM, payloadType, false, type)
-                )
+                    RequestType.Channel(
+                        ChannelType.UNIDIRECTIONAL_STREAM,
+                        payloadType,
+                        false,
+                        type,
+                    ),
+                ),
             )
 
         fun channelBidirectionalStreamCondition(
@@ -34,8 +39,8 @@ internal class DataSourceRequestTypeMessageCondition(val requestTypes: Set<Reque
         ) =
             DataSourceRequestTypeMessageCondition(
                 setOf(
-                    RequestType.Channel(ChannelType.BIDIRECTIONAL_STREAM, payloadType, false, type)
-                )
+                    RequestType.Channel(ChannelType.BIDIRECTIONAL_STREAM, payloadType, false, type),
+                ),
             )
 
         fun streamUpdatingCondition(type: RequestType.Stream.ObjectType) =
@@ -89,7 +94,7 @@ internal class DataSourceRequestTypeMessageCondition(val requestTypes: Set<Reque
     }
 
     override fun combine(
-        other: DataSourceRequestTypeMessageCondition
+        other: DataSourceRequestTypeMessageCondition,
     ): DataSourceRequestTypeMessageCondition {
         return if (this.requestTypes == other.requestTypes) other
         else DataSourceRequestTypeMessageCondition(requestTypes + other.requestTypes)

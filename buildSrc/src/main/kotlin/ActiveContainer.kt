@@ -57,7 +57,7 @@ object ActiveContainer : FunctionProvider {
             ParameterSpec.builder(
                     "supplier",
                     requestSupplierClassName.parameterizedBy(
-                        publisherType.className.parameterizedBy(projectedContainerEventTypeName)
+                        publisherType.className.parameterizedBy(projectedContainerEventTypeName),
                     ),
                 )
                 .build()
@@ -106,7 +106,7 @@ object ActiveContainer : FunctionProvider {
             ParameterSpec.builder(
                     "supplier",
                     pathVariablesSupplierClassName.parameterizedBy(
-                        publisherType.className.parameterizedBy(projectedContainerEventTypeName)
+                        publisherType.className.parameterizedBy(projectedContainerEventTypeName),
                     ),
                 )
                 .build()
@@ -216,7 +216,7 @@ object ActiveContainer : FunctionProvider {
                 byPatternDeprecatedFunction,
                 byPathFunction,
                 byPathValueFunction,
-            )
+            ),
         )
     }
 }

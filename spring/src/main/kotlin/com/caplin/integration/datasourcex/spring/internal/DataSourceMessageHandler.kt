@@ -82,7 +82,7 @@ internal open class DataSourceMessageHandler :
                     }
                     return object : NamedValueInfo(annot, true, ValueConstants.DEFAULT_NONE) {}
                 }
-            }
+            },
         )
         add(HeaderMethodArgumentResolver(conversionService, null))
         add(HeadersMethodArgumentResolver())
@@ -124,7 +124,7 @@ internal open class DataSourceMessageHandler :
         }
 
     override fun createExceptionMethodResolverFor(
-        beanType: Class<*>
+        beanType: Class<*>,
     ): AbstractExceptionHandlerMethodResolver = AnnotationExceptionHandlerMethodResolver(beanType)
 
     override fun getMatchingMapping(
@@ -183,7 +183,7 @@ internal open class DataSourceMessageHandler :
         if (recordMessageMappingType != null) {
             check(
                 Map::class.isSuperclassOf(returnType.kotlin) ||
-                    ContainerEvent::class.isSuperclassOf(returnType.kotlin)
+                    ContainerEvent::class.isSuperclassOf(returnType.kotlin),
             ) {
                 "Methods annotated with @${DataMessageMapping::class.simpleName} with a type of " +
                     "$recordMessageMappingType must return a Map or stream of Maps (or ContainerEvent)"
@@ -252,12 +252,12 @@ internal open class DataSourceMessageHandler :
 
                         responseCardinality > 1 ->
                             DataSourceRequestTypeMessageCondition.streamUpdatingCondition(
-                                streamType
+                                streamType,
                             )
 
                         else ->
                             throw IllegalArgumentException(
-                                "No receive, no response is not supported - ${handler.method}"
+                                "No receive, no response is not supported - ${handler.method}",
                             )
                     }
 
@@ -282,7 +282,7 @@ internal open class DataSourceMessageHandler :
                     else
                         throw IllegalArgumentException(
                             "Multi receive, single/no response is not supported - return an empty " +
-                                "stream if required - ${handler.method}"
+                                "stream if required - ${handler.method}",
                         )
 
                 else -> error("Invalid cardinality: $requestCardinality $responseCardinality")

@@ -714,7 +714,7 @@ class BindTest :
         }
 
         test(
-            "Json - username object-mapping variables are left un-decoded when decoding is disabled"
+            "Json - username object-mapping variables are left un-decoded when decoding is disabled",
         ) {
             withUsernameDecoding(enabled = false) {
                 var captured: Request? = null

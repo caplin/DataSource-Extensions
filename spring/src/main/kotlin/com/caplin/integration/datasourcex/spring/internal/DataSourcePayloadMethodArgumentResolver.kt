@@ -60,7 +60,7 @@ internal class DataSourcePayloadMethodArgumentResolver(
 }
 
 internal fun ReactiveAdapterRegistry.resolveAdapter(
-    resolvableType: ResolvableType
+    resolvableType: ResolvableType,
 ): ReactiveAdapter? = resolvableType.resolve()?.let(this::getAdapter)
 
 internal fun ReactiveAdapterRegistry.resolveElementType(parameter: MethodParameter): Class<*>? {

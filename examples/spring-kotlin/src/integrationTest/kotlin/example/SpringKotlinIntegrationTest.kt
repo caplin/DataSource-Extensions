@@ -35,7 +35,7 @@ class SpringKotlinIntegrationTest :
             SpringApplicationBuilder(SpringKotlinApplication::class.java)
                 .run(
                     "--caplin.datasource.managed.peer.outgoing=" +
-                        "ws://${liberator.containerState.host}:${liberator.dataSourcePort}"
+                        "ws://${liberator.containerState.host}:${liberator.dataSourcePort}",
                 )
         autoClose(AutoCloseable { application.close() })
 

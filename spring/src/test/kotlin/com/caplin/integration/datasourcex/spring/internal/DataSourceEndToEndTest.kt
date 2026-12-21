@@ -39,7 +39,7 @@ import tools.jackson.module.kotlin.jacksonMapperBuilder
  */
 @SpringBootTest(
     classes =
-        [DataSourceEndToEndTest.TestConfig::class, DataSourceEndToEndTest.TestController::class]
+        [DataSourceEndToEndTest.TestConfig::class, DataSourceEndToEndTest.TestController::class],
 )
 @ImportAutoConfiguration(
     DataSourceAutoConfiguration::class,
@@ -135,22 +135,22 @@ class DataSourceEndToEndTest : FunSpec() {
     class TestController {
         @DataMessageMapping("/price/{ccy}")
         fun price(
-            @IngressDestinationVariable(token = USER_ID, value = "ccy") ccy: String
+            @IngressDestinationVariable(token = USER_ID, value = "ccy") ccy: String,
         ): Flow<Any> = flowOf(mapOf("ccy" to ccy, "bid" to "1.23"))
 
         @DataMessageMapping("/record/{ccy}", type = RECORD_GENERIC)
         fun record(
-            @IngressDestinationVariable(token = USER_ID, value = "ccy") ccy: String
+            @IngressDestinationVariable(token = USER_ID, value = "ccy") ccy: String,
         ): Flow<Map<String, String>> = flowOf(mapOf("ccy" to ccy, "bid" to "1.10"))
 
         @DataMessageMapping("/map/{id}", type = MAPPING)
         fun map(
-            @IngressDestinationVariable(token = USER_ID, value = "id") id: String
+            @IngressDestinationVariable(token = USER_ID, value = "id") id: String,
         ): Flow<Subject> = flowOf(Subject("real", id))
 
         @DataMessageMapping("/mapq/{id}", type = MAPPING)
         fun mapWithQuery(
-            @IngressDestinationVariable(token = USER_ID, value = "id") id: String
+            @IngressDestinationVariable(token = USER_ID, value = "id") id: String,
         ): Flow<Subject> = flowOf(Subject(listOf("real", id), mapOf("depth" to "5")))
 
         @DataMessageMapping("/ticks")
@@ -161,7 +161,7 @@ class DataSourceEndToEndTest : FunSpec() {
 
         @DataMessageMapping("/book/{id}", type = RECORD_GENERIC)
         fun book(
-            @IngressDestinationVariable(token = USER_ID, value = "id") id: String
+            @IngressDestinationVariable(token = USER_ID, value = "id") id: String,
         ): Flow<ContainerEvent<Map<String, String>>> = flow {
             emit(Upsert("1", mapOf("px" to "100")))
             awaitCancellation()

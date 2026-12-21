@@ -85,7 +85,7 @@ class SharedFlowCacheTest :
             val cacheScope =
                 CoroutineScope(
                     backgroundScope.coroutineContext +
-                        CoroutineExceptionHandler { _, e -> errors.add(e) }
+                        CoroutineExceptionHandler { _, e -> errors.add(e) },
                 )
             val cache =
                 sharedFlowCache<String, String>(cacheScope, SharingStarted.WhileSubscribed(), 1)

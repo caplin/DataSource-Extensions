@@ -130,7 +130,7 @@ sealed interface MapEvent<out K : Any, out V : Any> {
  */
 @JvmName("runningFoldToMapMapEvent")
 fun <K : Any, V : Any> Flow<MapEvent<K, V>>.runningFoldToMap(
-    emitPartials: Boolean = false
+    emitPartials: Boolean = false,
 ): Flow<Map<K, V>> = flow {
     var emitted = false
     var populated = false

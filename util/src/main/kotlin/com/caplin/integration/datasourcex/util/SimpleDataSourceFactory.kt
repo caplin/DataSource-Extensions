@@ -93,7 +93,7 @@ object SimpleDataSourceFactory {
                 ?: run {
                     val tmpLogPath =
                         Files.createTempDirectory(
-                            simpleConfig.name.replace("\\s".toRegex(), "").take(MAX_PATH_LENGTH)
+                            simpleConfig.name.replace("\\s".toRegex(), "").take(MAX_PATH_LENGTH),
                         )
                     logger.warn {
                         "log file path is not specified, writing datasource logs to $tmpLogPath"
@@ -171,7 +171,7 @@ object SimpleDataSourceFactory {
 
         return LifecycleDataSource(
             DataSource.fromConfigString(config, Logger.getLogger(DataSource::class.qualifiedName))
-                .apply { extraConfiguration.jsonHandler = jsonHandler }
+                .apply { extraConfiguration.jsonHandler = jsonHandler },
         )
     }
 }

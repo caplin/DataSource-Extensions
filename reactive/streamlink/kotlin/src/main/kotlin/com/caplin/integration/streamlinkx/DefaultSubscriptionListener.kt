@@ -82,7 +82,7 @@ internal class DefaultSubscriptionListener(private val channel: SendChannel<Even
                 event.status,
                 event.statusMessage.orEmpty(),
                 event.fields.toPersistentMap(),
-            )
+            ),
         )
     }
 }

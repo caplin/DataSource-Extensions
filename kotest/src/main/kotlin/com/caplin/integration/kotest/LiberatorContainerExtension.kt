@@ -104,7 +104,7 @@ class LiberatorContainerExtension(
                     ImageFromDockerfile()
                         .withFileFromClasspath("liberator.sh", "default-liberator/liberator.sh")
                         .withFileFromClasspath("Dockerfile", "default-liberator/Dockerfile")
-                        .withBuildArg("BASE_IMAGE", baseImage)
+                        .withBuildArg("BASE_IMAGE", baseImage),
                 )
                 .withExposedPorts(
                     LIBERATOR_HTTP_PORT,

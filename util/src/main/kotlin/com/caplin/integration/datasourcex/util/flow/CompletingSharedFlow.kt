@@ -56,7 +56,7 @@ fun interface LoadingCompletingSharedFlowCache<K : Any, T> {
 
 /** Converts this [CompletingSharedFlowCache] to a [LoadingCompletingSharedFlowCache]. */
 fun <K : Any, T> CompletingSharedFlowCache<K, T>.loading(
-    supplier: (K) -> Flow<T>
+    supplier: (K) -> Flow<T>,
 ): LoadingCompletingSharedFlowCache<K, T> = LoadingCompletingSharedFlowCache { key ->
     get(key, supplier)
 }
@@ -112,7 +112,7 @@ fun interface CompletingSharedFlowCache<K : Any, T> {
                                             }
                                             .onCompletion { channel.send(Reset(item.key)) }
                                             .shareIn(scope, started, replay)
-                                    }
+                                    },
                                 )
 
                             is Reset -> map.remove(item.key)
@@ -165,7 +165,7 @@ internal constructor(
 }
 
 fun <T> CompletingSharedFlow<T>.onSubscription(
-    action: suspend FlowCollector<T>.() -> Unit
+    action: suspend FlowCollector<T>.() -> Unit,
 ): Flow<T> = InternalCompletingSharedFlow {
     when (this) {
             is InternalCompletingSharedFlow -> sharedFlowSupplier
@@ -206,7 +206,7 @@ fun <T> Flow<T>.shareInCompleting(
 
 internal class InternalCompletingSharedFlow<T>(
     internal val sharedFlowSupplier:
-        suspend () -> SharedFlow<Any?> // Note that invoking this launches the shared flow
+        suspend () -> SharedFlow<Any?>, // Note that invoking this launches the shared flow
 ) : CompletingSharedFlow<T>() {
 
     override suspend fun collectSafely(collector: FlowCollector<T>) {

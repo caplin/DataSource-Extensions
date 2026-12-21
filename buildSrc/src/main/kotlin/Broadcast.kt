@@ -148,7 +148,7 @@ object Broadcast : FunctionProvider {
                 byPatternFunction,
                 byPathFunction,
                 byPathValueFunction,
-            )
+            ),
         )
     }
 }

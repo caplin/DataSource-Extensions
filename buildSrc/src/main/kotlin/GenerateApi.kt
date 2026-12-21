@@ -169,7 +169,7 @@ abstract class GenerateApi : DefaultTask() {
                             AnnotationSpec.builder(Suppress::class)
                                 .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
                                 .addMember("%S", "DEPRECATION")
-                                .build()
+                                .build(),
                         )
 
                 val classBuilder =
@@ -215,7 +215,7 @@ abstract class GenerateApi : DefaultTask() {
                             .addProperty(adapterProperty)
                             .primaryConstructor(binderConstructorFunction)
                             .apply { javaFunctions.forEach { function -> addFunction(function) } }
-                            .build()
+                            .build(),
                     )
 
                     val messageTypeConsumerClassName =

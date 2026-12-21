@@ -34,7 +34,7 @@ object Channel : FunctionProvider {
             ParameterSpec.builder(
                     "flow",
                     flowClassName.parameterizedBy(
-                        if (parameterTypeName == ANY) r else parameterTypeName
+                        if (parameterTypeName == ANY) r else parameterTypeName,
                     ),
                 )
                 .build()
@@ -42,7 +42,7 @@ object Channel : FunctionProvider {
         ParameterSpec.builder(
                 "supplier",
                 pathSupplierClassName.parameterizedBy(
-                    flowClassName.parameterizedBy(parameterTypeName)
+                    flowClassName.parameterizedBy(parameterTypeName),
                 ),
             )
             .build()
@@ -67,8 +67,8 @@ object Channel : FunctionProvider {
         val channelRequestReceiveType =
             channelRequestClassName.parameterizedBy(
                 publisherType.className.parameterizedBy(
-                    if (parameterTypeName == ANY) r else parameterTypeName
-                )
+                    if (parameterTypeName == ANY) r else parameterTypeName,
+                ),
             )
 
         val channelSupplierParameter =
@@ -76,7 +76,7 @@ object Channel : FunctionProvider {
                     "supplier",
                     channelSupplierClassName.parameterizedBy(
                         publisherType.className.parameterizedBy(
-                            if (parameterTypeName == ANY) r else parameterTypeName
+                            if (parameterTypeName == ANY) r else parameterTypeName,
                         ),
                         publisherType.className.parameterizedBy(projectedParameterTypeName),
                     ),
@@ -88,7 +88,7 @@ object Channel : FunctionProvider {
                     "supplier",
                     channelRequestSupplierClassName.parameterizedBy(
                         publisherType.className.parameterizedBy(
-                            if (parameterTypeName == ANY) r else parameterTypeName
+                            if (parameterTypeName == ANY) r else parameterTypeName,
                         ),
                         publisherType.className.parameterizedBy(projectedParameterTypeName),
                     ),
@@ -211,7 +211,7 @@ object Channel : FunctionProvider {
                     "supplier",
                     pathVariablesChannelSupplierClassName.parameterizedBy(
                         publisherType.className.parameterizedBy(
-                            if (parameterTypeName == ANY) r else parameterTypeName
+                            if (parameterTypeName == ANY) r else parameterTypeName,
                         ),
                         publisherType.className.parameterizedBy(projectedParameterTypeName),
                     ),
@@ -397,7 +397,7 @@ object Channel : FunctionProvider {
                 byPatternReifiedDeprecatedFunction,
                 byPathFunction,
                 byPathReifiedFunction,
-            )
+            ),
         )
     }
 }

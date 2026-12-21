@@ -59,7 +59,7 @@ internal class DataSourceServerBootstrap(
     private lateinit var eventPublisher: ApplicationEventPublisher
 
     override fun setApplicationEventPublisher(
-        applicationEventPublisher: ApplicationEventPublisher
+        applicationEventPublisher: ApplicationEventPublisher,
     ) {
         eventPublisher = applicationEventPublisher
     }
@@ -97,7 +97,7 @@ internal class DataSourceServerBootstrap(
                                 .setDiscardTimeout(
                                     dataService?.let {
                                         Duration.of(it.discardTimeout, it.timeUnit.toChronoUnit())
-                                    } ?: Duration.ofMinutes(1)
+                                    } ?: Duration.ofMinutes(1),
                                 )
                         }
 
@@ -117,7 +117,7 @@ internal class DataSourceServerBootstrap(
                         method.methodParameters
                             .mapNotNull { parameter ->
                                 parameter.initParameterNameDiscovery(
-                                    DefaultParameterNameDiscoverer()
+                                    DefaultParameterNameDiscoverer(),
                                 )
                                 parameter
                                     .getParameterAnnotation(IngressDestinationVariable::class.java)
@@ -125,7 +125,7 @@ internal class DataSourceServerBootstrap(
                                         val variableName =
                                             checkNotNull(
                                                 destinationVariable.value.takeIf { it.isNotEmpty() }
-                                                    ?: parameter.parameterName
+                                                    ?: parameter.parameterName,
                                             ) {
                                                 "Unable to resolve name for $parameter"
                                             }
@@ -184,7 +184,7 @@ internal class DataSourceServerBootstrap(
                                         MessageBuilder.createMessage(
                                             receiveFlow,
                                             createHeaders(route, dataSourceRequestType, sendFlow),
-                                        )
+                                        ),
                                     )
                                     .awaitSingleOrNull()
 
@@ -259,7 +259,7 @@ internal class DataSourceServerBootstrap(
                                         MessageBuilder.createMessage(
                                             emptyPayload,
                                             createHeaders(route, dataSourceRequestType, sendFlow),
-                                        )
+                                        ),
                                     )
                                     .awaitSingleOrNull()
 

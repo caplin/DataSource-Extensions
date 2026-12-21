@@ -50,7 +50,7 @@ class FlowStoreTest :
         }
 
         test(
-            "a delta for an absent key is reflected, so a later read does not regress to a stale value"
+            "a delta for an absent key is reflected, so a later read does not regress to a stale value",
         ) {
             // The owner committed v9 and published the delta, but the read path (a lagging replica,
             // modelled by leaving the backing store at v5) has not yet applied it. The consumer has
@@ -258,7 +258,7 @@ class FlowStoreTest :
                 inbound.subscriptionCount.first { it >= 1 }
 
                 inbound.emit(
-                    VersionedMapEvent.Upsert("a", "drop-me", 1L)
+                    VersionedMapEvent.Upsert("a", "drop-me", 1L),
                 ) // untracked, no match -> ignored
                 inbound.emit(VersionedMapEvent.Upsert("b", "keep-me", 2L)) // matches -> enters
                 awaitItem() shouldBe VersionedMapEvent.Upsert("b", "keep-me", 2L)
@@ -279,7 +279,7 @@ class FlowStoreTest :
                 inbound.subscriptionCount.first { it >= 1 }
 
                 inbound.emit(
-                    VersionedMapEvent.Upsert("k", "gone-2", 2L)
+                    VersionedMapEvent.Upsert("k", "gone-2", 2L),
                 ) // no longer matches -> leaves
                 awaitItem() shouldBe VersionedMapEvent.Removed("k", 2L)
                 expectNoEvents()

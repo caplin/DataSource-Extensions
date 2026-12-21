@@ -30,7 +30,7 @@ fun <T> Flow<T>.retryWithExponentialBackoff(
                     true
                 } else false
             }
-                .onEach { nextDelay = minMillis }
+                .onEach { nextDelay = minMillis },
         )
     }
 }

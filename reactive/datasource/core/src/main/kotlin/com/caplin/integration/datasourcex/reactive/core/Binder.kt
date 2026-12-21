@@ -91,14 +91,14 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
      * are preserved. Returns the namespace unchanged otherwise.
      */
     private fun AntPatternNamespace.withUsernameDecoding(
-        objectMappings: Map<String, String>?
+        objectMappings: Map<String, String>?,
     ): AntPatternNamespace =
         if (DataSourceSettings.decodeUsernameObjectMappings || objectMappings.isNullOrEmpty()) this
         else
             copy(
                 rawPathVariables =
                     rawPathVariables +
-                        objectMappings.filterValues { it in USERNAME_OBJECT_MAP_TOKENS }.keys
+                        objectMappings.filterValues { it in USERNAME_OBJECT_MAP_TOKENS }.keys,
             )
 
     /** Decomposes [path] into a [Request] using this namespace's extraction rules. */
@@ -162,7 +162,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                             publisher.messageFactory.createMappingMessage(
                                 request.subject,
                                 value.path,
-                            )
+                            ),
                         )
                     }
 
@@ -291,7 +291,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         ConcurrentHashMap<String, ChannelInfo<Map<String, String>>>()
 
                     override fun onChannelOpen(
-                        channel: com.caplin.datasource.channel.Channel
+                        channel: com.caplin.datasource.channel.Channel,
                     ): Boolean =
                         openChannels.add(channel.subject).also { opened ->
                             if (opened) logger.info { "Opening channel for ${channel.subject}" }
@@ -310,12 +310,12 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                     ) {
                         val channelInfo = getOrInitChannel(channel)
                         channelInfo.fromClientChannel.trySendBlocking(
-                            message.fields.associateBy({ it.name }) { it.value }
+                            message.fields.associateBy({ it.name }) { it.value },
                         )
                     }
 
                     private fun getOrInitChannel(
-                        channel: com.caplin.datasource.channel.Channel
+                        channel: com.caplin.datasource.channel.Channel,
                     ): ChannelInfo<Map<String, String>> {
                         var channelInfo = channelInfos[channel.subject]
 
@@ -333,7 +333,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                     when (type) {
                                         ChannelType.BIDIRECTIONAL_STREAM -> Channel.BUFFERED
                                         ChannelType.UNIDIRECTIONAL_STREAM -> 1
-                                    }
+                                    },
                                 )
 
                             val sendToClientJob =
@@ -343,7 +343,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                             namespace.extractPathVariables(channel.subject),
                                             namespace.extractQueryParameters(channel.subject),
                                             fromClientChannel.consumeAsFlow(),
-                                        )
+                                        ),
                                     )
                                     .onEach { value ->
                                         channel.sendMessage(channel.createMessage(value))
@@ -434,7 +434,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                     when (type) {
                                         ChannelType.BIDIRECTIONAL_STREAM -> Channel.BUFFERED
                                         ChannelType.UNIDIRECTIONAL_STREAM -> 1
-                                    }
+                                    },
                                 )
 
                             val sendToClientJob =
@@ -444,7 +444,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                             namespace.extractPathVariables(channel.subject),
                                             namespace.extractQueryParameters(channel.subject),
                                             fromClientChannel.consumeAsFlow(),
-                                        )
+                                        ),
                                     )
                                     .onEach { value -> channel.send(toJsonValue(value)) }
                                     .onCompletion { throwable ->
@@ -609,7 +609,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     ) {
         val rowPattern =
             AntPatternNamespace(
-                "${containerSubjectPattern.pattern}${config.rowPathSuffix}/{itemId}"
+                "${containerSubjectPattern.pattern}${config.rowPathSuffix}/{itemId}",
             )
         logBind("active container", containerSubjectPattern, config.objectMappings)
         logBind("container row", rowPattern)
@@ -741,7 +741,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
                                                                         InsertAt.TAIL ->
                                                                             addElement(
-                                                                                containerEvent.path
+                                                                                containerEvent.path,
                                                                             )
                                                                     }
                                                                 }
@@ -751,7 +751,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                                                         "Removed row ${containerEvent.path} in $path"
                                                                     }
                                                                     removeElement(
-                                                                        containerEvent.path
+                                                                        containerEvent.path,
                                                                     )
                                                                 }
                                                             }
@@ -820,13 +820,13 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
     private fun CachingPublisher.publishNotFound(path: String) {
         publishSubjectErrorEvent(
-            cachedMessageFactory.createSubjectErrorEvent(path, SubjectError.NotFound)
+            cachedMessageFactory.createSubjectErrorEvent(path, SubjectError.NotFound),
         )
     }
 
     private fun Publisher.publishNotFound(path: String) {
         publishSubjectErrorEvent(
-            messageFactory.createSubjectErrorEvent(path, SubjectError.NotFound)
+            messageFactory.createSubjectErrorEvent(path, SubjectError.NotFound),
         )
     }
 
@@ -839,7 +839,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
             buildString {
                 append(
                     "Binding $what to namespace '${namespace.pattern}' " +
-                        "(posix '${namespace.posixExtendedPattern}')"
+                        "(posix '${namespace.posixExtendedPattern}')",
                 )
                 serviceInfo?.let { info ->
                     append(" on service '${info.serviceConfig.name}'")

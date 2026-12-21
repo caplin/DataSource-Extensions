@@ -85,7 +85,7 @@ class ValueOrCompletionSerializationTest :
             test("Completion with custom exception containing a nested object (preserved type)") {
                 val event: ValueOrCompletion.Completion =
                     ValueOrCompletion.Completion(
-                        DetailedException("boom", ErrorDetail(42, "bad input"))
+                        DetailedException("boom", ErrorDetail(42, "bad input")),
                     )
                 val bytes = fory.serialize(event)
                 val deserialized = fory.deserialize(bytes) as ValueOrCompletion.Completion

@@ -99,7 +99,7 @@ internal class ChatServiceImpl : ChatService {
                     .forEach(
                         Consumer { roomInfoConsumer: Consumer<RoomInfo> ->
                             roomInfoConsumer.accept(roomInfo)
-                        }
+                        },
                     )
 
                 getMessageListeners(roomId)
@@ -107,7 +107,7 @@ internal class ChatServiceImpl : ChatService {
                     .forEach(
                         Consumer { chatListener: Consumer<Collection<UUID>> ->
                             chatListener.accept(setOf(messageId))
-                        }
+                        },
                     )
                 messageId
             },

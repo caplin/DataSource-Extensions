@@ -119,7 +119,7 @@ internal class DataSourceAutoConfiguration {
                                         ?.bufferedReader()
                                         ?.readText(),
                             )
-                        }
+                        },
                 )
             }
             .apply { extraConfiguration.jsonHandler = jsonHandler }
@@ -147,7 +147,7 @@ internal class DataSourceAutoConfiguration {
                         checkNotNull(
                             dataSource.configuration.getStringValue(DATASRC_LOCAL_LABEL).takeIf {
                                 it.isNotBlank()
-                            }
+                            },
                         ) {
                             "$DATASRC_LOCAL_LABEL must be set"
                         }
@@ -156,7 +156,7 @@ internal class DataSourceAutoConfiguration {
                             checkNotNull(
                                 dataSource.configuration.getStringValue(DATASRC_NAME).takeIf {
                                     it.isNotBlank()
-                                }
+                                },
                             ) {
                                 "$DATASRC_NAME must be set"
                             },

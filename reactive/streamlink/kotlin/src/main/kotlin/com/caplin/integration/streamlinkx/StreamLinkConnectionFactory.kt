@@ -184,7 +184,7 @@ private constructor(
                 Dispatchers.Default +
                 CoroutineExceptionHandler { _, throwable ->
                     kLogger.error(throwable) { "Uncaught exception in StreamLink coroutine scope" }
-                }
+                },
         )
 
     private val keymaster = KeyMaster(keymasterConfiguration)
@@ -240,7 +240,7 @@ private constructor(
 
                             override fun format(value: Any): String =
                                 objectMapper.writeValueAsString(value)
-                        }
+                        },
                     )
                 },
                 object : CredentialsProvider {
@@ -372,7 +372,7 @@ private constructor(
                                         objectMapper.convertValue(
                                             event.json as JsonNode,
                                             type.java,
-                                        )
+                                        ),
                                     )
                                 receive.trySendBlocking(event).onFailure {
                                     if (it !is CancellationException)
@@ -457,7 +457,7 @@ private constructor(
                                         remove(fromIndex, element)
                                         insert(toIndex, element)
                                     }
-                                }
+                                },
                             )
                             changes.forEach { change ->
                                 val event = UpdateEvent(change)
@@ -499,7 +499,7 @@ private constructor(
                                     objectMapper.convertValue(
                                         event.json as JsonNode,
                                         type.java,
-                                    )
+                                    ),
                                 )
                             channel.trySendBlocking(event).onFailure {
                                 if (it !is CancellationException)

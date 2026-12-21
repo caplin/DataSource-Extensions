@@ -109,11 +109,11 @@ internal class Container<T : Any>(
                 currentRows = rows
                 emit(
                     (currentRows.orEmpty() - previousRows.orEmpty()).map(
-                        InternalContainerEvent::Inserted
+                        InternalContainerEvent::Inserted,
                     ) +
                         (previousRows.orEmpty() - currentRows.orEmpty()).map(
-                            InternalContainerEvent::Removed
-                        )
+                            InternalContainerEvent::Removed,
+                        ),
                 )
             }
     }

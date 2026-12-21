@@ -41,7 +41,7 @@ interface StreamLinkConnection : StreamLink, AutoCloseable {
          * [getSubject] taking an explicit [KClass].
          */
         inline fun <reified T : Any> StreamLinkConnection.getSubject(
-            subject: Subject
+            subject: Subject,
         ): Flow<Event<T>> = getSubject(subject, T::class)
     }
 

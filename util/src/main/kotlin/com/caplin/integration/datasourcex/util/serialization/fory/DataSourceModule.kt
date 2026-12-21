@@ -53,7 +53,7 @@ fun Fory.registerPersistentCollectionSerializers(): Fory = apply {
     // Register concrete serializers for the internal PersistentMap implementations
     runCatching {
         Class.forName(
-            "kotlinx.collections.immutable.implementations.immutableMap.PersistentHashMap"
+            "kotlinx.collections.immutable.implementations.immutableMap.PersistentHashMap",
         )
     }
         .getOrNull()
@@ -61,7 +61,7 @@ fun Fory.registerPersistentCollectionSerializers(): Fory = apply {
 
     runCatching {
         Class.forName(
-            "kotlinx.collections.immutable.implementations.persistentOrderedMap.PersistentOrderedMap"
+            "kotlinx.collections.immutable.implementations.persistentOrderedMap.PersistentOrderedMap",
         )
     }
         .getOrNull()
@@ -70,7 +70,7 @@ fun Fory.registerPersistentCollectionSerializers(): Fory = apply {
     // Register concrete serializers for the internal PersistentSet implementations
     runCatching {
         Class.forName(
-            "kotlinx.collections.immutable.implementations.immutableSet.PersistentHashSet"
+            "kotlinx.collections.immutable.implementations.immutableSet.PersistentHashSet",
         )
     }
         .getOrNull()
@@ -78,7 +78,7 @@ fun Fory.registerPersistentCollectionSerializers(): Fory = apply {
 
     runCatching {
         Class.forName(
-            "kotlinx.collections.immutable.implementations.persistentOrderedSet.PersistentOrderedSet"
+            "kotlinx.collections.immutable.implementations.persistentOrderedSet.PersistentOrderedSet",
         )
     }
         .getOrNull()

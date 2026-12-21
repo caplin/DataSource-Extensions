@@ -108,7 +108,7 @@ class AntRegexPathMatcher(
 
                                         else ->
                                             throw UnsupportedOperationException(
-                                                "Regex path variable matching is not supported"
+                                                "Regex path variable matching is not supported",
                                             )
                                     }
                                 }
@@ -130,7 +130,7 @@ class AntRegexPathMatcher(
                                         quoted.replace(Regex("[^a-zA-Z0-9]")) { """\${it.value}""" }
                                     else Pattern.quote(quoted))
                                 }
-                            }
+                            },
                         )
                     }
                     sb.append("$")

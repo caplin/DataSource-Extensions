@@ -47,7 +47,7 @@ internal class DataSourceMessageHandlerTests :
         }
 
         test(
-            "should infer CONTAINER_GENERIC for Flow<ContainerEvent<Map<String, String>>> with RECORD_GENERIC"
+            "should infer CONTAINER_GENERIC for Flow<ContainerEvent<Map<String, String>>> with RECORD_GENERIC",
         ) {
             val condition = getExtendMapping("containerGeneric")
             val requestType = condition.requestTypes.single() as RequestType.Stream
@@ -55,7 +55,7 @@ internal class DataSourceMessageHandlerTests :
         }
 
         test(
-            "should infer CONTAINER_TYPE1 for Flow<ContainerEvent<Map<String, String>>> with RECORD_TYPE1"
+            "should infer CONTAINER_TYPE1 for Flow<ContainerEvent<Map<String, String>>> with RECORD_TYPE1",
         ) {
             val condition = getExtendMapping("containerType1")
             val requestType = condition.requestTypes.single() as RequestType.Stream

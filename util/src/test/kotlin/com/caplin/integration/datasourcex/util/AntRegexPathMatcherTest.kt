@@ -23,7 +23,7 @@ class AntRegexPathMatcherTest :
             val posixMatched =
                 antRegexPathMatcher.posixExtendedPattern.toRegex().matchEntire(path) != null
             println(
-                "$antPattern as ${antRegexPathMatcher.posixExtendedPattern} for $path: $posixMatched"
+                "$antPattern as ${antRegexPathMatcher.posixExtendedPattern} for $path: $posixMatched",
             )
 
             val match = antMatcher.match(antPattern, path)

@@ -8,8 +8,20 @@ plugins {
 }
 
 spotless {
-    kotlin { ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure { it.setTrailingCommaManagementStrategy(com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE) } }
-    kotlinGradle { ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure { it.setTrailingCommaManagementStrategy(com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE) } }
+    kotlin {
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure {
+            it.setTrailingCommaManagementStrategy(
+                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE,
+            )
+        }
+    }
+    kotlinGradle {
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure {
+            it.setTrailingCommaManagementStrategy(
+                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE,
+            )
+        }
+    }
 }
 
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }

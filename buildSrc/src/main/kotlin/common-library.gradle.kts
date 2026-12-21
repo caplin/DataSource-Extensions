@@ -29,7 +29,7 @@ spotless {
     kotlin {
         ktfmt(ktfmtVersion).kotlinlangStyle().configure {
             it.setTrailingCommaManagementStrategy(
-                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE
+                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE,
             )
         }
         target("src/**/*.kt")
@@ -37,7 +37,7 @@ spotless {
     kotlinGradle {
         ktfmt(ktfmtVersion).kotlinlangStyle().configure {
             it.setTrailingCommaManagementStrategy(
-                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE
+                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE,
             )
         }
         target("*.gradle.kts")
@@ -74,7 +74,7 @@ mavenPublishing {
         KotlinJvm(
             javadocJar = JavadocJar.Dokka("dokkaGeneratePublicationHtml"),
             sourcesJar = true,
-        )
+        ),
     )
 }
 

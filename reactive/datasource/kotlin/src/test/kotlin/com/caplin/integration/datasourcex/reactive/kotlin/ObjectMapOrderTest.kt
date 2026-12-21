@@ -28,7 +28,7 @@ class ObjectMapOrderTest :
         // plain channel's map, bound first, would otherwise take the on-behalf-of channel's
         // subjects.
         test(
-            "registers a service's more specific object map first, whatever order they were bound in"
+            "registers a service's more specific object map first, whatever order they were bound in",
         ) {
             val dataSource = mockk<DataSource>(relaxed = true)
             dataSource.bind(scope = backgroundScope) {
@@ -37,7 +37,7 @@ class ObjectMapOrderTest :
                         record {
                             namespace(
                                 AntPatternNamespace(
-                                    "/CALENDAR/{username}/TENORDATES/{productPair}"
+                                    "/CALENDAR/{username}/TENORDATES/{productPair}",
                                 ),
                                 { objectMappings = mapOf("username" to "%U") },
                             ) {
@@ -45,7 +45,7 @@ class ObjectMapOrderTest :
                             }
                             namespace(
                                 AntPatternNamespace(
-                                    "/CALENDAR/{username}/TENORDATES/TOBOUSER/{toboUser}/{productPair}"
+                                    "/CALENDAR/{username}/TENORDATES/TOBOUSER/{toboUser}/{productPair}",
                                 ),
                                 { objectMappings = mapOf("username" to "%u") },
                             ) {

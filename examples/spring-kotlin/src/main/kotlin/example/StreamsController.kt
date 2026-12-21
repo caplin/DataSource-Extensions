@@ -116,8 +116,8 @@ class StreamsController {
                             UUID.randomUUID(),
                         ),
                     )
-                }
-            )
+                },
+            ),
         )
 
         while (true) {
@@ -136,7 +136,7 @@ class StreamsController {
                             parameter2,
                             UUID.randomUUID(),
                         ),
-                    )
+                    ),
                 )
                 rows[row] = version + 1
             } else {
@@ -162,7 +162,7 @@ class StreamsController {
                     parameter1 = parameter1,
                     parameter2 = parameter2,
                     uuid = UUID.randomUUID(),
-                )
+                ),
             )
             delay(1.seconds)
         }

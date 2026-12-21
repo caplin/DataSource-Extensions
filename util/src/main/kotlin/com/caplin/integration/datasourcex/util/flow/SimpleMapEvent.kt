@@ -107,7 +107,7 @@ sealed interface SimpleMapEvent<out K : Any, out V : Any> {
  */
 @JvmName("runningFoldToMapSimpleMapEvent")
 fun <K : Any, V : Any> Flow<SimpleMapEvent<K, V>>.runningFoldToMap(
-    emitPartials: Boolean = false
+    emitPartials: Boolean = false,
 ): Flow<Map<K, V>> = flow {
     var emitted = false
     var populated = false

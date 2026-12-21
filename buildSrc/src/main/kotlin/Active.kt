@@ -45,7 +45,7 @@ object Active : FunctionProvider {
             ParameterSpec.builder(
                     "supplier",
                     requestSupplierClassName.parameterizedBy(
-                        publisherType.className.parameterizedBy(projectedParameterTypeName)
+                        publisherType.className.parameterizedBy(projectedParameterTypeName),
                     ),
                 )
                 .build()
@@ -57,7 +57,7 @@ object Active : FunctionProvider {
                         publisherPatternSupplierParameter,
                         configureParameter,
                         publisherType.className,
-                    )
+                    ),
                 )
                 .addAnnotation(JvmOverloads::class)
                 .addParameter(antNamespaceParameter)
@@ -84,7 +84,7 @@ object Active : FunctionProvider {
                         publisherPatternSupplierParameter,
                         configureParameter,
                         publisherType.className,
-                    )
+                    ),
                 )
                 .addAnnotation(JvmOverloads::class)
                 .addParameter(patternParameter)
@@ -108,7 +108,7 @@ object Active : FunctionProvider {
             ParameterSpec.builder(
                     "supplier",
                     pathVariablesSupplierClassName.parameterizedBy(
-                        publisherType.className.parameterizedBy(projectedParameterTypeName)
+                        publisherType.className.parameterizedBy(projectedParameterTypeName),
                     ),
                 )
                 .build()
@@ -219,7 +219,7 @@ object Active : FunctionProvider {
                 byPatternDeprecatedFunction,
                 byPathFunction,
                 byPathValueFunction,
-            )
+            ),
         )
     }
 

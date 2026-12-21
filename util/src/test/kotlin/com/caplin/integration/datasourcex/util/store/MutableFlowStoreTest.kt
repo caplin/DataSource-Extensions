@@ -40,7 +40,7 @@ class MutableFlowStoreTest :
         }
 
         test(
-            "publish updates the cache before emitting, so a delta observer never sees a stale cache"
+            "publish updates the cache before emitting, so a delta observer never sees a stale cache",
         ) {
             val backing = InMemoryStore<String, String>()
             val cache = Caffeine.newBuilder().build<String, CacheEntry<String>?>()

@@ -14,7 +14,7 @@ import org.springframework.util.Assert
 import reactor.core.publisher.Mono
 
 internal class DataSourcePayloadReturnValueHandler(
-    private val reactiveAdapterRegistry: ReactiveAdapterRegistry
+    private val reactiveAdapterRegistry: ReactiveAdapterRegistry,
 ) : HandlerMethodReturnValueHandler {
 
     companion object {
@@ -33,7 +33,7 @@ internal class DataSourcePayloadReturnValueHandler(
         val responseRef = getResponseReference(message)
         checkNotNull(responseRef) { "Missing '$RESPONSE_HEADER'" }
         responseRef.set(
-            if (returnValue == null) emptyFlow() else getContent(returnValue, returnType).asFlow()
+            if (returnValue == null) emptyFlow() else getContent(returnValue, returnType).asFlow(),
         )
         return Mono.empty()
     }

@@ -6,7 +6,11 @@ plugins {
 
 spotless {
     kotlinGradle {
-        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure { it.setTrailingCommaManagementStrategy(com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE) }
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure {
+            it.setTrailingCommaManagementStrategy(
+                com.diffplug.spotless.kotlin.KtfmtStep.TrailingCommaManagementStrategy.COMPLETE,
+            )
+        }
         target("*.gradle.kts")
     }
 }

@@ -10,15 +10,15 @@ class DataSourceRequestTypeMessageConditionTests :
         test("should support container object types") {
             val jsonCondition =
                 DataSourceRequestTypeMessageCondition.streamStaticCondition(
-                    RequestType.Stream.ObjectType.CONTAINER_JSON
+                    RequestType.Stream.ObjectType.CONTAINER_JSON,
                 )
             val type1Condition =
                 DataSourceRequestTypeMessageCondition.streamStaticCondition(
-                    RequestType.Stream.ObjectType.CONTAINER_TYPE1
+                    RequestType.Stream.ObjectType.CONTAINER_TYPE1,
                 )
             val genericCondition =
                 DataSourceRequestTypeMessageCondition.streamStaticCondition(
-                    RequestType.Stream.ObjectType.CONTAINER_GENERIC
+                    RequestType.Stream.ObjectType.CONTAINER_GENERIC,
                 )
 
             jsonCondition.requestTypes.single().let {
@@ -40,11 +40,11 @@ class DataSourceRequestTypeMessageConditionTests :
         test("should combine conditions with container types") {
             val jsonCondition =
                 DataSourceRequestTypeMessageCondition.streamStaticCondition(
-                    RequestType.Stream.ObjectType.CONTAINER_JSON
+                    RequestType.Stream.ObjectType.CONTAINER_JSON,
                 )
             val genericCondition =
                 DataSourceRequestTypeMessageCondition.streamStaticCondition(
-                    RequestType.Stream.ObjectType.CONTAINER_GENERIC
+                    RequestType.Stream.ObjectType.CONTAINER_GENERIC,
                 )
 
             val combined = jsonCondition.combine(genericCondition)
