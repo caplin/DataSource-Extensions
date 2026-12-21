@@ -1,6 +1,22 @@
+// The public repositories by default. Each Gradle property below replaces one with a mirror at the
+// URL it gives, for builds without internet access. buildSrc/settings.gradle.kts reads the same.
+// - mavenCentralMirror: Maven Central
+// - pluginPortalMirror: the Gradle Plugin Portal
+pluginManagement {
+  repositories {
+    val pluginPortalMirror = providers.gradleProperty("pluginPortalMirror").orNull
+    val mavenCentralMirror = providers.gradleProperty("mavenCentralMirror").orNull
+    if (pluginPortalMirror != null) maven { url = uri(pluginPortalMirror) }
+    else gradlePluginPortal()
+    if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) }
+  }
+}
+
+val mavenCentralMirror = providers.gradleProperty("mavenCentralMirror").orNull
+
 dependencyResolutionManagement {
   repositories {
-    mavenCentral()
+    if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) } else mavenCentral()
     maven {
       url = uri("https://artifactory.caplin.com/artifactory/caplin-release")
       val artifactoryUsername: String? by settings
