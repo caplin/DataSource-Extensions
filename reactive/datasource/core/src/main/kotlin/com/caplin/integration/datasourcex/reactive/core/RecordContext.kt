@@ -9,30 +9,30 @@ internal class RecordContext(
     private val images: Boolean = true,
     private val recordType: RecordType,
 ) {
-  internal fun Channel.createMessage(fields: Map<out Any, Any>) =
-      when (recordType) {
-        RecordType.GENERIC -> createMessage()
-        RecordType.TYPE1 -> createRecordMessage()
-      }.apply {
-        fields.forEach { (key, value) -> setField(key.toString(), value.toString()) }
-        isImage = images
-      }
+    internal fun Channel.createMessage(fields: Map<out Any, Any>) =
+        when (recordType) {
+            RecordType.GENERIC -> createMessage()
+            RecordType.TYPE1 -> createRecordMessage()
+        }.apply {
+            fields.forEach { (key, value) -> setField(key.toString(), value.toString()) }
+            isImage = images
+        }
 
-  internal fun CachedMessageFactory.createMessage(path: String, fields: Map<out Any, Any>) =
-      when (recordType) {
-        RecordType.GENERIC -> createGenericMessage(path)
-        RecordType.TYPE1 -> createRecordType1Message(path)
-      }.apply {
-        fields.forEach { (key, value) -> setField(key.toString(), value.toString()) }
-        isImage = images
-      }
+    internal fun CachedMessageFactory.createMessage(path: String, fields: Map<out Any, Any>) =
+        when (recordType) {
+            RecordType.GENERIC -> createGenericMessage(path)
+            RecordType.TYPE1 -> createRecordType1Message(path)
+        }.apply {
+            fields.forEach { (key, value) -> setField(key.toString(), value.toString()) }
+            isImage = images
+        }
 
-  internal fun MessageFactory.createMessage(path: String, fields: Map<out Any, Any>) =
-      when (recordType) {
-        RecordType.GENERIC -> createGenericMessage(path)
-        RecordType.TYPE1 -> createRecordType1Message(path)
-      }.apply {
-        fields.forEach { (key, value) -> setField(key.toString(), value.toString()) }
-        isImage = images
-      }
+    internal fun MessageFactory.createMessage(path: String, fields: Map<out Any, Any>) =
+        when (recordType) {
+            RecordType.GENERIC -> createGenericMessage(path)
+            RecordType.TYPE1 -> createRecordType1Message(path)
+        }.apply {
+            fields.forEach { (key, value) -> setField(key.toString(), value.toString()) }
+            isImage = images
+        }
 }

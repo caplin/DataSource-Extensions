@@ -10,27 +10,27 @@ import java.util.concurrent.atomic.AtomicLong
  * jOOQ `Configuration` carries transaction-scoped state.
  */
 class InMemoryTx {
-  internal val commitActions = mutableListOf<() -> Unit>()
-  internal val rollbackActions = mutableListOf<() -> Unit>()
+    internal val commitActions = mutableListOf<() -> Unit>()
+    internal val rollbackActions = mutableListOf<() -> Unit>()
 
-  fun commit() = commitActions.forEach { it() }
+    fun commit() = commitActions.forEach { it() }
 
-  fun rollback() = rollbackActions.forEach { it() }
+    fun rollback() = rollbackActions.forEach { it() }
 }
 
 /** Adapts an [InMemoryTx] handle into the [TxContext] the store enlists on. */
 val inMemoryTxContext: (InMemoryTx) -> TxContext<InMemoryTx> = { handle ->
-  object : TxContext<InMemoryTx> {
-    override val transaction = handle
+    object : TxContext<InMemoryTx> {
+        override val transaction = handle
 
-    override fun onCommitEnd(action: () -> Unit) {
-      handle.commitActions += action
-    }
+        override fun onCommitEnd(action: () -> Unit) {
+            handle.commitActions += action
+        }
 
-    override fun onRollback(action: () -> Unit) {
-      handle.rollbackActions += action
+        override fun onRollback(action: () -> Unit) {
+            handle.rollbackActions += action
+        }
     }
-  }
 }
 
 /**
@@ -39,32 +39,32 @@ val inMemoryTxContext: (InMemoryTx) -> TxContext<InMemoryTx> = { handle ->
  * the [TxContext] is ignored.
  */
 class InMemoryStore<K : Any, V : Any> : Store<K, V, InMemoryTx> {
-  private val backing = ConcurrentHashMap<K, Versioned<V>>()
-  private val sequence = AtomicLong(0L)
-  val loadCount = AtomicInteger(0)
+    private val backing = ConcurrentHashMap<K, Versioned<V>>()
+    private val sequence = AtomicLong(0L)
+    val loadCount = AtomicInteger(0)
 
-  /** Seeds a specific version directly, for tests that exercise version gating. */
-  fun seed(key: K, value: V, version: Long) {
-    backing[key] = Versioned(value, version)
-    sequence.updateAndGet { maxOf(it, version) }
-  }
+    /** Seeds a specific version directly, for tests that exercise version gating. */
+    fun seed(key: K, value: V, version: Long) {
+        backing[key] = Versioned(value, version)
+        sequence.updateAndGet { maxOf(it, version) }
+    }
 
-  override fun load(key: K): Versioned<V>? {
-    loadCount.incrementAndGet()
-    return backing[key]
-  }
+    override fun load(key: K): Versioned<V>? {
+        loadCount.incrementAndGet()
+        return backing[key]
+    }
 
-  override fun load(key: K, tx: TxContext<InMemoryTx>): Versioned<V>? = backing[key]
+    override fun load(key: K, tx: TxContext<InMemoryTx>): Versioned<V>? = backing[key]
 
-  override fun write(key: K, value: V, tx: TxContext<InMemoryTx>): Long {
-    val version = sequence.incrementAndGet()
-    backing[key] = Versioned(value, version)
-    return version
-  }
+    override fun write(key: K, value: V, tx: TxContext<InMemoryTx>): Long {
+        val version = sequence.incrementAndGet()
+        backing[key] = Versioned(value, version)
+        return version
+    }
 
-  override fun delete(key: K, tx: TxContext<InMemoryTx>): Long {
-    val version = sequence.incrementAndGet()
-    backing.remove(key)
-    return version
-  }
+    override fun delete(key: K, tx: TxContext<InMemoryTx>): Long {
+        val version = sequence.incrementAndGet()
+        backing.remove(key)
+        return version
+    }
 }

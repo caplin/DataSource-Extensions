@@ -11,64 +11,64 @@ import kotlinx.coroutines.flow.flow
 /** Events representing a mutation to a [Set]. */
 sealed interface SetEvent<out V : Any> {
 
-  /**
-   * Indicates that a consistent view of the set has been emitted and only updates will be seen from
-   * now on.
-   */
-  object Populated : SetEvent<Nothing> {
-    override fun toString(): String {
-      return "Populated()"
-    }
-  }
-
-  /** Mutation event for a specific entry. */
-  sealed interface EntryEvent<out V : Any> : SetEvent<V> {
-    val value: V
-
-    operator fun component1(): V = value
-
-    /** An event indicating a value has been inserted into the set. */
-    class Insert<out V : Any>(override val value: V) : EntryEvent<V> {
-
-      override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-
-        other as Insert<*>
-
-        return value == other.value
-      }
-
-      override fun hashCode(): Int {
-        return value.hashCode()
-      }
-
-      override fun toString(): String {
-        return "Insert(value=$value)"
-      }
+    /**
+     * Indicates that a consistent view of the set has been emitted and only updates will be seen
+     * from now on.
+     */
+    object Populated : SetEvent<Nothing> {
+        override fun toString(): String {
+            return "Populated()"
+        }
     }
 
-    /** An event indicating a value has been removed from the set. */
-    class Removed<out V : Any>(override val value: V) : EntryEvent<V> {
+    /** Mutation event for a specific entry. */
+    sealed interface EntryEvent<out V : Any> : SetEvent<V> {
+        val value: V
 
-      override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
+        operator fun component1(): V = value
 
-        other as Removed<*>
+        /** An event indicating a value has been inserted into the set. */
+        class Insert<out V : Any>(override val value: V) : EntryEvent<V> {
 
-        return value == other.value
-      }
+            override fun equals(other: Any?): Boolean {
+                if (this === other) return true
+                if (javaClass != other?.javaClass) return false
 
-      override fun hashCode(): Int {
-        return value.hashCode()
-      }
+                other as Insert<*>
 
-      override fun toString(): String {
-        return "Removed(value=$value)"
-      }
+                return value == other.value
+            }
+
+            override fun hashCode(): Int {
+                return value.hashCode()
+            }
+
+            override fun toString(): String {
+                return "Insert(value=$value)"
+            }
+        }
+
+        /** An event indicating a value has been removed from the set. */
+        class Removed<out V : Any>(override val value: V) : EntryEvent<V> {
+
+            override fun equals(other: Any?): Boolean {
+                if (this === other) return true
+                if (javaClass != other?.javaClass) return false
+
+                other as Removed<*>
+
+                return value == other.value
+            }
+
+            override fun hashCode(): Int {
+                return value.hashCode()
+            }
+
+            override fun toString(): String {
+                return "Removed(value=$value)"
+            }
+        }
     }
-  }
 }
 
 /**
@@ -79,18 +79,18 @@ sealed interface SetEvent<out V : Any> {
  * @return a [Flow] of events representing the changes between consecutive sets
  */
 fun <V : Any> Flow<Set<V>>.toEvents() = flow {
-  var previousSet: Set<V>? = null
-  collect { newSet ->
-    val localPreviousSet = previousSet
-    if (localPreviousSet == null) {
-      (newSet).forEach { emit(Insert(it)) }
-      emit(Populated)
-    } else {
-      (localPreviousSet - newSet).forEach { emit(Removed(it)) }
-      (newSet - localPreviousSet).forEach { emit(Insert(it)) }
+    var previousSet: Set<V>? = null
+    collect { newSet ->
+        val localPreviousSet = previousSet
+        if (localPreviousSet == null) {
+            (newSet).forEach { emit(Insert(it)) }
+            emit(Populated)
+        } else {
+            (localPreviousSet - newSet).forEach { emit(Removed(it)) }
+            (newSet - localPreviousSet).forEach { emit(Insert(it)) }
+        }
+        previousSet = newSet
     }
-    previousSet = newSet
-  }
 }
 
 /**
@@ -112,39 +112,39 @@ fun <V : Any> Flow<SetEvent<V>>.runningFoldToSet(
     emitPartials: Boolean = false,
     relaxed: Boolean = false,
 ) = flow {
-  var emitted = false
-  var populated = false
-  var set = persistentSetOf<V>()
+    var emitted = false
+    var populated = false
+    var set = persistentSetOf<V>()
 
-  if (emitPartials) emit(set)
+    if (emitPartials) emit(set)
 
-  collect { setEvent ->
-    var emit = false
-    val oldSet = set
-    when (setEvent) {
-      is Removed -> {
-        set = oldSet.remove(setEvent.value)
-        val changed = oldSet !== set
-        if (!relaxed && !changed) error("Received $setEvent but this did not exist")
-        if (changed && (populated || emitPartials)) emit = true
-      }
+    collect { setEvent ->
+        var emit = false
+        val oldSet = set
+        when (setEvent) {
+            is Removed -> {
+                set = oldSet.remove(setEvent.value)
+                val changed = oldSet !== set
+                if (!relaxed && !changed) error("Received $setEvent but this did not exist")
+                if (changed && (populated || emitPartials)) emit = true
+            }
 
-      is Insert -> {
-        set = oldSet.add(setEvent.value)
-        val changed = oldSet !== set
-        if (!relaxed && !changed) error("Received $setEvent but this already existed")
-        if (changed && (populated || emitPartials)) emit = true
-      }
+            is Insert -> {
+                set = oldSet.add(setEvent.value)
+                val changed = oldSet !== set
+                if (!relaxed && !changed) error("Received $setEvent but this already existed")
+                if (changed && (populated || emitPartials)) emit = true
+            }
 
-      is Populated -> {
-        if (populated) error("Populated event already received")
-        populated = true
-        if (!emitted && !emitPartials) emit = true
-      }
+            is Populated -> {
+                if (populated) error("Populated event already received")
+                populated = true
+                if (!emitted && !emitPartials) emit = true
+            }
+        }
+        if (emit) {
+            emitted = true
+            emit(set)
+        }
     }
-    if (emit) {
-      emitted = true
-      emit(set)
-    }
-  }
 }

@@ -8,21 +8,19 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.maps.shouldContainKey
 
 class StreamLinkTest :
-    FunSpec(
-        {
-          val liberator = install(LiberatorContainerExtension())
+    FunSpec({
+        val liberator = install(LiberatorContainerExtension())
 
-          context("As admin user") {
+        context("As admin user") {
             val streamLink = liberator.connect("admin")
             streamLink.awaitConnected()
 
             test("Can fetch /SYSTEM/INFO") {
-              streamLink.getSubject(Subject("SYSTEM", "INFO")).filterIsUpdate().test {
-                awaitItem() shouldContainKey "NodeID"
-              }
+                streamLink.getSubject(Subject("SYSTEM", "INFO")).filterIsUpdate().test {
+                    awaitItem() shouldContainKey "NodeID"
+                }
             }
 
             streamLink.disconnect()
-          }
-        },
-    )
+        }
+    })

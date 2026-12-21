@@ -5,5 +5,5 @@ package com.caplin.integration.datasourcex.reactive.api
     ReplaceWith("ChannelRequestSupplier<R, T>"),
 )
 fun interface PathVariablesChannelSupplier<R, T> {
-  operator fun invoke(path: String, pathVariables: Map<String, String>, receive: R): T
+    operator fun invoke(path: String, pathVariables: Map<String, String>, receive: R): T
 }

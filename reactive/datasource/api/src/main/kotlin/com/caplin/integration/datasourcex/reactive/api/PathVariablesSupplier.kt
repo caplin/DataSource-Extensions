@@ -5,5 +5,5 @@ package com.caplin.integration.datasourcex.reactive.api
     ReplaceWith("RequestSupplier<T>"),
 )
 fun interface PathVariablesSupplier<T> {
-  operator fun invoke(path: String, pathVariables: Map<String, String>): T
+    operator fun invoke(path: String, pathVariables: Map<String, String>): T
 }

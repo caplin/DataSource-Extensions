@@ -9,23 +9,21 @@ import kotlinx.coroutines.flow.first
 
 class Samples {
 
-  fun spec() =
-      object :
-          FunSpec(
-              {
+    fun spec() =
+        object :
+            FunSpec({
                 // Starts a Liberator in a Testcontainers container for the lifetime of the spec.
                 val liberator = install(LiberatorContainerExtension())
 
                 test("fetches a record from the containerised Liberator") {
-                  val connection = liberator.connect("admin")
-                  connection.awaitConnected()
+                    val connection = liberator.connect("admin")
+                    connection.awaitConnected()
 
-                  val info =
-                      connection.getSubject(Subject("SYSTEM", "INFO")).filterIsUpdate().first()
-                  println(info)
+                    val info =
+                        connection.getSubject(Subject("SYSTEM", "INFO")).filterIsUpdate().first()
+                    println(info)
 
-                  connection.disconnect()
+                    connection.disconnect()
                 }
-              },
-          ) {}
+            }) {}
 }

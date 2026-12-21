@@ -17,40 +17,40 @@ internal class DataSourcePayloadReturnValueHandler(
     private val reactiveAdapterRegistry: ReactiveAdapterRegistry
 ) : HandlerMethodReturnValueHandler {
 
-  companion object {
-    const val RESPONSE_HEADER = "dataSourceResponse"
-  }
+    companion object {
+        const val RESPONSE_HEADER = "dataSourceResponse"
+    }
 
-  override fun supportsReturnType(returnType: MethodParameter): Boolean {
-    return true
-  }
+    override fun supportsReturnType(returnType: MethodParameter): Boolean {
+        return true
+    }
 
-  override fun handleReturnValue(
-      returnValue: Any?,
-      returnType: MethodParameter,
-      message: Message<*>,
-  ): Mono<Void> {
-    val responseRef = getResponseReference(message)
-    checkNotNull(responseRef) { "Missing '$RESPONSE_HEADER'" }
-    responseRef.set(
-        if (returnValue == null) emptyFlow() else getContent(returnValue, returnType).asFlow()
-    )
-    return Mono.empty()
-  }
+    override fun handleReturnValue(
+        returnValue: Any?,
+        returnType: MethodParameter,
+        message: Message<*>,
+    ): Mono<Void> {
+        val responseRef = getResponseReference(message)
+        checkNotNull(responseRef) { "Missing '$RESPONSE_HEADER'" }
+        responseRef.set(
+            if (returnValue == null) emptyFlow() else getContent(returnValue, returnType).asFlow()
+        )
+        return Mono.empty()
+    }
 
-  private fun getContent(content: Any, returnType: MethodParameter): Publisher<Any> {
-    val returnValueType = ResolvableType.forMethodParameter(returnType)
-    val adapter = reactiveAdapterRegistry.getAdapter(returnValueType.resolve(), content)
-    return adapter?.run { toPublisher(content) } ?: Mono.just(content)
-  }
+    private fun getContent(content: Any, returnType: MethodParameter): Publisher<Any> {
+        val returnValueType = ResolvableType.forMethodParameter(returnType)
+        val adapter = reactiveAdapterRegistry.getAdapter(returnValueType.resolve(), content)
+        return adapter?.run { toPublisher(content) } ?: Mono.just(content)
+    }
 
-  @Suppress("UNCHECKED_CAST")
-  private fun getResponseReference(message: Message<*>): AtomicReference<Flow<Any>>? {
-    val headerValue = message.headers[RESPONSE_HEADER]
-    Assert.state(
-        headerValue == null || headerValue is AtomicReference<*>,
-        "Expected AtomicReference",
-    )
-    return headerValue as? AtomicReference<Flow<Any>>
-  }
+    @Suppress("UNCHECKED_CAST")
+    private fun getResponseReference(message: Message<*>): AtomicReference<Flow<Any>>? {
+        val headerValue = message.headers[RESPONSE_HEADER]
+        Assert.state(
+            headerValue == null || headerValue is AtomicReference<*>,
+            "Expected AtomicReference",
+        )
+        return headerValue as? AtomicReference<Flow<Any>>
+    }
 }

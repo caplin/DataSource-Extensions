@@ -19,13 +19,13 @@ import kotlinx.coroutines.selects.select
  */
 @Suppress("UNCHECKED_CAST")
 fun <T, R> Flow<T>.timeoutFirstOrDefault(millis: Long, default: () -> R): Flow<R> = channelFlow {
-  val receiveChannel = produce { collect { send(it) } }
+    val receiveChannel = produce { collect { send(it) } }
 
-  select {
-    receiveChannel.onReceiveCatching { result -> result.onSuccess { send(it as R) } }
-    onTimeout(millis) { send(default()) }
-  }
-  receiveChannel.consumeEach { send(it as R) }
+    select {
+        receiveChannel.onReceiveCatching { result -> result.onSuccess { send(it as R) } }
+        onTimeout(millis) { send(default()) }
+    }
+    receiveChannel.consumeEach { send(it as R) }
 }
 
 /**

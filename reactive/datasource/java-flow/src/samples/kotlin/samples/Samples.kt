@@ -9,41 +9,41 @@ import reactor.core.publisher.Flux
 
 class Samples {
 
-  fun bind(dataSource: DataSource) {
-    Bind.using(dataSource) {
-      to("my-service") {
-        active {
-          record {
-            path(
-                path = "/example/activeSubject",
-                publisher =
-                    FlowAdapters.toFlowPublisher(
-                        Flux.interval(Duration.ofSeconds(1)).map { aLong: Long ->
-                          mapOf("Count" to aLong.toString())
+    fun bind(dataSource: DataSource) {
+        Bind.using(dataSource) {
+            to("my-service") {
+                active {
+                    record {
+                        path(
+                            path = "/example/activeSubject",
+                            publisher =
+                                FlowAdapters.toFlowPublisher(
+                                    Flux.interval(Duration.ofSeconds(1)).map { aLong: Long ->
+                                        mapOf("Count" to aLong.toString())
+                                    }
+                                ),
+                        ) {
+                            recordType = RecordType.TYPE1
                         }
-                    ),
-            ) {
-              recordType = RecordType.TYPE1
-            }
-          }
+                    }
 
-          json {
-            pattern(
-                pattern = "/example/{username}/subjectPattern/{myKey}",
-                configure = { objectMappings = mapOf("username" to "%u") },
-                supplier = {
-                  val username = pathVariables["username"]
-                  val myKey = pathVariables["myKey"]
-                  FlowAdapters.toFlowPublisher(
-                      Flux.interval(Duration.ofSeconds(1)).map { count: Long ->
-                        JsonObject("$username $myKey $count")
-                      }
-                  )
-                },
-            )
-          }
+                    json {
+                        pattern(
+                            pattern = "/example/{username}/subjectPattern/{myKey}",
+                            configure = { objectMappings = mapOf("username" to "%u") },
+                            supplier = {
+                                val username = pathVariables["username"]
+                                val myKey = pathVariables["myKey"]
+                                FlowAdapters.toFlowPublisher(
+                                    Flux.interval(Duration.ofSeconds(1)).map { count: Long ->
+                                        JsonObject("$username $myKey $count")
+                                    }
+                                )
+                            },
+                        )
+                    }
+                }
+            }
         }
-      }
     }
-  }
 }

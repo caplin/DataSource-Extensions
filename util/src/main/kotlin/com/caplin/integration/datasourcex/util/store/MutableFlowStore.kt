@@ -17,20 +17,20 @@ import kotlinx.coroutines.Dispatchers
  * not the commits. [V] must be an aggregate root — see [FlowStore].
  */
 interface MutableFlowStore<K : Any, V : Any, T> : FlowStore<K, V> {
-  override val async: AsyncMutableFlowStore<K, V, T>
+    override val async: AsyncMutableFlowStore<K, V, T>
 
-  /**
-   * Reads [key]'s current value within [tx], always through the store and bypassing the cache, so
-   * it sees this transaction's own uncommitted writes and can take a locking read. Use for
-   * read-modify-write; use the cache-first [get] outside a transaction.
-   */
-  fun get(key: K, tx: T): V?
+    /**
+     * Reads [key]'s current value within [tx], always through the store and bypassing the cache, so
+     * it sees this transaction's own uncommitted writes and can take a locking read. Use for
+     * read-modify-write; use the cache-first [get] outside a transaction.
+     */
+    fun get(key: K, tx: T): V?
 
-  fun put(key: K, value: V, tx: T)
+    fun put(key: K, value: V, tx: T)
 
-  fun putAll(from: Map<K, V>, tx: T)
+    fun putAll(from: Map<K, V>, tx: T)
 
-  fun remove(key: K, tx: T)
+    fun remove(key: K, tx: T)
 }
 
 /**
@@ -64,44 +64,46 @@ internal class MutableFlowStoreImpl<K : Any, V : Any, T>(
     // consumer grows the buffer, never blocks the committing thread.
 ) : AbstractFlowStore<K, V>(writer, cache, dispatcher, Int.MAX_VALUE), MutableFlowStore<K, V, T> {
 
-  override val async: AsyncMutableFlowStore<K, V, T> by lazy {
-    AsyncMutableFlowStoreImpl(this, dispatcher)
-  }
-
-  override fun get(key: K, tx: T): V? = writer.load(key, txContext(tx))?.value
-
-  override fun put(key: K, value: V, tx: T) {
-    val ctx = txContext(tx)
-    val version = writer.write(key, value, ctx)
-    ctx.onCommitEnd { publish(VersionedMapEvent.Upsert(key, value, version)) }
-  }
-
-  override fun putAll(from: Map<K, V>, tx: T) {
-    val ctx = txContext(tx)
-    val versions = writer.writeAll(from, ctx)
-    // Build the deltas eagerly, before commit, so a writer that omits a key fails the transaction
-    // here rather than throwing from the post-commit callback after the writes are durable.
-    val deltas = from.map { (key, value) ->
-      val version = versions[key] ?: error("writeAll returned no version for key $key")
-      VersionedMapEvent.Upsert(key, value, version)
+    override val async: AsyncMutableFlowStore<K, V, T> by lazy {
+        AsyncMutableFlowStoreImpl(this, dispatcher)
     }
-    ctx.onCommitEnd { deltas.forEach(::publish) }
-  }
 
-  override fun remove(key: K, tx: T) {
-    val ctx = txContext(tx)
-    val version = writer.delete(key, ctx)
-    ctx.onCommitEnd { publish(VersionedMapEvent.Removed(key, version)) }
-  }
+    override fun get(key: K, tx: T): V? = writer.load(key, txContext(tx))?.value
 
-  /**
-   * Updates the cache then emits [event]: a [valueFlow] that subscribes concurrently with the
-   * commit either reads the already-updated cache in `onSubscription` or receives the delta, never
-   * losing the update to the gap between the two steps. Both are non-suspending and run inside the
-   * synchronous commit callback; the unbounded buffer means [signal] never rejects the delta.
-   */
-  private fun publish(event: VersionedMapEvent<K, V>) {
-    cache.putIfNewer(event.key, event.toEntry())
-    signal.tryEmit(event)
-  }
+    override fun put(key: K, value: V, tx: T) {
+        val ctx = txContext(tx)
+        val version = writer.write(key, value, ctx)
+        ctx.onCommitEnd { publish(VersionedMapEvent.Upsert(key, value, version)) }
+    }
+
+    override fun putAll(from: Map<K, V>, tx: T) {
+        val ctx = txContext(tx)
+        val versions = writer.writeAll(from, ctx)
+        // Build the deltas eagerly, before commit, so a writer that omits a key fails the
+        // transaction
+        // here rather than throwing from the post-commit callback after the writes are durable.
+        val deltas = from.map { (key, value) ->
+            val version = versions[key] ?: error("writeAll returned no version for key $key")
+            VersionedMapEvent.Upsert(key, value, version)
+        }
+        ctx.onCommitEnd { deltas.forEach(::publish) }
+    }
+
+    override fun remove(key: K, tx: T) {
+        val ctx = txContext(tx)
+        val version = writer.delete(key, ctx)
+        ctx.onCommitEnd { publish(VersionedMapEvent.Removed(key, version)) }
+    }
+
+    /**
+     * Updates the cache then emits [event]: a [valueFlow] that subscribes concurrently with the
+     * commit either reads the already-updated cache in `onSubscription` or receives the delta,
+     * never losing the update to the gap between the two steps. Both are non-suspending and run
+     * inside the synchronous commit callback; the unbounded buffer means [signal] never rejects the
+     * delta.
+     */
+    private fun publish(event: VersionedMapEvent<K, V>) {
+        cache.putIfNewer(event.key, event.toEntry())
+        signal.tryEmit(event)
+    }
 }

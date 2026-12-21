@@ -13,17 +13,17 @@ internal constructor(
     private val coroutineScope: CoroutineScope,
 ) : DataSource by dataSource, CoroutineScope by coroutineScope {
 
-  companion object {
-    private val logger = getLogger<ScopedDataSource>()
+    companion object {
+        private val logger = getLogger<ScopedDataSource>()
 
-    operator fun invoke(dataSource: DataSource, parentScope: CoroutineScope): ScopedDataSource =
-        ScopedDataSource(
-            dataSource,
-            parentScope +
-                SupervisorJob() +
-                CoroutineExceptionHandler { _, throwable ->
-                  logger.warn(throwable) { "Unhandled exception" }
-                },
-        )
-  }
+        operator fun invoke(dataSource: DataSource, parentScope: CoroutineScope): ScopedDataSource =
+            ScopedDataSource(
+                dataSource,
+                parentScope +
+                    SupervisorJob() +
+                    CoroutineExceptionHandler { _, throwable ->
+                        logger.warn(throwable) { "Unhandled exception" }
+                    },
+            )
+    }
 }

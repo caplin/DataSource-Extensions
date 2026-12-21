@@ -14,74 +14,76 @@ import kotlinx.coroutines.flow.flowOf
 
 class SimpleMapEventKtTest :
     FunSpec({
-      test("runningFoldToMap SimpleMapEvents without partials") {
-        flowOf(
-                Upsert("K", "v1"),
-                Upsert("K", "v2"),
-                Upsert("K2", "v3"),
-                Removed("K"),
-                Populated,
-                Upsert("K", "v4"),
-            )
-            .runningFoldToMap()
-            .test {
-              awaitItem() shouldContainExactly mapOf("K2" to "v3")
-              awaitItem() shouldContainExactly mapOf("K2" to "v3", "K" to "v4")
-              awaitComplete()
-            }
-      }
-
-      test("runningFoldToMap SimpleMapEvents with partials") {
-        flowOf(
-                Upsert("K", "v1"),
-                Upsert("K", "v2"),
-                Upsert("K2", "v3"),
-                Removed("K"),
-                Populated,
-                Upsert("K", "v4"),
-            )
-            .runningFoldToMap(emitPartials = true)
-            .test {
-              awaitItem() shouldContainExactly emptyMap()
-              awaitItem() shouldContainExactly mapOf("K" to "v1")
-              awaitItem() shouldContainExactly mapOf("K" to "v2")
-              awaitItem() shouldContainExactly mapOf("K" to "v2", "K2" to "v3")
-              awaitItem() shouldContainExactly mapOf("K2" to "v3")
-              awaitItem() shouldContainExactly mapOf("K2" to "v3", "K" to "v4")
-              awaitComplete()
-            }
-      }
-
-      test("runningFoldToMap SimpleMapEvents removing non existing key") {
-        flowOf(Upsert("K", "v1"), Removed("K"), Removed("K"), Populated).runningFoldToMap().test {
-          awaitError().shouldBeInstanceOf<IllegalStateException>()
+        test("runningFoldToMap SimpleMapEvents without partials") {
+            flowOf(
+                    Upsert("K", "v1"),
+                    Upsert("K", "v2"),
+                    Upsert("K2", "v3"),
+                    Removed("K"),
+                    Populated,
+                    Upsert("K", "v4"),
+                )
+                .runningFoldToMap()
+                .test {
+                    awaitItem() shouldContainExactly mapOf("K2" to "v3")
+                    awaitItem() shouldContainExactly mapOf("K2" to "v3", "K" to "v4")
+                    awaitComplete()
+                }
         }
-      }
 
-      test("runningFoldToMap EntryEvents") {
-        flowOf(
-                Upsert("K", "v1"),
-                Upsert("K", "v2"),
-                Upsert("K2", "v3"),
-                Removed("K"),
-                Upsert("K", "v4"),
-            )
-            .runningFoldToMap()
-            .test {
-              awaitItem() shouldContainExactly mapOf("K" to "v1")
-              awaitItem() shouldContainExactly mapOf("K" to "v2")
-              awaitItem() shouldContainExactly mapOf("K" to "v2", "K2" to "v3")
-              awaitItem() shouldContainExactly mapOf("K2" to "v3")
-              awaitItem() shouldContainExactly mapOf("K2" to "v3", "K" to "v4")
-              awaitComplete()
-            }
-      }
-
-      test("runningFoldToMap EntryEvents removing non existing key") {
-        flowOf(Upsert("K", "v1"), Removed("K"), Removed("K")).runningFoldToMap().test {
-          awaitItem() shouldContainExactly mapOf("K" to "v1")
-          awaitItem() shouldContainExactly mapOf()
-          awaitError().shouldBeInstanceOf<IllegalStateException>()
+        test("runningFoldToMap SimpleMapEvents with partials") {
+            flowOf(
+                    Upsert("K", "v1"),
+                    Upsert("K", "v2"),
+                    Upsert("K2", "v3"),
+                    Removed("K"),
+                    Populated,
+                    Upsert("K", "v4"),
+                )
+                .runningFoldToMap(emitPartials = true)
+                .test {
+                    awaitItem() shouldContainExactly emptyMap()
+                    awaitItem() shouldContainExactly mapOf("K" to "v1")
+                    awaitItem() shouldContainExactly mapOf("K" to "v2")
+                    awaitItem() shouldContainExactly mapOf("K" to "v2", "K2" to "v3")
+                    awaitItem() shouldContainExactly mapOf("K2" to "v3")
+                    awaitItem() shouldContainExactly mapOf("K2" to "v3", "K" to "v4")
+                    awaitComplete()
+                }
         }
-      }
+
+        test("runningFoldToMap SimpleMapEvents removing non existing key") {
+            flowOf(Upsert("K", "v1"), Removed("K"), Removed("K"), Populated)
+                .runningFoldToMap()
+                .test {
+                    awaitError().shouldBeInstanceOf<IllegalStateException>()
+                }
+        }
+
+        test("runningFoldToMap EntryEvents") {
+            flowOf(
+                    Upsert("K", "v1"),
+                    Upsert("K", "v2"),
+                    Upsert("K2", "v3"),
+                    Removed("K"),
+                    Upsert("K", "v4"),
+                )
+                .runningFoldToMap()
+                .test {
+                    awaitItem() shouldContainExactly mapOf("K" to "v1")
+                    awaitItem() shouldContainExactly mapOf("K" to "v2")
+                    awaitItem() shouldContainExactly mapOf("K" to "v2", "K2" to "v3")
+                    awaitItem() shouldContainExactly mapOf("K2" to "v3")
+                    awaitItem() shouldContainExactly mapOf("K2" to "v3", "K" to "v4")
+                    awaitComplete()
+                }
+        }
+
+        test("runningFoldToMap EntryEvents removing non existing key") {
+            flowOf(Upsert("K", "v1"), Removed("K"), Removed("K")).runningFoldToMap().test {
+                awaitItem() shouldContainExactly mapOf("K" to "v1")
+                awaitItem() shouldContainExactly mapOf()
+                awaitError().shouldBeInstanceOf<IllegalStateException>()
+            }
+        }
     })

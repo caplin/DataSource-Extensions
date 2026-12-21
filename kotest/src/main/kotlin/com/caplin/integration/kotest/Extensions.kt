@@ -7,9 +7,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 val StreamLinkConnection.awaitConnected: suspend (Spec) -> Unit
-  get() = {
-    withContext(Default) {
-      withTimeoutOrNull(1000) { awaitConnected() }
-          ?: error("Timed out waiting to connect for $username")
+    get() = {
+        withContext(Default) {
+            withTimeoutOrNull(1000) { awaitConnected() }
+                ?: error("Timed out waiting to connect for $username")
+        }
     }
-  }

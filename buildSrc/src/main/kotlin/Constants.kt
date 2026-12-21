@@ -12,26 +12,26 @@ sealed class PublisherType(
     val packageName: String,
     val requiresProjection: Boolean,
 ) {
-  object Kotlin :
-      PublisherType(
-          flowClassName,
-          "kotlin",
-          false,
-      )
+    object Kotlin :
+        PublisherType(
+            flowClassName,
+            "kotlin",
+            false,
+        )
 
-  object Reactive :
-      PublisherType(
-          reactiveStreamsPublisherClassName,
-          "reactivestreams",
-          true,
-      )
+    object Reactive :
+        PublisherType(
+            reactiveStreamsPublisherClassName,
+            "reactivestreams",
+            true,
+        )
 
-  object Java :
-      PublisherType(
-          javaFlowPublisherClassName,
-          "java",
-          true,
-      )
+    object Java :
+        PublisherType(
+            javaFlowPublisherClassName,
+            "java",
+            true,
+        )
 }
 
 val binderClassName = ClassName(corePackageName, "Binder")

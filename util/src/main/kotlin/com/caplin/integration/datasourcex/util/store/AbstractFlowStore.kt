@@ -26,90 +26,90 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
     bufferCapacity: Int = DEFAULT_SIGNAL_BUFFER,
 ) : FlowStore<K, V> {
 
-  protected val signal =
-      MutableSharedFlow<VersionedMapEvent<K, V>>(
-          replay = 0,
-          extraBufferCapacity = bufferCapacity,
-          onBufferOverflow = BufferOverflow.SUSPEND,
-      )
+    protected val signal =
+        MutableSharedFlow<VersionedMapEvent<K, V>>(
+            replay = 0,
+            extraBufferCapacity = bufferCapacity,
+            onBufferOverflow = BufferOverflow.SUSPEND,
+        )
 
-  override fun asFlow(): SharedFlow<VersionedMapEvent<K, V>> = signal.asSharedFlow()
+    override fun asFlow(): SharedFlow<VersionedMapEvent<K, V>> = signal.asSharedFlow()
 
-  override val async: AsyncFlowStore<K, V> by lazy { AsyncFlowStoreImpl(this) }
+    override val async: AsyncFlowStore<K, V> by lazy { AsyncFlowStoreImpl(this) }
 
-  // Blocking on a miss; the caller dispatches it, as with the transactional operations.
-  override fun get(key: K): V? = readThrough(key)?.valueOrNull()
+    // Blocking on a miss; the caller dispatches it, as with the transactional operations.
+    override fun get(key: K): V? = readThrough(key)?.valueOrNull()
 
-  private fun readThrough(key: K): CacheEntry<V>? = cache.getOrLoad(key, loader::load)
+    private fun readThrough(key: K): CacheEntry<V>? = cache.getOrLoad(key, loader::load)
 
-  // Suspending [get] for the [async] view: a cache hit returns inline; only a miss is dispatched.
-  internal suspend fun getSuspending(key: K): V? {
-    cache.getIfPresent(key)?.let {
-      return it.valueOrNull()
+    // Suspending [get] for the [async] view: a cache hit returns inline; only a miss is dispatched.
+    internal suspend fun getSuspending(key: K): V? {
+        cache.getIfPresent(key)?.let {
+            return it.valueOrNull()
+        }
+        return withContext(dispatcher) { cache.getOrLoad(key, loader::load) }?.valueOrNull()
     }
-    return withContext(dispatcher) { cache.getOrLoad(key, loader::load) }?.valueOrNull()
-  }
 
-  override fun asFlow(
-      query: () -> Map<K, Versioned<V>>,
-      predicate: (K, V) -> Boolean,
-  ): Flow<VersionedMapEvent<K, V>> = flow {
-    val highest = HashMap<K, Long>() // keys in view -> last version emitted
-    signal
-        .onSubscription {
-          val snapshot = withContext(dispatcher) { query() }
-          snapshot.forEach { (key, v) ->
-            highest[key] = v.version
-            this@flow.emit(VersionedMapEvent.Upsert(key, v.value, v.version))
-          }
-        }
-        .collect { event ->
-          val baseline = highest[event.key]
-          if (baseline != null && event.version <= baseline) return@collect
-          when (event) {
-            is VersionedMapEvent.Upsert ->
-                if (predicate(event.key, event.value)) {
-                  highest[event.key] = event.version
-                  this@flow.emit(event)
-                } else if (baseline != null) {
-                  highest.remove(event.key)
-                  this@flow.emit(VersionedMapEvent.Removed(event.key, event.version))
+    override fun asFlow(
+        query: () -> Map<K, Versioned<V>>,
+        predicate: (K, V) -> Boolean,
+    ): Flow<VersionedMapEvent<K, V>> = flow {
+        val highest = HashMap<K, Long>() // keys in view -> last version emitted
+        signal
+            .onSubscription {
+                val snapshot = withContext(dispatcher) { query() }
+                snapshot.forEach { (key, v) ->
+                    highest[key] = v.version
+                    this@flow.emit(VersionedMapEvent.Upsert(key, v.value, v.version))
                 }
-            is VersionedMapEvent.Removed ->
-                if (baseline != null) {
-                  highest.remove(event.key)
-                  this@flow.emit(event)
+            }
+            .collect { event ->
+                val baseline = highest[event.key]
+                if (baseline != null && event.version <= baseline) return@collect
+                when (event) {
+                    is VersionedMapEvent.Upsert ->
+                        if (predicate(event.key, event.value)) {
+                            highest[event.key] = event.version
+                            this@flow.emit(event)
+                        } else if (baseline != null) {
+                            highest.remove(event.key)
+                            this@flow.emit(VersionedMapEvent.Removed(event.key, event.version))
+                        }
+                    is VersionedMapEvent.Removed ->
+                        if (baseline != null) {
+                            highest.remove(event.key)
+                            this@flow.emit(event)
+                        }
                 }
-          }
-        }
-  }
+            }
+    }
 
-  override fun valueFlow(key: K): Flow<V?> = flow {
-    var highest = Long.MIN_VALUE
-    signal
-        .onSubscription {
-          val initial = withContext(dispatcher) { readThrough(key) }
-          highest = initial?.version ?: Long.MIN_VALUE
-          this@flow.emit(initial?.valueOrNull())
-        }
-        .collect { event ->
-          if (event.key == key && event.version > highest) {
-            highest = event.version
-            this@flow.emit(event.toEntry().valueOrNull())
-          }
-        }
-  }
-      .distinctUntilChanged()
+    override fun valueFlow(key: K): Flow<V?> = flow {
+        var highest = Long.MIN_VALUE
+        signal
+            .onSubscription {
+                val initial = withContext(dispatcher) { readThrough(key) }
+                highest = initial?.version ?: Long.MIN_VALUE
+                this@flow.emit(initial?.valueOrNull())
+            }
+            .collect { event ->
+                if (event.key == key && event.version > highest) {
+                    highest = event.version
+                    this@flow.emit(event.toEntry().valueOrNull())
+                }
+            }
+    }
+        .distinctUntilChanged()
 }
 
 private fun <V> CacheEntry<V>.valueOrNull(): V? =
     when (this) {
-      is Live -> value
-      is Tombstone -> null
+        is Live -> value
+        is Tombstone -> null
     }
 
 internal fun <V : Any> VersionedMapEvent<*, V>.toEntry(): CacheEntry<V> =
     when (this) {
-      is VersionedMapEvent.Upsert -> Live(value, version)
-      is VersionedMapEvent.Removed -> Tombstone(version)
+        is VersionedMapEvent.Upsert -> Live(value, version)
+        is VersionedMapEvent.Removed -> Tombstone(version)
     }

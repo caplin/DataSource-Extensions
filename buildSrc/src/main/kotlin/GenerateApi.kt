@@ -113,152 +113,162 @@ private val broadcastPublishType =
 @CacheableTask
 abstract class GenerateApi : DefaultTask() {
 
-  @get:Input abstract val publisherType: Property<String>
+    @get:Input abstract val publisherType: Property<String>
 
-  @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
 
-  @TaskAction
-  fun generate() {
-    arrayOf(
-            activePublishType,
-            activeContainerPublishType,
-            channelPublishType,
-            broadcastPublishType,
-        )
-        .forEach { (publishTypeName, messageTypes, functionFactory) ->
-          val bindTypeName = "Bind$publishTypeName"
-
-          val binderProperty =
-              "binder"
-                  .let { propertyName ->
-                    PropertySpec.builder(propertyName, binderClassName, PRIVATE)
-                        .initializer(propertyName)
-                        .build()
-                  }
-
-          val adapterProperty =
-              "adapter"
-                  .let { propertyName ->
-                    PropertySpec.builder(
-                            propertyName,
-                            iFlowAdapterClassName,
-                            PRIVATE,
-                        )
-                        .initializer(propertyName)
-                        .build()
-                  }
-
-          val publisherType =
-              PublisherType::class
-                  .sealedSubclasses
-                  .map { it.objectInstance!! }
-                  .single { it.packageName == publisherType.get() }
-
-          val binderConstructorFunction =
-              FunSpec.constructorBuilder()
-                  .addParameter(binderProperty.name, binderProperty.type)
-                  .addParameter(adapterProperty.name, adapterProperty.type)
-                  .addModifiers(INTERNAL)
-                  .build()
-
-          val packageName = "$rootPackageName.${publisherType.packageName}"
-          val fileBuilder =
-              FileSpec.builder(packageName, bindTypeName)
-                  .apply { if (publishTypeName != "Broadcast") addImport(pathMemberName) }
-                  .addAnnotation(
-                      AnnotationSpec.builder(Suppress::class)
-                          .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                          .addMember("%S", "DEPRECATION")
-                          .build(),
-                  )
-
-          val classBuilder =
-              TypeSpec.classBuilder(ClassName(packageName, bindTypeName))
-                  .addProperty(binderProperty)
-                  .addProperty(adapterProperty)
-                  .primaryConstructor(binderConstructorFunction)
-
-          messageTypes.forEach { messageType ->
-            val (messageTypeName, doc, parameterClassName, parameterTypeName) = messageType
-
-            val messageTypeLowercaseName = messageTypeName.lowercase()
-
-            val configClassName =
-                ClassName(apiPackageName, "${publishTypeName}Config").nestedClass(messageTypeName)
-
-            val (javaFunctions) =
-                functionFactory(
-                    binderProperty,
-                    "adapter"
-                        .let { propertyName -> PropertySpec.builder(propertyName, ANY).build() },
-                    configClassName,
-                    parameterClassName,
-                    parameterTypeName,
-                    publisherType,
-                )
-
-            // Create the Java classes and methods which delegate to the Flow implementations
-
-            val messageClassName =
-                ClassName(
-                    "$rootPackageName.${publisherType.packageName}",
-                    "$bindTypeName$messageTypeName",
-                )
-
-            fileBuilder.addType(
-                TypeSpec.classBuilder(messageClassName)
-                    .addProperty(binderProperty)
-                    .addProperty(adapterProperty)
-                    .primaryConstructor(binderConstructorFunction)
-                    .apply { javaFunctions.forEach { function -> addFunction(function) } }
-                    .build(),
+    @TaskAction
+    fun generate() {
+        arrayOf(
+                activePublishType,
+                activeContainerPublishType,
+                channelPublishType,
+                broadcastPublishType,
             )
+            .forEach { (publishTypeName, messageTypes, functionFactory) ->
+                val bindTypeName = "Bind$publishTypeName"
 
-            val messageTypeConsumerClassName =
-                Consumer::class.asClassName().parameterizedBy(messageClassName)
+                val binderProperty =
+                    "binder"
+                        .let { propertyName ->
+                            PropertySpec.builder(propertyName, binderClassName, PRIVATE)
+                                .initializer(propertyName)
+                                .build()
+                        }
 
-            val messageTypeConsumerParameter1 =
-                ParameterSpec.builder(
-                        messageTypeLowercaseName,
-                        LambdaTypeName.get(messageClassName, returnType = UNIT),
+                val adapterProperty =
+                    "adapter"
+                        .let { propertyName ->
+                            PropertySpec.builder(
+                                    propertyName,
+                                    iFlowAdapterClassName,
+                                    PRIVATE,
+                                )
+                                .initializer(propertyName)
+                                .build()
+                        }
+
+                val publisherType =
+                    PublisherType::class
+                        .sealedSubclasses
+                        .map { it.objectInstance!! }
+                        .single { it.packageName == publisherType.get() }
+
+                val binderConstructorFunction =
+                    FunSpec.constructorBuilder()
+                        .addParameter(binderProperty.name, binderProperty.type)
+                        .addParameter(adapterProperty.name, adapterProperty.type)
+                        .addModifiers(INTERNAL)
+                        .build()
+
+                val packageName = "$rootPackageName.${publisherType.packageName}"
+                val fileBuilder =
+                    FileSpec.builder(packageName, bindTypeName)
+                        .apply { if (publishTypeName != "Broadcast") addImport(pathMemberName) }
+                        .addAnnotation(
+                            AnnotationSpec.builder(Suppress::class)
+                                .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
+                                .addMember("%S", "DEPRECATION")
+                                .build()
+                        )
+
+                val classBuilder =
+                    TypeSpec.classBuilder(ClassName(packageName, bindTypeName))
+                        .addProperty(binderProperty)
+                        .addProperty(adapterProperty)
+                        .primaryConstructor(binderConstructorFunction)
+
+                messageTypes.forEach { messageType ->
+                    val (messageTypeName, doc, parameterClassName, parameterTypeName) = messageType
+
+                    val messageTypeLowercaseName = messageTypeName.lowercase()
+
+                    val configClassName =
+                        ClassName(apiPackageName, "${publishTypeName}Config")
+                            .nestedClass(messageTypeName)
+
+                    val (javaFunctions) =
+                        functionFactory(
+                            binderProperty,
+                            "adapter"
+                                .let { propertyName ->
+                                    PropertySpec.builder(propertyName, ANY).build()
+                                },
+                            configClassName,
+                            parameterClassName,
+                            parameterTypeName,
+                            publisherType,
+                        )
+
+                    // Create the Java classes and methods which delegate to the Flow
+                    // implementations
+
+                    val messageClassName =
+                        ClassName(
+                            "$rootPackageName.${publisherType.packageName}",
+                            "$bindTypeName$messageTypeName",
+                        )
+
+                    fileBuilder.addType(
+                        TypeSpec.classBuilder(messageClassName)
+                            .addProperty(binderProperty)
+                            .addProperty(adapterProperty)
+                            .primaryConstructor(binderConstructorFunction)
+                            .apply { javaFunctions.forEach { function -> addFunction(function) } }
+                            .build()
                     )
+
+                    val messageTypeConsumerClassName =
+                        Consumer::class.asClassName().parameterizedBy(messageClassName)
+
+                    val messageTypeConsumerParameter1 =
+                        ParameterSpec.builder(
+                                messageTypeLowercaseName,
+                                LambdaTypeName.get(messageClassName, returnType = UNIT),
+                            )
+                            .build()
+
+                    val kotlinReceiverFunction =
+                        FunSpec.builder(messageTypeLowercaseName)
+                            .addAnnotation(JvmSynthetic::class)
+                            .addKdoc("Configure bindings for publishers providing $doc.")
+                            .addParameter(messageTypeConsumerParameter1)
+                            .addCode(
+                                "%T(%N, %N).also(%N)",
+                                messageClassName,
+                                binderProperty,
+                                adapterProperty,
+                                messageTypeConsumerParameter1,
+                            )
+                            .build()
+
+                    classBuilder.addFunction(kotlinReceiverFunction)
+
+                    val messageTypeConsumerParameter =
+                        ParameterSpec.builder(
+                                messageTypeLowercaseName,
+                                messageTypeConsumerClassName,
+                            )
+                            .build()
+
+                    val function =
+                        FunSpec.builder(messageTypeLowercaseName)
+                            .addKdoc("Configure bindings for publishers providing $doc.")
+                            .addParameter(messageTypeConsumerParameter)
+                            .addCode(
+                                "%N(%N::accept)",
+                                kotlinReceiverFunction,
+                                messageTypeConsumerParameter,
+                            )
+                            .build()
+
+                    classBuilder.addFunction(function)
+                }
+
+                fileBuilder
+                    .addType(classBuilder.build())
                     .build()
-
-            val kotlinReceiverFunction =
-                FunSpec.builder(messageTypeLowercaseName)
-                    .addAnnotation(JvmSynthetic::class)
-                    .addKdoc("Configure bindings for publishers providing $doc.")
-                    .addParameter(messageTypeConsumerParameter1)
-                    .addCode(
-                        "%T(%N, %N).also(%N)",
-                        messageClassName,
-                        binderProperty,
-                        adapterProperty,
-                        messageTypeConsumerParameter1,
-                    )
-                    .build()
-
-            classBuilder.addFunction(kotlinReceiverFunction)
-
-            val messageTypeConsumerParameter =
-                ParameterSpec.builder(messageTypeLowercaseName, messageTypeConsumerClassName)
-                    .build()
-
-            val function =
-                FunSpec.builder(messageTypeLowercaseName)
-                    .addKdoc("Configure bindings for publishers providing $doc.")
-                    .addParameter(messageTypeConsumerParameter)
-                    .addCode(
-                        "%N(%N::accept)",
-                        kotlinReceiverFunction,
-                        messageTypeConsumerParameter,
-                    )
-                    .build()
-
-            classBuilder.addFunction(function)
-          }
-
-          fileBuilder.addType(classBuilder.build()).build().writeTo(outputDirectory.get().asFile)
-        }
-  }
+                    .writeTo(outputDirectory.get().asFile)
+            }
+    }
 }

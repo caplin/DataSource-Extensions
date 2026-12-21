@@ -15,58 +15,58 @@ import java.util.SortedMap
  *   subjects render identically, or empty when there is no query.
  */
 interface Subject {
-  val pathParameters: List<String>
-  val queryParameters: SortedMap<String, String>
+    val pathParameters: List<String>
+    val queryParameters: SortedMap<String, String>
 
-  companion object {
+    companion object {
 
-    private data class SubjectImpl(
-        override val pathParameters: List<String>,
-        override val queryParameters: SortedMap<String, String>,
-    ) : Subject
+        private data class SubjectImpl(
+            override val pathParameters: List<String>,
+            override val queryParameters: SortedMap<String, String>,
+        ) : Subject
 
-    /**
-     * Creates a [Subject] from its [pathParameters] and optional [queryParameters]. Its [path] is
-     * rendered by URL-encoding each path part and joining them under a leading `/`, with any query
-     * parameters appended as `?a=b&c=d` in name order.
-     */
-    @JvmStatic
-    @JvmOverloads
-    fun of(
-        pathParameters: List<String>,
-        queryParameters: Map<String, String> = emptyMap(),
-    ): Subject = SubjectImpl(pathParameters, queryParameters.toSortedMap())
+        /**
+         * Creates a [Subject] from its [pathParameters] and optional [queryParameters]. Its [path]
+         * is rendered by URL-encoding each path part and joining them under a leading `/`, with any
+         * query parameters appended as `?a=b&c=d` in name order.
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun of(
+            pathParameters: List<String>,
+            queryParameters: Map<String, String> = emptyMap(),
+        ): Subject = SubjectImpl(pathParameters, queryParameters.toSortedMap())
 
-    /** Creates a [Subject] from its path parts, with no query parameters. */
-    @JvmStatic fun of(vararg pathParameters: String): Subject = of(pathParameters.asList())
+        /** Creates a [Subject] from its path parts, with no query parameters. */
+        @JvmStatic fun of(vararg pathParameters: String): Subject = of(pathParameters.asList())
 
-    /** Kotlin sugar for [of], so that a [Subject] can be constructed as `Subject(...)`. */
-    operator fun invoke(
-        pathParameters: List<String>,
-        queryParameters: Map<String, String> = emptyMap(),
-    ): Subject = of(pathParameters, queryParameters)
+        /** Kotlin sugar for [of], so that a [Subject] can be constructed as `Subject(...)`. */
+        operator fun invoke(
+            pathParameters: List<String>,
+            queryParameters: Map<String, String> = emptyMap(),
+        ): Subject = of(pathParameters, queryParameters)
 
-    /** Kotlin sugar for [of], so that a [Subject] can be constructed as `Subject(...)`. */
-    operator fun invoke(vararg pathParameters: String): Subject = of(*pathParameters)
+        /** Kotlin sugar for [of], so that a [Subject] can be constructed as `Subject(...)`. */
+        operator fun invoke(vararg pathParameters: String): Subject = of(*pathParameters)
 
-    /** The subject's string form, rendered from its path parts and query parameters. */
-    @JvmStatic
-    val Subject.path: String
-      get() = buildPath(pathParameters, queryParameters)
+        /** The subject's string form, rendered from its path parts and query parameters. */
+        @JvmStatic
+        val Subject.path: String
+            get() = buildPath(pathParameters, queryParameters)
 
-    fun buildPath(
-        pathParameters: List<String>,
-        queryParameters: SortedMap<String, String>,
-    ): String {
-      val path = pathParameters.joinToString(separator = "/", prefix = "/") { it.encode() }
-      if (queryParameters.isEmpty()) return path
-      return queryParameters.entries.joinToString(separator = "&", prefix = "$path?") {
-          (name, value) ->
-        "${name.encode()}=${value.encode()}"
-      }
+        fun buildPath(
+            pathParameters: List<String>,
+            queryParameters: SortedMap<String, String>,
+        ): String {
+            val path = pathParameters.joinToString(separator = "/", prefix = "/") { it.encode() }
+            if (queryParameters.isEmpty()) return path
+            return queryParameters.entries.joinToString(separator = "&", prefix = "$path?") {
+                (name, value) ->
+                "${name.encode()}=${value.encode()}"
+            }
+        }
+
+        private fun String.encode(): String =
+            URLEncoder.encode(this, StandardCharsets.UTF_8).replace("+", "%20")
     }
-
-    private fun String.encode(): String =
-        URLEncoder.encode(this, StandardCharsets.UTF_8).replace("+", "%20")
-  }
 }

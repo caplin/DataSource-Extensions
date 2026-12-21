@@ -17,18 +17,20 @@ fun <T> Flow<T>.retryWithExponentialBackoff(
     maxMillis: Long = 60000L,
     onRetry: (suspend (Throwable, Long) -> Boolean) = { _, _ -> true },
 ): Flow<T> {
-  check(minMillis < maxMillis) { "Min millis $minMillis should be less than max millis $maxMillis" }
-  return flow {
-    var nextDelay = minMillis
-    emitAll(
-        retry {
-          if (onRetry(it, nextDelay)) {
-            delay(nextDelay)
-            nextDelay = minOf(maxMillis, nextDelay * 2)
-            true
-          } else false
-        }
-            .onEach { nextDelay = minMillis }
-    )
-  }
+    check(minMillis < maxMillis) {
+        "Min millis $minMillis should be less than max millis $maxMillis"
+    }
+    return flow {
+        var nextDelay = minMillis
+        emitAll(
+            retry {
+                if (onRetry(it, nextDelay)) {
+                    delay(nextDelay)
+                    nextDelay = minOf(maxMillis, nextDelay * 2)
+                    true
+                } else false
+            }
+                .onEach { nextDelay = minMillis }
+        )
+    }
 }

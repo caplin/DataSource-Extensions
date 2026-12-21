@@ -13,13 +13,13 @@ internal class EventUpdateSerializer(
     type: Class<FlowMapStreamEvent.EventUpdate<*, *>>,
 ) : Serializer<FlowMapStreamEvent.EventUpdate<*, *>>(config, type) {
 
-  override fun write(writeContext: WriteContext, value: FlowMapStreamEvent.EventUpdate<*, *>) {
-    writeContext.writeRef(value.event)
-  }
+    override fun write(writeContext: WriteContext, value: FlowMapStreamEvent.EventUpdate<*, *>) {
+        writeContext.writeRef(value.event)
+    }
 
-  @Suppress("UNCHECKED_CAST")
-  override fun read(readContext: ReadContext): FlowMapStreamEvent.EventUpdate<*, *> {
-    val event = readContext.readRef() as MapEvent.EntryEvent<Any, Any>
-    return FlowMapStreamEvent.EventUpdate(event)
-  }
+    @Suppress("UNCHECKED_CAST")
+    override fun read(readContext: ReadContext): FlowMapStreamEvent.EventUpdate<*, *> {
+        val event = readContext.readRef() as MapEvent.EntryEvent<Any, Any>
+        return FlowMapStreamEvent.EventUpdate(event)
+    }
 }

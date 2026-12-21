@@ -38,8 +38,8 @@ suspend fun <T> withTimeout(
 @OptIn(ExperimentalCoroutinesApi::class)
 suspend fun <T> withTimeout(millis: Long, block: suspend CoroutineScope.() -> T): T =
     coroutineScope {
-      select {
-        async { block() }.onAwait { it }
-        onTimeout(millis) { throw TimeoutException("Timed out waiting for $millis ms") }
-      }
+        select {
+            async { block() }.onAwait { it }
+            onTimeout(millis) { throw TimeoutException("Timed out waiting for $millis ms") }
+        }
     }

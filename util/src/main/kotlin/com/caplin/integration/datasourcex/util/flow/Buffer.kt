@@ -20,29 +20,29 @@ import kotlinx.coroutines.yield
  * If the upstream [Flow] completes, any remaining elements are emitted immediately.
  */
 fun <T> Flow<T>.bufferingDebounce(timeoutMillis: Long): Flow<List<T>> = channelFlow {
-  val itemChannel = produceIn(this)
-  var bufferedItems = mutableListOf<T>()
-  whileSelect {
-    if (bufferedItems.isNotEmpty())
-        onTimeout(timeoutMillis) {
-          send(bufferedItems)
-          bufferedItems = mutableListOf()
-          true
-        }
-    itemChannel.onReceiveCatching { result ->
-      result
-          .onSuccess { item -> bufferedItems += item }
-          .onFailure {
-            if (bufferedItems.isNotEmpty()) {
-              send(bufferedItems)
-              bufferedItems = mutableListOf()
-              yield()
+    val itemChannel = produceIn(this)
+    var bufferedItems = mutableListOf<T>()
+    whileSelect {
+        if (bufferedItems.isNotEmpty())
+            onTimeout(timeoutMillis) {
+                send(bufferedItems)
+                bufferedItems = mutableListOf()
+                true
             }
-            it?.let { throw it }
-          }
-          .isSuccess
+        itemChannel.onReceiveCatching { result ->
+            result
+                .onSuccess { item -> bufferedItems += item }
+                .onFailure {
+                    if (bufferedItems.isNotEmpty()) {
+                        send(bufferedItems)
+                        bufferedItems = mutableListOf()
+                        yield()
+                    }
+                    it?.let { throw it }
+                }
+                .isSuccess
+        }
     }
-  }
 }
 
 /**

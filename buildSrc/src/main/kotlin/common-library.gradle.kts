@@ -1,18 +1,17 @@
-
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinJvm
 import org.gradle.api.file.DuplicatesStrategy.WARN
 
 plugins {
-  id("common-maven")
-  kotlin("jvm")
-  `java-library`
-  idea
-  id("org.jetbrains.kotlinx.kover")
-  id("org.jetbrains.kotlinx.binary-compatibility-validator")
-  id("com.diffplug.spotless")
-  id("dokka-offline")
-  id("io.spring.dependency-management")
+    id("common-maven")
+    kotlin("jvm")
+    `java-library`
+    idea
+    id("org.jetbrains.kotlinx.kover")
+    id("org.jetbrains.kotlinx.binary-compatibility-validator")
+    id("com.diffplug.spotless")
+    id("dokka-offline")
+    id("io.spring.dependency-management")
 }
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -23,23 +22,23 @@ val springBootVersion = libs.findVersion("springBoot").get().requiredVersion
 extra["kotlin.version"] = kotlinVersion
 
 dependencyManagement {
-  imports { mavenBom("org.springframework.boot:spring-boot-dependencies:$springBootVersion") }
+    imports { mavenBom("org.springframework.boot:spring-boot-dependencies:$springBootVersion") }
 }
 
 spotless {
-  kotlin {
-    ktfmt(ktfmtVersion).kotlinlangStyle()
-    target("src/**/*.kt")
-  }
-  kotlinGradle {
-    ktfmt(ktfmtVersion).kotlinlangStyle()
-    target("*.gradle.kts")
-  }
+    kotlin {
+        ktfmt(ktfmtVersion).kotlinlangStyle()
+        target("src/**/*.kt")
+    }
+    kotlinGradle {
+        ktfmt(ktfmtVersion).kotlinlangStyle()
+        target("*.gradle.kts")
+    }
 }
 
 java {
-  toolchain { languageVersion.set(JavaLanguageVersion.of(17)) }
-  withSourcesJar()
+    toolchain { languageVersion.set(JavaLanguageVersion.of(17)) }
+    withSourcesJar()
 }
 
 kotlin { compilerOptions { freeCompilerArgs.add("-opt-in=kotlin.RequiresOptIn") } }
@@ -47,44 +46,45 @@ kotlin { compilerOptions { freeCompilerArgs.add("-opt-in=kotlin.RequiresOptIn") 
 tasks.jar { duplicatesStrategy = WARN }
 
 tasks.test {
-  useJUnitPlatform()
-  reports { junitXml.required.set(true) }
+    useJUnitPlatform()
+    reports { junitXml.required.set(true) }
 }
 
 dokka {
-  dokkaSourceSets {
-    configureEach {
-      sourceLink {
-        localDirectory = rootDir
-        remoteUrl.set(uri("https://github.com/caplin/DataSource-Extensions/tree/main"))
-      }
+    dokkaSourceSets {
+        configureEach {
+            sourceLink {
+                localDirectory = rootDir
+                remoteUrl.set(uri("https://github.com/caplin/DataSource-Extensions/tree/main"))
+            }
+        }
     }
-  }
 }
 
 mavenPublishing {
-  configure(
-      KotlinJvm(
-          javadocJar = JavadocJar.Dokka("dokkaGeneratePublicationHtml"),
-          sourcesJar = true,
-      )
-  )
+    configure(
+        KotlinJvm(
+            javadocJar = JavadocJar.Dokka("dokkaGeneratePublicationHtml"),
+            sourcesJar = true,
+        )
+    )
 }
 
 publishing {
-  publications {
-    withType<MavenPublication> {
-      versionMapping { allVariants { fromResolutionResult() } }
+    publications {
+        withType<MavenPublication> {
+            versionMapping { allVariants { fromResolutionResult() } }
+        }
     }
-  }
 }
 
 sourceSets {
-  create("samples") {
-    compileClasspath += main.get().output
-    runtimeClasspath += main.get().output
-  }
+    create("samples") {
+        compileClasspath += main.get().output
+        runtimeClasspath += main.get().output
+    }
 }
 
-val samplesImplementation: Configuration by
-    configurations.getting { extendsFrom(configurations.implementation.get()) }
+val samplesImplementation: Configuration by configurations.getting {
+    extendsFrom(configurations.implementation.get())
+}

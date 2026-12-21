@@ -16,54 +16,54 @@ import kotlinx.coroutines.flow.first
 
 interface LifecycleDataSource : DataSource, AutoCloseable {
 
-  companion object {
-    operator fun invoke(dataSource: DataSource): LifecycleDataSource =
-        object : LifecycleDataSource, DataSource by dataSource {
+    companion object {
+        operator fun invoke(dataSource: DataSource): LifecycleDataSource =
+            object : LifecycleDataSource, DataSource by dataSource {
 
-          private val _state =
-              MutableSharedFlow<Map<Peer, PeerStatus>>(
-                  replay = 1,
-                  extraBufferCapacity = Int.MAX_VALUE,
-              )
+                private val _state =
+                    MutableSharedFlow<Map<Peer, PeerStatus>>(
+                        replay = 1,
+                        extraBufferCapacity = Int.MAX_VALUE,
+                    )
 
-          init {
-            var knownPeers =
-                dataSource.peers.associate { PeerKey(it) as Peer to DOWN }.toPersistentMap()
-            _state.tryEmit(knownPeers)
-            val lock = ReentrantLock()
-            dataSource.addConnectionListener {
-              lock.withLock {
-                knownPeers = knownPeers.putting(PeerKey(it.peer), it.peerStatus)
-                _state.tryEmit(knownPeers)
-              }
+                init {
+                    var knownPeers =
+                        dataSource.peers.associate { PeerKey(it) as Peer to DOWN }.toPersistentMap()
+                    _state.tryEmit(knownPeers)
+                    val lock = ReentrantLock()
+                    dataSource.addConnectionListener {
+                        lock.withLock {
+                            knownPeers = knownPeers.putting(PeerKey(it.peer), it.peerStatus)
+                            _state.tryEmit(knownPeers)
+                        }
+                    }
+                }
+
+                override val peerStates = _state.asSharedFlow()
+
+                /** Await all known peers to be connected */
+                override suspend fun awaitConnected() {
+                    _state.first { it.values.all { it == UP } }
+                }
+
+                override fun close() {
+                    dataSource.stop()
+                }
             }
-          }
 
-          override val peerStates = _state.asSharedFlow()
+        /** A [Peer] whose identity is its index, so it can be used as a map key. */
+        private class PeerKey(peer: Peer) : Peer by peer {
+            override fun equals(other: Any?) = other is PeerKey && other.index == index
 
-          /** Await all known peers to be connected */
-          override suspend fun awaitConnected() {
-            _state.first { it.values.all { it == UP } }
-          }
+            override fun hashCode() = index
 
-          override fun close() {
-            dataSource.stop()
-          }
+            override fun getLoggingId(): String? {
+                return super.getLoggingId()
+            }
         }
-
-    /** A [Peer] whose identity is its index, so it can be used as a map key. */
-    private class PeerKey(peer: Peer) : Peer by peer {
-      override fun equals(other: Any?) = other is PeerKey && other.index == index
-
-      override fun hashCode() = index
-
-      override fun getLoggingId(): String? {
-        return super.getLoggingId()
-      }
     }
-  }
 
-  val peerStates: SharedFlow<Map<Peer, PeerStatus>>
+    val peerStates: SharedFlow<Map<Peer, PeerStatus>>
 
-  suspend fun awaitConnected()
+    suspend fun awaitConnected()
 }

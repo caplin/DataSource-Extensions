@@ -19,43 +19,44 @@ internal class DataSourcePayloadMethodArgumentResolver(
     private val useDefaultResolution: Boolean,
 ) : HandlerMethodArgumentResolver {
 
-  override fun supportsParameter(parameter: MethodParameter): Boolean =
-      parameter.hasParameterAnnotation(Payload::class.java) || useDefaultResolution
+    override fun supportsParameter(parameter: MethodParameter): Boolean =
+        parameter.hasParameterAnnotation(Payload::class.java) || useDefaultResolution
 
-  override fun resolveArgument(parameter: MethodParameter, message: Message<*>): Mono<Any> {
-    val payloadAnnotation = parameter.getParameterAnnotation(Payload::class.java)
-    check(!(payloadAnnotation != null && payloadAnnotation.expression.isNotEmpty())) {
-      "@Payload SpEL expressions not supported by this resolver"
+    override fun resolveArgument(parameter: MethodParameter, message: Message<*>): Mono<Any> {
+        val payloadAnnotation = parameter.getParameterAnnotation(Payload::class.java)
+        check(!(payloadAnnotation != null && payloadAnnotation.expression.isNotEmpty())) {
+            "@Payload SpEL expressions not supported by this resolver"
+        }
+
+        @Suppress("UNCHECKED_CAST") val payload = message.payload as Flow<JsonChannelMessage>
+        val content = payload.asFlux()
+
+        val adapter = registry.resolveAdapter(ResolvableType.forMethodParameter(parameter))
+        val isContentRequired =
+            payloadAnnotation?.required == true || adapter?.supportsEmpty() == false
+
+        return if (adapter?.isMultiValue == true) {
+            var flux = content
+            if (isContentRequired)
+                flux = flux.switchIfEmpty(Flux.error { handleMissingBody(parameter, message) })
+            Mono.just(adapter.fromPublisher(flux))
+        } else {
+            var mono = content.next()
+            if (isContentRequired)
+                mono = mono.switchIfEmpty(Mono.error { handleMissingBody(parameter, message) })
+            if (adapter != null) Mono.just(adapter.fromPublisher(mono)) else Mono.from(mono)
+        }
     }
 
-    @Suppress("UNCHECKED_CAST") val payload = message.payload as Flow<JsonChannelMessage>
-    val content = payload.asFlux()
-
-    val adapter = registry.resolveAdapter(ResolvableType.forMethodParameter(parameter))
-    val isContentRequired = payloadAnnotation?.required == true || adapter?.supportsEmpty() == false
-
-    return if (adapter?.isMultiValue == true) {
-      var flux = content
-      if (isContentRequired)
-          flux = flux.switchIfEmpty(Flux.error { handleMissingBody(parameter, message) })
-      Mono.just(adapter.fromPublisher(flux))
-    } else {
-      var mono = content.next()
-      if (isContentRequired)
-          mono = mono.switchIfEmpty(Mono.error { handleMissingBody(parameter, message) })
-      if (adapter != null) Mono.just(adapter.fromPublisher(mono)) else Mono.from(mono)
-    }
-  }
-
-  private fun handleMissingBody(
-      param: MethodParameter,
-      message: Message<*>,
-  ): MethodArgumentResolutionException =
-      MethodArgumentResolutionException(
-          message,
-          param,
-          "Payload content is missing: " + param.executable.toGenericString(),
-      )
+    private fun handleMissingBody(
+        param: MethodParameter,
+        message: Message<*>,
+    ): MethodArgumentResolutionException =
+        MethodArgumentResolutionException(
+            message,
+            param,
+            "Payload content is missing: " + param.executable.toGenericString(),
+        )
 }
 
 internal fun ReactiveAdapterRegistry.resolveAdapter(
@@ -63,8 +64,8 @@ internal fun ReactiveAdapterRegistry.resolveAdapter(
 ): ReactiveAdapter? = resolvableType.resolve()?.let(this::getAdapter)
 
 internal fun ReactiveAdapterRegistry.resolveElementType(parameter: MethodParameter): Class<*>? {
-  val targetType = ResolvableType.forMethodParameter(parameter)
-  val adapter = resolveAdapter(targetType)
-  val elementType = if (adapter != null) targetType.getGeneric() else targetType
-  return elementType.resolve()
+    val targetType = ResolvableType.forMethodParameter(parameter)
+    val adapter = resolveAdapter(targetType)
+    val elementType = if (adapter != null) targetType.getGeneric() else targetType
+    return elementType.resolve()
 }

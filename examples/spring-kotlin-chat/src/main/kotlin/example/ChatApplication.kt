@@ -8,9 +8,9 @@ import org.springframework.context.annotation.Bean
 @SpringBootApplication
 class ChatApplication {
 
-  @Bean fun chatService() = ChatService.create()
+    @Bean fun chatService() = ChatService.create()
 }
 
 fun main() {
-  runApplication<ChatApplication>()
+    runApplication<ChatApplication>()
 }

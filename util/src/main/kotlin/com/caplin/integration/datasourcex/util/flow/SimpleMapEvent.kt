@@ -22,81 +22,81 @@ import kotlinx.coroutines.flow.flow
  */
 sealed interface SimpleMapEvent<out K : Any, out V : Any> {
 
-  /**
-   * Indicates that a consistent view of the map has been emitted and only updates will be seen from
-   * now on.
-   *
-   * Note that if [conflateKeys] is used, there may be [Removed] events seen before the [Populated]
-   * event.
-   */
-  object Populated : SimpleMapEvent<Nothing, Nothing> {
-    override fun toString(): String {
-      return "Populated()"
-    }
-  }
-
-  /** Mutation event for a specific entry. */
-  sealed interface EntryEvent<out K : Any, out V : Any> : SimpleMapEvent<K, V> {
-    val key: K
-    val newValue: V?
-
-    /** Entry with [key] has been updated to [newValue]. */
-    class Upsert<out K : Any, out V : Any>(override val key: K, override val newValue: V) :
-        EntryEvent<K, V> {
-
-      operator fun component1(): K = key
-
-      operator fun component2(): V = newValue
-
-      override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-
-        other as Upsert<*, *>
-
-        if (key != other.key) return false
-        if (newValue != other.newValue) return false
-
-        return true
-      }
-
-      override fun hashCode(): Int {
-        var result = key.hashCode()
-        result = 31 * result + newValue.hashCode()
-        return result
-      }
-
-      override fun toString(): String {
-        return "Upsert(key=$key, newValue=$newValue)"
-      }
+    /**
+     * Indicates that a consistent view of the map has been emitted and only updates will be seen
+     * from now on.
+     *
+     * Note that if [conflateKeys] is used, there may be [Removed] events seen before the
+     * [Populated] event.
+     */
+    object Populated : SimpleMapEvent<Nothing, Nothing> {
+        override fun toString(): String {
+            return "Populated()"
+        }
     }
 
-    /** Entry with [key] has been removed */
-    class Removed<out K : Any, out V : Any>(override val key: K) : EntryEvent<K, V> {
-      override val newValue: V? = null
+    /** Mutation event for a specific entry. */
+    sealed interface EntryEvent<out K : Any, out V : Any> : SimpleMapEvent<K, V> {
+        val key: K
+        val newValue: V?
 
-      operator fun component1(): K = key
+        /** Entry with [key] has been updated to [newValue]. */
+        class Upsert<out K : Any, out V : Any>(override val key: K, override val newValue: V) :
+            EntryEvent<K, V> {
 
-      operator fun component2(): V? = newValue
+            operator fun component1(): K = key
 
-      override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
+            operator fun component2(): V = newValue
 
-        other as Removed<*, *>
+            override fun equals(other: Any?): Boolean {
+                if (this === other) return true
+                if (javaClass != other?.javaClass) return false
 
-        return key == other.key
-      }
+                other as Upsert<*, *>
 
-      override fun hashCode(): Int {
-        return key.hashCode()
-      }
+                if (key != other.key) return false
+                if (newValue != other.newValue) return false
 
-      override fun toString(): String {
-        return "Removed(key=$key)"
-      }
+                return true
+            }
+
+            override fun hashCode(): Int {
+                var result = key.hashCode()
+                result = 31 * result + newValue.hashCode()
+                return result
+            }
+
+            override fun toString(): String {
+                return "Upsert(key=$key, newValue=$newValue)"
+            }
+        }
+
+        /** Entry with [key] has been removed */
+        class Removed<out K : Any, out V : Any>(override val key: K) : EntryEvent<K, V> {
+            override val newValue: V? = null
+
+            operator fun component1(): K = key
+
+            operator fun component2(): V? = newValue
+
+            override fun equals(other: Any?): Boolean {
+                if (this === other) return true
+                if (javaClass != other?.javaClass) return false
+
+                other as Removed<*, *>
+
+                return key == other.key
+            }
+
+            override fun hashCode(): Int {
+                return key.hashCode()
+            }
+
+            override fun toString(): String {
+                return "Removed(key=$key)"
+            }
+        }
     }
-  }
 }
 
 /**
@@ -109,60 +109,64 @@ sealed interface SimpleMapEvent<out K : Any, out V : Any> {
 fun <K : Any, V : Any> Flow<SimpleMapEvent<K, V>>.runningFoldToMap(
     emitPartials: Boolean = false
 ): Flow<Map<K, V>> = flow {
-  var emitted = false
-  var populated = false
-  var map = persistentMapOf<K, V>()
+    var emitted = false
+    var populated = false
+    var map = persistentMapOf<K, V>()
 
-  if (emitPartials) emit(map)
+    if (emitPartials) emit(map)
 
-  collect { mapEvent ->
-    var emit = false
-    when (mapEvent) {
-      is Removed -> {
-        map =
-            map.remove(mapEvent.key).also { newMap ->
-              check(newMap !== map) { "Attempted to remove non existent key ${mapEvent.key}" }
+    collect { mapEvent ->
+        var emit = false
+        when (mapEvent) {
+            is Removed -> {
+                map =
+                    map.remove(mapEvent.key).also { newMap ->
+                        check(newMap !== map) {
+                            "Attempted to remove non existent key ${mapEvent.key}"
+                        }
+                    }
+                if (populated || emitPartials) emit = true
             }
-        if (populated || emitPartials) emit = true
-      }
 
-      is Upsert -> {
-        map = map.put(mapEvent.key, mapEvent.newValue)
-        if (populated || emitPartials) emit = true
-      }
+            is Upsert -> {
+                map = map.put(mapEvent.key, mapEvent.newValue)
+                if (populated || emitPartials) emit = true
+            }
 
-      is Populated -> {
-        if (populated) error("Populated event already received")
-        populated = true
-        if (!emitted && !emitPartials) emit = true
-      }
+            is Populated -> {
+                if (populated) error("Populated event already received")
+                populated = true
+                if (!emitted && !emitPartials) emit = true
+            }
+        }
+        if (emit) {
+            emitted = true
+            emit(map)
+        }
     }
-    if (emit) {
-      emitted = true
-      emit(map)
-    }
-  }
 }
 
 /** Folds a flow of [EntryEvent]s into a flow of [Map]. */
 @JvmName("runningFoldToMapSimpleEntryEvent")
 fun <K : Any, V : Any> Flow<EntryEvent<K, V>>.runningFoldToMap(): Flow<Map<K, V>> = flow {
-  var map = persistentMapOf<K, V>()
+    var map = persistentMapOf<K, V>()
 
-  collect { mapEvent ->
-    when (mapEvent) {
-      is Removed -> {
-        map =
-            map.remove(mapEvent.key).also { newMap ->
-              check(newMap !== map) { "Attempted to remove non existent key ${mapEvent.key}" }
+    collect { mapEvent ->
+        when (mapEvent) {
+            is Removed -> {
+                map =
+                    map.remove(mapEvent.key).also { newMap ->
+                        check(newMap !== map) {
+                            "Attempted to remove non existent key ${mapEvent.key}"
+                        }
+                    }
+                emit(map)
             }
-        emit(map)
-      }
 
-      is Upsert -> {
-        map = map.put(mapEvent.key, mapEvent.newValue)
-        emit(map)
-      }
+            is Upsert -> {
+                map = map.put(mapEvent.key, mapEvent.newValue)
+                emit(map)
+            }
+        }
     }
-  }
 }

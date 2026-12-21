@@ -27,20 +27,20 @@ import tools.jackson.databind.json.JsonMapper
 @TestPropertySource(properties = ["caplin.datasource.managed.discovery.hostname=localhost"])
 class DataSourceAutoConfigurationTest : FunSpec() {
 
-  @Autowired private lateinit var jsonHandler: JsonHandler<*>
+    @Autowired private lateinit var jsonHandler: JsonHandler<*>
 
-  init {
-    extension(SpringExtension())
+    init {
+        extension(SpringExtension())
 
-    test("wires the Jackson 3 JsonHandler by default") {
-      jsonHandler.shouldBeInstanceOf<Jackson3JsonHandler>()
+        test("wires the Jackson 3 JsonHandler by default") {
+            jsonHandler.shouldBeInstanceOf<Jackson3JsonHandler>()
+        }
     }
-  }
 
-  @Configuration(proxyBeanMethods = false)
-  class TestConfig {
-    @Bean fun jackson3ObjectMapper(): Jackson3ObjectMapper = JsonMapper.builder().build()
+    @Configuration(proxyBeanMethods = false)
+    class TestConfig {
+        @Bean fun jackson3ObjectMapper(): Jackson3ObjectMapper = JsonMapper.builder().build()
 
-    @Bean fun dataSource(): DataSource = mockk(relaxed = true)
-  }
+        @Bean fun dataSource(): DataSource = mockk(relaxed = true)
+    }
 }

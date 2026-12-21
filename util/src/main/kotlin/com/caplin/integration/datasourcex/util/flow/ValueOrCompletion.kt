@@ -24,55 +24,56 @@ import kotlinx.coroutines.flow.transformWhile
  */
 sealed interface ValueOrCompletion<out T> {
 
-  @Suppress("UNCHECKED_CAST")
-  suspend fun <R> map(block: suspend (T) -> R): ValueOrCompletion<R> = this as ValueOrCompletion<R>
-
-  class Value<out T>(val value: T) : ValueOrCompletion<T> {
-    operator fun component1(): T = value
-
     @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> map(block: suspend (T) -> R): ValueOrCompletion<R> {
-      val result = block(value)
-      return when {
-        result === value -> this as ValueOrCompletion<R>
-        else -> Value(result)
-      }
+    suspend fun <R> map(block: suspend (T) -> R): ValueOrCompletion<R> =
+        this as ValueOrCompletion<R>
+
+    class Value<out T>(val value: T) : ValueOrCompletion<T> {
+        operator fun component1(): T = value
+
+        @Suppress("UNCHECKED_CAST")
+        override suspend fun <R> map(block: suspend (T) -> R): ValueOrCompletion<R> {
+            val result = block(value)
+            return when {
+                result === value -> this as ValueOrCompletion<R>
+                else -> Value(result)
+            }
+        }
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
+
+            other as Value<*>
+
+            return value == other.value
+        }
+
+        override fun hashCode(): Int {
+            return value?.hashCode() ?: 0
+        }
+
+        override fun toString(): String = "Value($value)"
     }
 
-    override fun equals(other: Any?): Boolean {
-      if (this === other) return true
-      if (javaClass != other?.javaClass) return false
+    class Completion(val throwable: Throwable? = null) : ValueOrCompletion<Nothing> {
+        operator fun component1(): Throwable? = throwable
 
-      other as Value<*>
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
 
-      return value == other.value
+            other as Completion
+
+            return throwable == other.throwable
+        }
+
+        override fun hashCode(): Int {
+            return throwable?.hashCode() ?: 0
+        }
+
+        override fun toString(): String = "Completion($throwable)"
     }
-
-    override fun hashCode(): Int {
-      return value?.hashCode() ?: 0
-    }
-
-    override fun toString(): String = "Value($value)"
-  }
-
-  class Completion(val throwable: Throwable? = null) : ValueOrCompletion<Nothing> {
-    operator fun component1(): Throwable? = throwable
-
-    override fun equals(other: Any?): Boolean {
-      if (this === other) return true
-      if (javaClass != other?.javaClass) return false
-
-      other as Completion
-
-      return throwable == other.throwable
-    }
-
-    override fun hashCode(): Int {
-      return throwable?.hashCode() ?: 0
-    }
-
-    override fun toString(): String = "Completion($throwable)"
-  }
 }
 
 /**
@@ -80,29 +81,29 @@ sealed interface ValueOrCompletion<out T> {
  */
 @Suppress("TooGenericExceptionCaught")
 fun <T> Flow<T>.materialize(): Flow<ValueOrCompletion<T>> = flow {
-  var cause: Exception? = null
-  try {
-    collect { emit(Value(it)) }
-  } catch (e: Exception) {
-    currentCoroutineContext().ensureActive()
-    cause = e
-  }
-  emit(Completion(cause))
+    var cause: Exception? = null
+    try {
+        collect { emit(Value(it)) }
+    } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        cause = e
+    }
+    emit(Completion(cause))
 }
 
 /** Dematerializes [ValueOrCompletion]s back into their counterpart [Flow] events. */
 fun <T> Flow<ValueOrCompletion<T>>.dematerialize(): Flow<T> = transformWhile { valueOrCompletion ->
-  when (valueOrCompletion) {
-    is Value -> {
-      emit(valueOrCompletion.value)
-      true
-    }
+    when (valueOrCompletion) {
+        is Value -> {
+            emit(valueOrCompletion.value)
+            true
+        }
 
-    is Completion -> {
-      valueOrCompletion.throwable?.let { throw it }
-      false
+        is Completion -> {
+            valueOrCompletion.throwable?.let { throw it }
+            false
+        }
     }
-  }
 }
 
 /**
@@ -112,14 +113,14 @@ fun <T> Flow<ValueOrCompletion<T>>.dematerialize(): Flow<T> = transformWhile { v
 @DelicateCoroutinesApi
 @Suppress("TooGenericExceptionCaught")
 fun Flow<*>.materializeUnboxed(): Flow<Any?> = flow {
-  var cause: Exception? = null
-  try {
-    collect { emit(it) }
-  } catch (e: Exception) {
-    currentCoroutineContext().ensureActive()
-    cause = e
-  }
-  emit(Completion(cause))
+    var cause: Exception? = null
+    try {
+        collect { emit(it) }
+    } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        cause = e
+    }
+    emit(Completion(cause))
 }
 
 /**
@@ -128,16 +129,16 @@ fun Flow<*>.materializeUnboxed(): Flow<Any?> = flow {
  */
 @DelicateCoroutinesApi
 fun <T> Flow<Any?>.dematerializeUnboxed(): Flow<T> = transformWhile { valueOrCompletion ->
-  when (valueOrCompletion) {
-    is Completion -> {
-      valueOrCompletion.throwable?.let { throw it }
-      false
-    }
+    when (valueOrCompletion) {
+        is Completion -> {
+            valueOrCompletion.throwable?.let { throw it }
+            false
+        }
 
-    else -> {
-      emit(valueOrCompletion)
-      true
+        else -> {
+            emit(valueOrCompletion)
+            true
+        }
     }
-  }
 }
     .cast()

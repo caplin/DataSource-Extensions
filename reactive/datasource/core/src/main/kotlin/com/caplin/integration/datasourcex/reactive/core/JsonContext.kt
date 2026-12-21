@@ -11,43 +11,45 @@ import java.util.concurrent.ConcurrentHashMap
 
 internal class JsonContext(private val dataSource: DataSource) {
 
-  private companion object {
-    private val treeRoots = ConcurrentHashMap<JsonHandler<*>, Class<*>>()
+    private companion object {
+        private val treeRoots = ConcurrentHashMap<JsonHandler<*>, Class<*>>()
 
-    /** The base class of every tree [handler] makes, e.g. Jackson 3's for a Jackson 3 handler. */
-    private fun treeRoot(handler: JsonHandler<Any?>): Class<*> =
-        treeRoots.computeIfAbsent(handler) {
-          generateSequence(checkNotNull(handler.parse("{}")).javaClass) { it.superclass }
-              .last { it != Any::class.java }
-        }
-  }
-
-  // Read on every use: the DataSource's handler can be replaced after binding.
-  @Suppress("UNCHECKED_CAST")
-  private val jsonHandler: JsonHandler<Any?>
-    get() = dataSource.extraConfiguration.jsonHandler as JsonHandler<Any?>
-
-  fun CachedMessageFactory.createMessage(path: String, value: Any): JsonMessage =
-      createJsonMessage(path, toJsonValue(value))
-
-  /**
-   * [value] as the DataSource sends it: [JsonText] and foreign [JsonTree]s as the handler's tree.
-   */
-  fun toJsonValue(value: Any): Any =
-      when (value) {
-        is JsonText -> checkNotNull(jsonHandler.parse(value.json))
-        is JsonTree ->
-            jsonHandler.let { handler ->
-              if (treeRoot(handler).isInstance(value.tree)) value.tree
-              else checkNotNull(handler.parse(value.tree.toString()))
+        /**
+         * The base class of every tree [handler] makes, e.g. Jackson 3's for a Jackson 3 handler.
+         */
+        private fun treeRoot(handler: JsonHandler<Any?>): Class<*> =
+            treeRoots.computeIfAbsent(handler) {
+                generateSequence(checkNotNull(handler.parse("{}")).javaClass) { it.superclass }
+                    .last { it != Any::class.java }
             }
-        else -> value
-      }
+    }
 
-  fun <R : Any> JsonChannelMessage.decode(receiveType: Class<R>): R =
-      when (receiveType) {
-        JsonText::class.java -> receiveType.cast(JsonText(jsonHandler.format(jsonObject)))
-        JsonTree::class.java -> receiveType.cast(JsonTree(checkNotNull(jsonObject)))
-        else -> getJsonAsType(receiveType)
-      }
+    // Read on every use: the DataSource's handler can be replaced after binding.
+    @Suppress("UNCHECKED_CAST")
+    private val jsonHandler: JsonHandler<Any?>
+        get() = dataSource.extraConfiguration.jsonHandler as JsonHandler<Any?>
+
+    fun CachedMessageFactory.createMessage(path: String, value: Any): JsonMessage =
+        createJsonMessage(path, toJsonValue(value))
+
+    /**
+     * [value] as the DataSource sends it: [JsonText] and foreign [JsonTree]s as the handler's tree.
+     */
+    fun toJsonValue(value: Any): Any =
+        when (value) {
+            is JsonText -> checkNotNull(jsonHandler.parse(value.json))
+            is JsonTree ->
+                jsonHandler.let { handler ->
+                    if (treeRoot(handler).isInstance(value.tree)) value.tree
+                    else checkNotNull(handler.parse(value.tree.toString()))
+                }
+            else -> value
+        }
+
+    fun <R : Any> JsonChannelMessage.decode(receiveType: Class<R>): R =
+        when (receiveType) {
+            JsonText::class.java -> receiveType.cast(JsonText(jsonHandler.format(jsonObject)))
+            JsonTree::class.java -> receiveType.cast(JsonTree(checkNotNull(jsonObject)))
+            else -> getJsonAsType(receiveType)
+        }
 }

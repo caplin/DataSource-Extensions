@@ -41,20 +41,20 @@ annotation class IngressDestinationVariable(
 )
 
 object IngressToken {
-  /**
-   * Requests a user session ID - which persists over reconnection - to be mapped into this
-   * variable. It may be used in combination with the [USER_ID] token to create user session
-   * specific paths.
-   */
-  const val PERSISTENT_SESSION_ID = "%g"
+    /**
+     * Requests a user session ID - which persists over reconnection - to be mapped into this
+     * variable. It may be used in combination with the [USER_ID] token to create user session
+     * specific paths.
+     */
+    const val PERSISTENT_SESSION_ID = "%g"
 
-  /**
-   * Requests a user session ID - which does not persist over reconnection - to be mapped into this
-   * variable. It may be used in combination with the [USER_ID] token to create user session
-   * specific paths.
-   */
-  const val CONNECTION_SESSION_ID = "%G"
+    /**
+     * Requests a user session ID - which does not persist over reconnection - to be mapped into
+     * this variable. It may be used in combination with the [USER_ID] token to create user session
+     * specific paths.
+     */
+    const val CONNECTION_SESSION_ID = "%G"
 
-  /** This contains the known user ID. */
-  const val USER_ID = "%u"
+    /** This contains the known user ID. */
+    const val USER_ID = "%u"
 }
