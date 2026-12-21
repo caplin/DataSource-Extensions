@@ -28,11 +28,11 @@ dependencyManagement {
 
 spotless {
   kotlin {
-    ktfmt(ktfmtVersion)
+    ktfmt(ktfmtVersion).kotlinlangStyle()
     target("src/**/*.kt")
   }
   kotlinGradle {
-    ktfmt(ktfmtVersion)
+    ktfmt(ktfmtVersion).kotlinlangStyle()
     target("*.gradle.kts")
   }
 }

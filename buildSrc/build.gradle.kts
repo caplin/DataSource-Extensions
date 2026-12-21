@@ -21,6 +21,6 @@ dependencies {
 }
 
 spotless {
-  kotlinGradle { ktfmt(libs.versions.ktfmt.get()) }
-  kotlin { ktfmt(libs.versions.ktfmt.get()) }
+  kotlinGradle { ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle() }
+  kotlin { ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle() }
 }

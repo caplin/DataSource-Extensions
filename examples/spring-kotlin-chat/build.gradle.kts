@@ -8,8 +8,8 @@ plugins {
 }
 
 spotless {
-  kotlin { ktfmt(libs.versions.ktfmt.get()) }
-  kotlinGradle { ktfmt(libs.versions.ktfmt.get()) }
+  kotlin { ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle() }
+  kotlinGradle { ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle() }
 }
 
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }

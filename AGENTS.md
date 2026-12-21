@@ -95,7 +95,7 @@ When you intentionally change public API: run `./gradlew apiDump`, review the di
 
 ## Conventions
 
-- Formatting: `ktfmt` via Spotless. Always run `./gradlew spotlessApply` before committing — CI doesn't auto-format.
+- Formatting: `ktfmt` in its Kotlin coding conventions style (`kotlinlangStyle()`, 4-space indent) via Spotless. Always run `./gradlew spotlessApply` before committing — CI doesn't auto-format.
 - Tests: JUnit 5 platform, Kotest assertions (`shouldBe`), MockK for mocks, Turbine for `Flow` assertions.
 - `samples` source set: each library module has a `src/samples/kotlin/` directory whose contents are pulled into Dokka output. The `samples` package is excluded from coverage (see root `build.gradle.kts`).
 - Kover aggregates coverage across all published modules at the root project; per-module reports also exist.

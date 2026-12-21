@@ -7,8 +7,8 @@ plugins {
 }
 
 spotless {
-  kotlin { ktfmt(libs.versions.ktfmt.get()) }
-  kotlinGradle { ktfmt(libs.versions.ktfmt.get()) }
+  kotlin { ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle() }
+  kotlinGradle { ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle() }
 }
 
 application { mainClass.set("example.SpringKotlinApplicationKt") }

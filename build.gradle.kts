@@ -6,7 +6,7 @@ plugins {
 
 spotless {
   kotlinGradle {
-    ktfmt(libs.versions.ktfmt.get())
+    ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle()
     target("*.gradle.kts")
   }
 }
