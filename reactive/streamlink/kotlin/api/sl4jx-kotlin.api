@@ -78,6 +78,8 @@ public final class com/caplin/integration/streamlinkx/StreamLinkConnectionFactor
 	public static final field Companion Lcom/caplin/integration/streamlinkx/StreamLinkConnectionFactory$Companion;
 	public synthetic fun <init> (Ljava/lang/String;Lcom/caplin/keymaster/IKeyMasterConfiguration;Ltools/jackson/databind/ObjectMapper;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun connect (Ljava/lang/String;)Lcom/caplin/integration/streamlinkx/StreamLinkConnection;
+	public final fun connect (Ljava/lang/String;Lcom/caplin/keymaster/permissioning/IUserPermissions;Ljava/util/Map;)Lcom/caplin/integration/streamlinkx/StreamLinkConnection;
+	public static synthetic fun connect$default (Lcom/caplin/integration/streamlinkx/StreamLinkConnectionFactory;Ljava/lang/String;Lcom/caplin/keymaster/permissioning/IUserPermissions;Ljava/util/Map;ILjava/lang/Object;)Lcom/caplin/integration/streamlinkx/StreamLinkConnection;
 }
 
 public final class com/caplin/integration/streamlinkx/StreamLinkConnectionFactory$Companion {

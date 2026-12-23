@@ -14,6 +14,7 @@ import com.caplin.keymaster.KeyMasterHashingAlgorithm
 import com.caplin.keymaster.KeyMasterHashingAlgorithm.SHA256
 import com.caplin.keymaster.PEMPKCS8KeyMasterConfiguration
 import com.caplin.keymaster.StandardFormatter
+import com.caplin.keymaster.permissioning.IUserPermissions
 import com.caplin.keymaster.permissioning.Permission
 import com.caplin.keymaster.permissioning.UserPermissions
 import com.caplin.streamlink.BaseConnectionListener
@@ -200,7 +201,29 @@ private constructor(
    * @throws IllegalArgumentException if [username] contains a character that would corrupt subject
    *   parsing (`/` or `?`).
    */
-  fun connect(username: String): StreamLinkConnection {
+  fun connect(username: String): StreamLinkConnection =
+      connect(
+          username,
+          UserPermissions().apply { addPermission(Permission(".*", true, true, false)) },
+      )
+
+  /**
+   * Opens a new [StreamLinkConnection] authenticated as [username] and granted only [permissions].
+   *
+   * The returned connection is single-use — [StreamLinkConnection.connect] on it will fail; create
+   * another connection to reconnect.
+   *
+   * @param permissions the subjects the user can read and write.
+   * @param mappingData session values that the Liberator substitutes into its object maps. The
+   *   value of the key `application` replaces `%{application}`, for example.
+   * @throws IllegalArgumentException if [username] contains a character that would corrupt subject
+   *   parsing (`/` or `?`).
+   */
+  fun connect(
+      username: String,
+      permissions: IUserPermissions,
+      mappingData: Map<String, String> = emptyMap(),
+  ): StreamLinkConnection {
     require(username.none { it in UNSAFE_USERNAME_CHARS }) {
       "Username '$username' contains characters that are not URL-safe; '/' and '?' are not allowed."
     }
@@ -210,7 +233,8 @@ private constructor(
             .generateToken(
                 AuthenticationParameters(
                     username,
-                    UserPermissions().apply { addPermission(Permission(".*", true, true, false)) },
+                    permissions.toPermissionString(),
+                    mappingData,
                 ),
                 StandardFormatter(),
             )
