@@ -15,6 +15,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import io.mockk.verify
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.messaging.handler.annotation.Payload
@@ -50,8 +52,21 @@ class DataSourceEndToEndTest : FunSpec() {
 
     @Autowired private lateinit var fake: FakeDataSource
 
+    @Autowired private lateinit var context: ConfigurableApplicationContext
+
     init {
         extension(SpringExtension())
+
+        test("pausing the context sets the DataSource down, and restarting it sets it up") {
+            context.pause()
+            verify(exactly = 1) { fake.dataSource.setStatusDown() }
+
+            context.restart()
+            verify(exactly = 1) { fake.dataSource.setStatusUp() }
+
+            verify(exactly = 1) { fake.dataSource.start() }
+            verify(exactly = 0) { fake.dataSource.stop() }
+        }
 
         test("active JSON subject publishes the controller's flow") {
             fake.request("/price/USD")

@@ -55,6 +55,7 @@ internal class DataSourceServerBootstrap(
     }
 
     private var running = false
+    private var paused = false
 
     private lateinit var eventPublisher: ApplicationEventPublisher
 
@@ -367,9 +368,29 @@ internal class DataSourceServerBootstrap(
     override fun stop() {
         dataSource.stop()
         running = false
+        paused = false
     }
 
     override fun isRunning(): Boolean = running
+
+    /**
+     * Sets the status of the DataSource to down, and keeps the connections to its peers. A
+     * DataSource cannot start again after it stops.
+     */
+    override fun pause(callback: Runnable) {
+        dataSource.setStatusDown()
+        paused = true
+        running = false
+        callback.run()
+    }
+
+    override fun restart() {
+        if (paused) {
+            dataSource.setStatusUp()
+            paused = false
+            running = true
+        } else start()
+    }
 
     private fun createHeaders(
         route: RouteMatcher.Route,
