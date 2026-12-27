@@ -6,6 +6,7 @@ import app.cash.turbine.test
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.equals.shouldBeEqual
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -15,6 +16,21 @@ import kotlinx.coroutines.flow.flow
 
 internal class ThrottleKtTest :
     FunSpec({
+        test("Throttle latest with Duration") {
+            val flow = Channel<String>()
+            flow.consumeAsFlow().throttleLatest(100.milliseconds).test {
+                flow.send("A")
+                awaitItem() shouldBeEqual "A"
+                flow.send("B")
+                delay(99)
+                expectNoEvents()
+                delay(1)
+                awaitItem() shouldBeEqual "B"
+                flow.close()
+                awaitComplete()
+            }
+        }
+
         test("Throttle latest") {
             val flow = Channel<String>()
             flow.consumeAsFlow().throttleLatest(100).test {

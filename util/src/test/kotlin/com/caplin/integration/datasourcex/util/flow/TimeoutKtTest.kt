@@ -8,13 +8,50 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Duration
 import java.util.concurrent.TimeoutException
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.consumeAsFlow
 
 internal class TimeoutKtTest :
     FunSpec({
+        test("Timeout first with Kotlin Duration") {
+            Channel<String>().consumeAsFlow().timeoutFirst(10.milliseconds).test {
+                delay(9)
+                expectNoEvents()
+                delay(1)
+                awaitError().shouldBeInstanceOf<TimeoutException>()
+            }
+        }
+
+        test("Timeout first or default with Kotlin Duration") {
+            listOf<Flow<String?>>(
+                    Channel<String>().consumeAsFlow().timeoutFirstOrDefault(10.milliseconds, "D"),
+                    Channel<String>().consumeAsFlow().timeoutFirstOrDefault(10.milliseconds) {
+                        "D"
+                    },
+                )
+                .forEach { flow ->
+                    flow.test {
+                        delay(9)
+                        expectNoEvents()
+                        delay(1)
+                        expectMostRecentItem() shouldBe "D"
+                    }
+                }
+        }
+
+        test("Timeout first or null with Kotlin Duration") {
+            Channel<String>().consumeAsFlow().timeoutFirstOrNull(10.milliseconds).test {
+                delay(9)
+                expectNoEvents()
+                delay(1)
+                expectMostRecentItem() shouldBe null
+            }
+        }
+
         test("Timeout first - Triggers") {
             val channel = Channel<String>()
             channel.consumeAsFlow().timeoutFirst(10).test {

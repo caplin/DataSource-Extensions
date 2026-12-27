@@ -53,3 +53,12 @@ fun <T> Flow<T>.bufferingDebounce(timeoutMillis: Long): Flow<List<T>> = channelF
  */
 fun <T> Flow<T>.bufferingDebounce(timeout: Duration): Flow<List<T>> =
     bufferingDebounce(timeout.toMillis())
+
+/**
+ * Buffers all elements emitted until there is a period of no emissions greater than [timeout], then
+ * emits all buffered elements within a [List].
+ *
+ * If the upstream [Flow] completes, any remaining elements are emitted immediately.
+ */
+fun <T> Flow<T>.bufferingDebounce(timeout: kotlin.time.Duration): Flow<List<T>> =
+    bufferingDebounce(timeout.inWholeMilliseconds)

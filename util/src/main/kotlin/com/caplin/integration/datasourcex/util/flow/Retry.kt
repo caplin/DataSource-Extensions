@@ -1,5 +1,7 @@
 package com.caplin.integration.datasourcex.util.flow
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -34,3 +36,20 @@ fun <T> Flow<T>.retryWithExponentialBackoff(
         )
     }
 }
+
+/**
+ * On an error, retries the upstream after a delay that starts at [minDelay] and doubles after each
+ * attempt, up to [maxDelay]. An emission resets the delay. When [onRetry] returns `false`, the
+ * error goes downstream.
+ */
+fun <T> Flow<T>.retryWithExponentialBackoff(
+    minDelay: Duration = 100.milliseconds,
+    maxDelay: Duration,
+    onRetry: (suspend (Throwable, Duration) -> Boolean) = { _, _ -> true },
+): Flow<T> =
+    retryWithExponentialBackoff(
+        minDelay.inWholeMilliseconds,
+        maxDelay.inWholeMilliseconds,
+    ) { throwable, nextDelay ->
+        onRetry(throwable, nextDelay.milliseconds)
+    }

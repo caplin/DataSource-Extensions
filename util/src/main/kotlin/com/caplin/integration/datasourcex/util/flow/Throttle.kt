@@ -2,6 +2,7 @@
 
 package com.caplin.integration.datasourcex.util.flow
 
+import kotlin.time.Duration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.onFailure
@@ -58,3 +59,11 @@ fun <T : Any> Flow<T>.throttleLatest(timeMillis: Long): Flow<T> = flow {
         }
     }
 }
+
+/**
+ * Throttles the emission of values so that they are at least [period] apart. Drops the older
+ * value(s) if two or more values are emitted within the period. The first element is emitted
+ * immediately.
+ */
+fun <T : Any> Flow<T>.throttleLatest(period: Duration): Flow<T> =
+    throttleLatest(period.inWholeMilliseconds)
