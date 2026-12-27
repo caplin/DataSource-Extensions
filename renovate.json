@@ -19,12 +19,12 @@
         "org.jetbrains.kotlin:**",
         "org.jetbrains.kotlin.plugin.allopen:**"
       ],
-      "allowedVersions": "<2"
+      "allowedVersions": "<2.5"
     },
     {
       "matchManagers": ["gradle"],
       "matchPackageNames": ["org.springframework.boot:**"],
-      "allowedVersions": "<4"
+      "allowedVersions": "<5"
     }
   ]
 }
