@@ -1,7 +1,8 @@
-// The public repositories by default. Each Gradle property below replaces one with a mirror at the
-// URL it gives, for builds without internet access. buildSrc/settings.gradle.kts reads the same.
+// The default repositories. Each Gradle property below replaces one with a mirror at the
+// URL it gives, for builds without internet access. buildSrc/settings.gradle.kts reads the first two.
 // - mavenCentralMirror: Maven Central
 // - pluginPortalMirror: the Gradle Plugin Portal
+// - caplinReleaseMirror: the Caplin release repository in Artifactory, for builds outside Caplin
 pluginManagement {
     repositories {
         val pluginPortalMirror = providers.gradleProperty("pluginPortalMirror").orNull
@@ -18,7 +19,11 @@ dependencyResolutionManagement {
     repositories {
         if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) } else mavenCentral()
         maven {
-            url = uri("https://artifactory.caplin.com/artifactory/caplin-release")
+            url =
+                uri(
+                    providers.gradleProperty("caplinReleaseMirror").orNull
+                        ?: "https://artifactory.caplin.com/artifactory/caplin-release",
+                )
             val artifactoryUsername: String? by settings
             val artifactoryPassword: String? by settings
             val username = artifactoryUsername ?: System.getenv("ARTIFACTORY_USERNAME")

@@ -22,8 +22,10 @@ jobs:
       - name: Generate documentation
         run: ./gradlew dokkaGenerate
         env:
-          ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
-          ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+          # GitHub cannot reach Artifactory. This public repository also holds the DataSource SDK.
+          ORG_GRADLE_PROJECT_caplinReleaseMirror: https://repository.caplin.com/repository/caplin-release
+          ARTIFACTORY_USERNAME: ${{ secrets.CAPLIN_USERNAME }}
+          ARTIFACTORY_PASSWORD: ${{ secrets.CAPLIN_PASSWORD }}
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v6
