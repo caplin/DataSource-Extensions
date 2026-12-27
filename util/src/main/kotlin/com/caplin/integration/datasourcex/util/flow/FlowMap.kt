@@ -73,6 +73,8 @@ interface MutableFlowMap<K : Any, V : Any> : FlowMap<K, V> {
  * Exposes the current state and future mutations to specific keys (via [valueFlow]), or the map as
  * a whole (via [asFlow]).
  *
+ * As with any [Map], two instances are equal when their current entries are equal.
+ *
  * @see MapFlow
  * @see mutableFlowMapOf
  * @see toMutableFlowMap
@@ -335,6 +337,12 @@ private class FlowMapImpl<K : Any, V : Any>(initialMap: PersistentMap<K, V>) :
     override fun containsValue(value: V): Boolean = currentMap.containsValue(value)
 
     override fun containsKey(key: K): Boolean = currentMap.containsKey(key)
+
+    override fun equals(other: Any?): Boolean = this === other || currentMap == other
+
+    override fun hashCode(): Int = currentMap.hashCode()
+
+    override fun toString(): String = currentMap.toString()
 
     override fun putAll(from: Map<out K, V>) =
         synchronized(writeLock) {
