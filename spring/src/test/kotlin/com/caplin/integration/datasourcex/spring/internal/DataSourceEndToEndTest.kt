@@ -11,10 +11,12 @@ import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationV
 import com.caplin.integration.datasourcex.spring.annotations.IngressToken.USER_ID
 import com.caplin.integration.datasourcex.util.Subject
 import io.kotest.assertions.nondeterministic.eventually
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain as shouldContainText
 import io.mockk.verify
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.awaitCancellation
@@ -23,11 +25,16 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.WebApplicationType
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration
+import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.ApplicationContextException
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.messaging.handler.annotation.DestinationVariable
+import org.springframework.messaging.handler.annotation.MessageExceptionHandler
 import org.springframework.messaging.handler.annotation.Payload
 import org.springframework.test.context.TestPropertySource
 import tools.jackson.databind.ObjectMapper
@@ -144,6 +151,74 @@ class DataSourceEndToEndTest : FunSpec() {
             fake.sendToChannel("/submit", mapOf("x" to "1"))
             eventually(TIMEOUT) { responses shouldContain mapOf("Result" to "ok") }
         }
+
+        test("a method with two patterns serves both") {
+            fake.request("/first/1")
+            fake.request("/second/2")
+            eventually(TIMEOUT) {
+                fake.publishedJson shouldContain ("/first/1" to mapOf("id" to "1"))
+                fake.publishedJson shouldContain ("/second/2" to mapOf("id" to "2"))
+            }
+        }
+
+        test("the most specific of several overlapping patterns serves the subject") {
+            fake.request("/overlap/any")
+            fake.request("/overlap/exact")
+            eventually(TIMEOUT) {
+                fake.publishedJson shouldContain ("/overlap/any" to mapOf("by" to "wildcard"))
+                fake.publishedJson shouldContain ("/overlap/exact" to mapOf("by" to "exact"))
+            }
+        }
+
+        test("a username that Liberator maps into the subject is not URL-decoded") {
+            fake.request("/price/a+b")
+            eventually(TIMEOUT) {
+                fake.publishedJson shouldContain
+                    ("/price/a+b" to mapOf("ccy" to "a+b", "bid" to "1.23"))
+            }
+        }
+
+        test("other path variables are URL-decoded") {
+            fake.request("/first/a%2Fb")
+            eventually(TIMEOUT) {
+                fake.publishedJson shouldContain ("/first/a%2Fb" to mapOf("id" to "a/b"))
+            }
+        }
+
+        test("the controller's exception handler supplies the response when a method throws") {
+            fake.request("/throws")
+            eventually(TIMEOUT) {
+                fake.publishedJson shouldContain ("/throws" to mapOf("handled" to "bad"))
+            }
+        }
+
+        test("a stream and a channel on the same subject fail the startup") {
+            val failure =
+                shouldThrow<ApplicationContextException> {
+                    SpringApplicationBuilder(
+                            TestConfig::class.java,
+                            ConflictingController::class.java,
+                            DataSourceAutoConfiguration::class.java,
+                            DataSourceServerAutoConfiguration::class.java,
+                        )
+                        .web(WebApplicationType.NONE)
+                        .run("--caplin.datasource.managed.discovery.hostname=localhost")
+                        .close()
+                }
+            failure.cause?.message shouldContainText "/conflict/{key}"
+        }
+    }
+
+    @DataService
+    class ConflictingController {
+        @DataMessageMapping("/conflict/{id}")
+        fun stream(@DestinationVariable("id") id: String): Flow<Any> = flowOf(id)
+
+        @DataMessageMapping("/conflict/{key}")
+        fun channel(
+            @DestinationVariable("key") key: String,
+            @Payload messages: Flow<Map<String, String>>,
+        ): Flow<Map<String, String>> = messages.map { it + ("by" to key) }
     }
 
     @DataService
@@ -198,6 +273,23 @@ class DataSourceEndToEndTest : FunSpec() {
         fun submit(@Payload request: Map<String, String>) {
             // fire-and-forget: side effects only; the starter returns an OK acknowledgement
         }
+
+        @DataMessageMapping("/first/{id}", "/second/{id}")
+        fun twoPatterns(@DestinationVariable("id") id: String): Flow<Any> =
+            flowOf(mapOf("id" to id))
+
+        @DataMessageMapping("/overlap/{id}")
+        fun wildcard(@DestinationVariable("id") id: String): Flow<Any> =
+            flowOf(mapOf("by" to "wildcard"))
+
+        @DataMessageMapping("/overlap/exact")
+        fun exact(): Flow<Any> = flowOf(mapOf("by" to "exact"))
+
+        @DataMessageMapping("/throws")
+        fun throws(): Flow<Any> = throw IllegalArgumentException("bad")
+
+        @MessageExceptionHandler
+        fun handle(e: IllegalArgumentException): Flow<Any> = flowOf(mapOf("handled" to e.message))
     }
 
     @Configuration(proxyBeanMethods = false)
