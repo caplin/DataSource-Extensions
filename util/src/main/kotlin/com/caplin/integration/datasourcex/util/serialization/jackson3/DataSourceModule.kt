@@ -18,6 +18,7 @@ import tools.jackson.databind.module.SimpleModule
  * rather than on an existing one (the Jackson 2 equivalent is
  * `ObjectMapper.registerDataSourceModule()`).
  */
+@IgnorableReturnValue
 fun JsonMapper.Builder.addDataSourceModule(): JsonMapper.Builder = addModule(DataSourceModule)
 
 /**

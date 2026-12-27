@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.Module
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.module.SimpleModule
 
+@IgnorableReturnValue
 fun ObjectMapper.registerDataSourceModule(): ObjectMapper = registerModule(DataSourceModule)
 
 /**

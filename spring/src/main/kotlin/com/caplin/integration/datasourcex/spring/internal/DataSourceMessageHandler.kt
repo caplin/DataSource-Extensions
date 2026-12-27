@@ -1,17 +1,21 @@
 package com.caplin.integration.datasourcex.spring.internal
 
+import com.caplin.integration.datasourcex.reactive.api.ChannelType
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
+import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.JSON
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_TYPE1
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
-import com.caplin.integration.datasourcex.spring.internal.DataSourceRequestTypeMessageCondition.RequestType
 import com.caplin.integration.datasourcex.util.Subject
 import java.lang.reflect.AnnotatedElement
 import java.lang.reflect.Method
-import java.net.URLDecoder
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.reflect.full.isSuperclassOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.reactor.awaitSingleOrNull
 import org.springframework.context.EmbeddedValueResolverAware
 import org.springframework.core.KotlinDetector
 import org.springframework.core.MethodParameter
@@ -19,7 +23,6 @@ import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.core.convert.ConversionService
 import org.springframework.format.support.DefaultFormattingConversionService
 import org.springframework.messaging.Message
-import org.springframework.messaging.handler.CompositeMessageCondition
 import org.springframework.messaging.handler.DestinationPatternsMessageCondition
 import org.springframework.messaging.handler.HandlerMethod
 import org.springframework.messaging.handler.annotation.DestinationVariable
@@ -34,24 +37,22 @@ import org.springframework.messaging.handler.invocation.AbstractExceptionHandler
 import org.springframework.messaging.handler.invocation.reactive.AbstractMethodMessageHandler
 import org.springframework.messaging.handler.invocation.reactive.HandlerMethodArgumentResolver
 import org.springframework.messaging.handler.invocation.reactive.HandlerMethodReturnValueHandler
+import org.springframework.messaging.support.MessageBuilder
 import org.springframework.messaging.support.MessageHeaderAccessor
 import org.springframework.stereotype.Controller
 import org.springframework.util.AntPathMatcher
-import org.springframework.util.Assert
-import org.springframework.util.CollectionUtils
 import org.springframework.util.RouteMatcher
 import org.springframework.util.SimpleRouteMatcher
 import org.springframework.util.StringValueResolver
-import reactor.core.publisher.Mono
 
 internal open class DataSourceMessageHandler :
-    EmbeddedValueResolverAware, AbstractMethodMessageHandler<CompositeMessageCondition>() {
+    EmbeddedValueResolverAware, AbstractMethodMessageHandler<DataSourceMapping>() {
 
     var conversionService: ConversionService = DefaultFormattingConversionService()
 
     private var valueResolver: StringValueResolver? = null
 
-    val routeMatcher = SimpleRouteMatcher(AntPathMatcher())
+    private val routeMatcher = SimpleRouteMatcher(AntPathMatcher())
 
     init {
         setHandlerPredicate { AnnotatedElementUtils.hasAnnotation(it, Controller::class.java) }
@@ -102,251 +103,134 @@ internal open class DataSourceMessageHandler :
         addAll(returnValueHandlerConfigurer.customHandlers)
     }
 
-    override fun getMappingForMethod(
-        method: Method,
-        handlerType: Class<*>,
-    ): CompositeMessageCondition? {
-        val methodCondition = getCondition(method)
-        if (methodCondition != null) {
-            val typeCondition = getCondition(handlerType)
-            if (typeCondition != null) return typeCondition.combine(methodCondition)
-        }
-        return methodCondition
+    override fun getMappingForMethod(method: Method, handlerType: Class<*>): DataSourceMapping? {
+        val methodPatterns = getPatterns(method) ?: return null
+        val patterns = getPatterns(handlerType)?.combine(methodPatterns) ?: methodPatterns
+        return DataSourceMapping(patterns.patterns)
     }
 
-    override fun getDestination(message: Message<*>): RouteMatcher.Route? =
-        message.headers[DestinationPatternsMessageCondition.LOOKUP_DESTINATION_HEADER]
-            as RouteMatcher.Route?
-
-    override fun getMappingComparator(message: Message<*>): Comparator<CompositeMessageCondition> =
-        Comparator { info1, info2 ->
-            info1.compareTo(info2, message)
-        }
+    override fun extendMapping(
+        mapping: DataSourceMapping,
+        handler: HandlerMethod,
+    ): DataSourceMapping = mapping.copy(requestType = getRequestType(handler))
 
     override fun createExceptionMethodResolverFor(
         beanType: Class<*>,
     ): AbstractExceptionHandlerMethodResolver = AnnotationExceptionHandlerMethodResolver(beanType)
 
+    // DataSource finds the publisher for a subject. The publisher then calls [invoke]. The lookup
+    // in Spring is unused. The next four functions exist because Spring requires them.
+
+    override fun getDirectLookupMappings(mapping: DataSourceMapping): Set<String> = emptySet()
+
+    override fun getDestination(message: Message<*>): RouteMatcher.Route? = null
+
     override fun getMatchingMapping(
-        mapping: CompositeMessageCondition,
+        mapping: DataSourceMapping,
         message: Message<*>,
-    ): CompositeMessageCondition? = mapping.getMatchingCondition(message)
+    ): DataSourceMapping? = null
 
-    override fun getDirectLookupMappings(mapping: CompositeMessageCondition): Set<String> =
-        mapping
-            .getCondition(DestinationPatternsMessageCondition::class.java)
-            .patterns
-            .asSequence()
-            .filter { pattern -> !routeMatcher.isPattern(pattern) }
-            .toSet()
-
-    override fun extendMapping(
-        composite: CompositeMessageCondition,
-        handler: HandlerMethod,
-    ): CompositeMessageCondition {
-        val conditions = composite.messageConditions
-        Assert.isTrue(
-            conditions.size == 2 &&
-                conditions[0] is DataSourceRequestTypeMessageCondition &&
-                conditions[1] is DestinationPatternsMessageCondition,
-            "Unexpected message condition types",
-        )
-        if (conditions[0] !== DataSourceRequestTypeMessageCondition.emptyCondition) return composite
-        val responseCardinality = getCardinality(handler.returnType)
-        var requestCardinality = 0
-        var elementType: Class<*>? = null
-        for (parameter in handler.methodParameters) {
-            val argumentResolver = argumentResolvers.getArgumentResolver(parameter)
-            if (argumentResolver is DataSourcePayloadMethodArgumentResolver) {
-                requestCardinality = getCardinality(parameter)
-                elementType = reactiveAdapterRegistry.resolveElementType(parameter)
-            }
+    override fun getMappingComparator(message: Message<*>): Comparator<DataSourceMapping> =
+        Comparator { _, _ ->
+            0
         }
 
-        val returnType = reactiveAdapterRegistry.resolveElementType(handler.returnType)!!
-        val isSubjectMapping =
-            handler.getMethodAnnotation(DataMessageMapping::class.java)?.takeIf {
-                it.type == MAPPING
-            } != null
-        if (isSubjectMapping) {
-            check(Subject::class.isSuperclassOf(returnType.kotlin)) {
-                "Methods annotated with @${DataMessageMapping::class.simpleName} with a type of " +
-                    "$MAPPING must return a Subject or stream of Subject"
-            }
-        }
-
-        val recordMessageMappingType =
-            handler
-                .getMethodAnnotation(DataMessageMapping::class.java)
-                ?.takeIf { it.type == RECORD_TYPE1 || it.type == RECORD_GENERIC }
-                ?.type
-        if (recordMessageMappingType != null) {
-            check(
-                Map::class.isSuperclassOf(returnType.kotlin) ||
-                    ContainerEvent::class.isSuperclassOf(returnType.kotlin),
-            ) {
-                "Methods annotated with @${DataMessageMapping::class.simpleName} with a type of " +
-                    "$recordMessageMappingType must return a Map or stream of Maps (or ContainerEvent)"
-            }
-        }
-
-        val isContainer = ContainerEvent::class.isSuperclassOf(returnType.kotlin)
-        if (isContainer) {
-            check(!isSubjectMapping) {
-                "Methods annotated with @${DataMessageMapping::class.simpleName} with a type of " +
-                    "$MAPPING cannot return ContainerEvent"
-            }
-        }
-
-        val streamType by lazy {
-            when {
-                isSubjectMapping -> RequestType.Stream.ObjectType.MAPPING
-
-                recordMessageMappingType != null ->
-                    when (recordMessageMappingType) {
-                        RECORD_GENERIC ->
-                            if (isContainer) RequestType.Stream.ObjectType.CONTAINER_GENERIC
-                            else RequestType.Stream.ObjectType.GENERIC
-
-                        RECORD_TYPE1 ->
-                            if (isContainer) RequestType.Stream.ObjectType.CONTAINER_TYPE1
-                            else RequestType.Stream.ObjectType.TYPE1
-
-                        else -> error("Invalid record type: $recordMessageMappingType")
-                    }
-
-                else ->
-                    if (isContainer) RequestType.Stream.ObjectType.CONTAINER_JSON
-                    else RequestType.Stream.ObjectType.JSON
-            }
-        }
-
-        val channelType by lazy {
-            check(!isContainer) {
-                "Methods returning ${ContainerEvent::class.simpleName} are not supported for channels"
-            }
-            check(!isSubjectMapping) {
-                "Methods annotated with @${DataMessageMapping::class.simpleName} with a type of " +
-                    "$MAPPING cannot accept a payload"
-            }
-            when {
-                recordMessageMappingType != null ->
-                    when (recordMessageMappingType) {
-                        RECORD_GENERIC -> RequestType.Channel.ObjectType.GENERIC
-
-                        RECORD_TYPE1 -> RequestType.Channel.ObjectType.TYPE1
-
-                        else -> error("Invalid record type: $recordMessageMappingType")
-                    }
-
-                else -> RequestType.Channel.ObjectType.JSON
-            }
-        }
-
-        val condition =
-            when (requestCardinality) {
-                0 ->
-                    when {
-                        responseCardinality == 1 ->
-                            DataSourceRequestTypeMessageCondition.streamStaticCondition(streamType)
-
-                        responseCardinality > 1 ->
-                            DataSourceRequestTypeMessageCondition.streamUpdatingCondition(
-                                streamType,
-                            )
-
-                        else ->
-                            throw IllegalArgumentException(
-                                "No receive, no response is not supported - ${handler.method}",
-                            )
-                    }
-
-                1 ->
-                    if (responseCardinality > 0)
-                        DataSourceRequestTypeMessageCondition.channelRequestStreamCondition(
-                            elementType,
-                            channelType,
-                        )
-                    else
-                        DataSourceRequestTypeMessageCondition.channelFireAndForgetCondition(
-                            elementType,
-                            channelType,
-                        )
-
-                2 ->
-                    if (responseCardinality > 0)
-                        DataSourceRequestTypeMessageCondition.channelBidirectionalStreamCondition(
-                            elementType,
-                            channelType,
-                        )
-                    else
-                        throw IllegalArgumentException(
-                            "Multi receive, single/no response is not supported - return an empty " +
-                                "stream if required - ${handler.method}",
-                        )
-
-                else -> error("Invalid cardinality: $requestCardinality $responseCardinality")
-            }
-
-        return CompositeMessageCondition(condition, conditions[1])
-    }
-
-    override fun handleMatch(
-        mapping: CompositeMessageCondition,
+    /**
+     * Calls [handlerMethod] and returns its response. When the method throws, the response comes
+     * from its exception handler.
+     */
+    suspend fun invoke(
+        mapping: DataSourceMapping,
         handlerMethod: HandlerMethod,
-        message: Message<*>,
-    ): Mono<Void> {
-        val patterns =
-            mapping.getCondition(DestinationPatternsMessageCondition::class.java).patterns
-        if (!CollectionUtils.isEmpty(patterns)) {
-            val pattern = patterns.iterator().next()
-            val destination = getDestination(message)
-            checkNotNull(destination) { "Missing destination header" }
-            val vars = routeMatcher.matchAndExtract(pattern, destination)
-            val decodedVars = vars?.mapValues {
-                URLDecoder.decode(it.value, DataSourceServerBootstrap.bootstrapCharset)
-            }
-            if (!CollectionUtils.isEmpty(vars)) {
-                val mha =
-                    MessageHeaderAccessor.getAccessor(message, MessageHeaderAccessor::class.java)
-                Assert.state(mha != null && mha.isMutable, "Mutable MessageHeaderAccessor required")
-                mha!!.setHeader(
-                    DestinationVariableMethodArgumentResolver.DESTINATION_TEMPLATE_VARIABLES_HEADER,
-                    decodedVars,
+        path: String,
+        pathVariables: Map<String, String>,
+        payload: Flow<Any> = emptyFlow(),
+    ): Flow<Any> {
+        val response = AtomicReference(emptyFlow<Any>())
+        val headers =
+            MessageHeaderAccessor().apply {
+                setLeaveMutable(true)
+                setHeader(
+                    DestinationPatternsMessageCondition.LOOKUP_DESTINATION_HEADER,
+                    routeMatcher.parseRoute(path),
                 )
+                setHeader(
+                    DestinationVariableMethodArgumentResolver.DESTINATION_TEMPLATE_VARIABLES_HEADER,
+                    pathVariables,
+                )
+                setHeader(DataSourcePayloadReturnValueHandler.RESPONSE_HEADER, response)
             }
-        }
-        return super.handleMatch(mapping, handlerMethod, message)
+        handleMatch(
+                mapping,
+                handlerMethod,
+                MessageBuilder.createMessage(payload, headers.messageHeaders),
+            )
+            .awaitSingleOrNull()
+        return response.get()
     }
 
-    private fun getCondition(element: AnnotatedElement): CompositeMessageCondition? {
-        val messageMapping =
-            AnnotatedElementUtils.findMergedAnnotation(element, MessageMapping::class.java)
-        if (messageMapping == null || messageMapping.value.isEmpty()) {
-            return null
-        }
-        val patterns: Array<String> = processDestinations(messageMapping.value)
+    private fun getPatterns(element: AnnotatedElement): DestinationPatternsMessageCondition? =
+        AnnotatedElementUtils.findMergedAnnotation(element, MessageMapping::class.java)
+            ?.value
+            ?.takeIf { it.isNotEmpty() }
+            ?.map { pattern ->
+                valueResolver?.let {
+                    checkNotNull(it.resolveStringValue(pattern)) { "Destination value was null" }
+                } ?: pattern
+            }
+            ?.let { DestinationPatternsMessageCondition(it.toTypedArray(), routeMatcher) }
 
-        return CompositeMessageCondition(
-            DataSourceRequestTypeMessageCondition.emptyCondition,
-            DestinationPatternsMessageCondition(patterns, routeMatcher),
+    private fun getRequestType(handler: HandlerMethod): RequestType {
+        val type = handler.getMethodAnnotation(DataMessageMapping::class.java)?.type ?: JSON
+        val returnType = reactiveAdapterRegistry.resolveElementType(handler.returnType)!!.kotlin
+        val isContainer = ContainerEvent::class.isSuperclassOf(returnType)
+        val annotation = "Methods annotated with @${DataMessageMapping::class.simpleName}"
+
+        when (type) {
+            MAPPING ->
+                check(Subject::class.isSuperclassOf(returnType)) {
+                    "$annotation with a type of $type must return a Subject or stream of Subject"
+                }
+
+            RECORD_GENERIC,
+            RECORD_TYPE1 ->
+                check(isContainer || Map::class.isSuperclassOf(returnType)) {
+                    "$annotation with a type of $type must return a Map or stream of Maps (or " +
+                        "ContainerEvent)"
+                }
+
+            JSON -> {}
+        }
+
+        val payload =
+            handler.methodParameters.lastOrNull {
+                argumentResolvers.getArgumentResolver(it) is DataSourcePayloadMethodArgumentResolver
+            }
+        val requestCardinality = payload?.let(::getCardinality) ?: 0
+        val responseCardinality = getCardinality(handler.returnType)
+
+        if (requestCardinality == 0) {
+            require(responseCardinality > 0) {
+                "No receive, no response is not supported - ${handler.method}"
+            }
+            return RequestType.Stream(type, isContainer, isUpdating = responseCardinality > 1)
+        }
+
+        require(requestCardinality == 1 || responseCardinality > 0) {
+            "Multi receive, single/no response is not supported - return an empty stream if " +
+                "required - ${handler.method}"
+        }
+        check(!isContainer) {
+            "Methods returning ${ContainerEvent::class.simpleName} are not supported for channels"
+        }
+        check(type != MAPPING) { "$annotation with a type of $type cannot accept a payload" }
+        return RequestType.Channel(
+            type,
+            if (requestCardinality == 1) ChannelType.UNIDIRECTIONAL_STREAM
+            else ChannelType.BIDIRECTIONAL_STREAM,
+            payload?.let(reactiveAdapterRegistry::resolveElementType),
+            fireAndForget = responseCardinality == 0,
         )
-    }
-
-    private fun processDestinations(destinations: Array<String>): Array<String> {
-        var resolvedDestinations = destinations
-        val valueResolver = this.valueResolver
-        if (valueResolver != null) {
-            resolvedDestinations =
-                resolvedDestinations
-                    .map {
-                        checkNotNull(valueResolver.resolveStringValue(it)) {
-                            "Destination value was null"
-                        }
-                    }
-                    .toTypedArray()
-        }
-        return resolvedDestinations
     }
 
     private fun getCardinality(parameter: MethodParameter): Int {

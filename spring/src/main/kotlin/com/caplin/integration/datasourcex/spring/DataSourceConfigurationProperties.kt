@@ -12,7 +12,17 @@ constructor(
     val provided: Provided?,
     /** Specifies the configuration for the "managed" mode. */
     val managed: Managed?,
+    /**
+     * When `true`, the starter URL-decodes each username that Liberator maps into a subject with
+     * `%u` or `%U`. Liberator sends the username without URL encoding.
+     *
+     * Set this property to `true` only when your usernames are already URL-encoded. Otherwise, the
+     * username `a+b` becomes `a b`.
+     */
+    val decodeUsernameObjectMappings: Boolean = false,
 ) {
+    constructor(provided: Provided?, managed: Managed?) : this(provided, managed, false)
+
     init {
         check(provided == null || managed == null) {
             "Should specify only one of caplin.datasource.provided and caplin.datasource.managed"
@@ -114,6 +124,7 @@ constructor(
     }
 
     override fun toString(): String {
-        return "DataSourceConfigurationProperties(provided=$provided, managed=$managed)"
+        return "DataSourceConfigurationProperties(provided=$provided, managed=$managed, " +
+            "decodeUsernameObjectMappings=$decodeUsernameObjectMappings)"
     }
 }

@@ -9,18 +9,40 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.equals.shouldBeEqual
 import io.kotest.matchers.shouldBe
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 
 class RetryKtTest :
     FunSpec({
-        test("Retry with exponential backoff") {
+        test(
+            "retryWithExponentialBackoff accepts a Duration and doubles the delay up to the maximum",
+        ) {
+            val delays = mutableListOf<Duration>()
+            flow<String> { error("fails") }
+                .retryWithExponentialBackoff(maxDelay = 300.milliseconds) { _, nextDelay ->
+                    delays += nextDelay
+                    delays.size < 4
+                }
+                .test {
+                    delay(100 + 200 + 299)
+                    expectNoEvents()
+                    delay(1)
+                    awaitError().message shouldBe "fails"
+                }
+            delays shouldBe
+                listOf(100.milliseconds, 200.milliseconds, 300.milliseconds, 300.milliseconds)
+        }
+
+        test("retryWithExponentialBackoff resets the delay after an emission") {
             val startCount = AtomicInteger()
             val channel = Channel<ValueOrCompletion<String>>(Channel.BUFFERED)
             channel
@@ -87,7 +109,7 @@ class RetryKtTest :
                 }
         }
 
-        test("Retry stops when onRetry returns false") {
+        test("retryWithExponentialBackoff stops when onRetry returns false") {
             val startCount = AtomicInteger()
             val channel = Channel<ValueOrCompletion<String>>(Channel.BUFFERED)
             channel

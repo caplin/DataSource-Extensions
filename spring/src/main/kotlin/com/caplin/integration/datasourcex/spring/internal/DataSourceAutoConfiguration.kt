@@ -31,6 +31,9 @@ internal class DataSourceAutoConfiguration {
 
     private val logger = getLogger<DataSourceAutoConfiguration>()
 
+    /** The unique part of the label. The label must be the same each time the starter uses it. */
+    private val labelId = UUID.randomUUID()
+
     companion object {
         internal val strippedRemoteLabelCharacters = "[^A-Za-z0-9-_]".toRegex()
         internal const val DEFAULT_DATASOURCE_NAME = "caplin-adapter"
@@ -178,7 +181,7 @@ internal class DataSourceAutoConfiguration {
             )
         return DataSourceInfo(
             name = name,
-            label = "$name-${UUID.randomUUID()}",
+            label = "$name-$labelId",
             remoteLabelPattern =
                 """^$name-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$""",
         )

@@ -60,7 +60,7 @@ the [documentation](https://caplin.github.io/DataSource-Extensions/reactive/sl4j
 ## Spring
 
 This module provides a starter for integrating Caplin DataSource with your
-[Spring Boot 4.0](https://spring.io/projects/spring-boot) application, and integration with
+[Spring Boot 4.2](https://spring.io/projects/spring-boot) application, and integration with
 [Spring Messaging](https://docs.spring.io/spring-boot/docs/current/reference/html/messaging.html)
 for publishing data from annotated functions.
 

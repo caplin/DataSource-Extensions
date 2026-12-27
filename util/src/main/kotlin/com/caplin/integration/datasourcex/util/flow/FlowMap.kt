@@ -46,9 +46,9 @@ interface MutableFlowMap<K : Any, V : Any> : FlowMap<K, V> {
      * @return the previous value associated with the key, or `null` if the key was not present in
      *   the map.
      */
-    fun put(key: K, value: V): V?
+    @IgnorableReturnValue fun put(key: K, value: V): V?
 
-    operator fun set(key: K, value: V): V? = put(key, value)
+    @IgnorableReturnValue operator fun set(key: K, value: V): V? = put(key, value)
 
     /**
      * Removes the specified key and its corresponding value from this map.
@@ -56,7 +56,7 @@ interface MutableFlowMap<K : Any, V : Any> : FlowMap<K, V> {
      * @return the previous value associated with the key, or `null` if the key was not present in
      *   the map.
      */
-    fun remove(key: K): V?
+    @IgnorableReturnValue fun remove(key: K): V?
 
     operator fun minusAssign(key: K) {
         remove(key)
@@ -72,6 +72,8 @@ interface MutableFlowMap<K : Any, V : Any> : FlowMap<K, V> {
 /**
  * Exposes the current state and future mutations to specific keys (via [valueFlow]), or the map as
  * a whole (via [asFlow]).
+ *
+ * A [FlowMap] is equal to any [Map] with the same current entries.
  *
  * @see MapFlow
  * @see mutableFlowMapOf
@@ -335,6 +337,12 @@ private class FlowMapImpl<K : Any, V : Any>(initialMap: PersistentMap<K, V>) :
     override fun containsValue(value: V): Boolean = currentMap.containsValue(value)
 
     override fun containsKey(key: K): Boolean = currentMap.containsKey(key)
+
+    override fun equals(other: Any?): Boolean = this === other || currentMap == other
+
+    override fun hashCode(): Int = currentMap.hashCode()
+
+    override fun toString(): String = currentMap.toString()
 
     override fun putAll(from: Map<out K, V>) =
         synchronized(writeLock) {

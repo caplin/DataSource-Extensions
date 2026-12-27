@@ -23,6 +23,14 @@ a DataSource.
 
 Additional configuration options and their defaults can be seen in [com.caplin.integration.datasourcex.spring.DataSourceConfigurationProperties].
 
+### Usernames in subjects
+
+When a parameter has the annotation `@IngressDestinationVariable(IngressToken.USER_ID)`, it receives the username exactly
+as Liberator sends it. Liberator sends the username without URL encoding.
+
+If your usernames are already URL-encoded, set `caplin.datasource.decode-username-object-mappings` to `true`. The starter
+then decodes each username.
+
 ## Advanced usage
 
 For more advanced usage you can provide your DataSource configuration file by specifying the 

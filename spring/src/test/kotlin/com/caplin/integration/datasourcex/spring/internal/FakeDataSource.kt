@@ -16,6 +16,7 @@ import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import io.mockk.every
 import io.mockk.mockk
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * A minimal in-memory fake of the Caplin [DataSource] publish/channel path for tests, backed by a
@@ -36,15 +37,15 @@ class FakeDataSource {
     private val channels = mutableMapOf<String, JsonChannel>()
 
     /** Each `subject to payload` published as a JSON message, in order. */
-    val publishedJson = mutableListOf<Pair<String, Any>>()
+    val publishedJson = CopyOnWriteArrayList<Pair<String, Any>>()
     /** Each `subject to fields` published as a generic record, in order. */
-    val publishedRecords = mutableListOf<Pair<String, Map<String, String>>>()
+    val publishedRecords = CopyOnWriteArrayList<Pair<String, Map<String, String>>>()
     /** Each `subject to value` published as a mapping message, in order. */
-    val publishedMappings = mutableListOf<Pair<String, String>>()
+    val publishedMappings = CopyOnWriteArrayList<Pair<String, String>>()
     /** Each `subject to element-subjects` published as a container message, in order. */
-    val publishedContainers = mutableListOf<Pair<String, List<String>>>()
+    val publishedContainers = CopyOnWriteArrayList<Pair<String, List<String>>>()
     /** Subjects a `SubjectError` (e.g. NotFound) was published for. */
-    val erroredSubjects = mutableListOf<String>()
+    val erroredSubjects = CopyOnWriteArrayList<String>()
 
     private val cachedMessageFactory =
         mockk<CachedMessageFactory>(relaxed = true) {
@@ -159,7 +160,7 @@ class FakeDataSource {
     }
 
     private fun containerMessage(subject: String): ContainerMessage {
-        val elements = mutableListOf<String>()
+        val elements = CopyOnWriteArrayList<String>()
         publishedContainers += subject to elements
         val message = mockk<ContainerMessage>(relaxed = true)
         every { message.addElement(any()) } answers { elements += firstArg<String>() }
@@ -169,7 +170,7 @@ class FakeDataSource {
 
     private fun channelFor(channelSubject: String): JsonChannel =
         channels.getOrPut(channelSubject) {
-            val sends = channelSends.getOrPut(channelSubject) { mutableListOf() }
+            val sends = channelSends.getOrPut(channelSubject) { CopyOnWriteArrayList() }
             mockk(relaxed = true) {
                 every { subject } returns channelSubject
                 every { send(any()) } answers { sends += firstArg<Any>() }

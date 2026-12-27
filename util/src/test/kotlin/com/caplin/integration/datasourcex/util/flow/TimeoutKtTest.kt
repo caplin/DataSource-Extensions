@@ -8,14 +8,51 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Duration
 import java.util.concurrent.TimeoutException
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.consumeAsFlow
 
 internal class TimeoutKtTest :
     FunSpec({
-        test("Timeout first - Triggers") {
+        test("timeoutFirst accepts a Kotlin Duration") {
+            Channel<String>().consumeAsFlow().timeoutFirst(10.milliseconds).test {
+                delay(9)
+                expectNoEvents()
+                delay(1)
+                awaitError().shouldBeInstanceOf<TimeoutException>()
+            }
+        }
+
+        test("timeoutFirstOrDefault accepts a Kotlin Duration") {
+            listOf<Flow<String?>>(
+                    Channel<String>().consumeAsFlow().timeoutFirstOrDefault(10.milliseconds, "D"),
+                    Channel<String>().consumeAsFlow().timeoutFirstOrDefault(10.milliseconds) {
+                        "D"
+                    },
+                )
+                .forEach { flow ->
+                    flow.test {
+                        delay(9)
+                        expectNoEvents()
+                        delay(1)
+                        expectMostRecentItem() shouldBe "D"
+                    }
+                }
+        }
+
+        test("timeoutFirstOrNull accepts a Kotlin Duration") {
+            Channel<String>().consumeAsFlow().timeoutFirstOrNull(10.milliseconds).test {
+                delay(9)
+                expectNoEvents()
+                delay(1)
+                expectMostRecentItem() shouldBe null
+            }
+        }
+
+        test("timeoutFirst fails when the first element is late") {
             val channel = Channel<String>()
             channel.consumeAsFlow().timeoutFirst(10).test {
                 delay(9)
@@ -25,7 +62,7 @@ internal class TimeoutKtTest :
             }
         }
 
-        test("Timeout first Duration - Triggers") {
+        test("timeoutFirst accepts a Java Duration") {
             val channel = Channel<String>()
             channel.consumeAsFlow().timeoutFirst(Duration.ofMillis(10)).test {
                 delay(10)
@@ -33,7 +70,7 @@ internal class TimeoutKtTest :
             }
         }
 
-        test("Timeout first - Doesn't trigger") {
+        test("timeoutFirst emits the upstream when the first element is on time") {
             val channel = Channel<String>()
             channel.consumeAsFlow().timeoutFirst(10).test {
                 delay(9)
@@ -47,7 +84,7 @@ internal class TimeoutKtTest :
             }
         }
 
-        test("Timeout first or null - Triggers") {
+        test("timeoutFirstOrNull emits null when the first element is late") {
             val channel = Channel<String>()
             channel.consumeAsFlow().timeoutFirstOrNull(10).test {
                 delay(9)
@@ -63,7 +100,7 @@ internal class TimeoutKtTest :
             }
         }
 
-        test("Timeout first or null Duration - Triggers") {
+        test("timeoutFirstOrNull accepts a Java Duration") {
             val channel = Channel<String>()
             channel.consumeAsFlow().timeoutFirstOrNull(Duration.ofMillis(10)).test {
                 delay(10)
@@ -73,7 +110,7 @@ internal class TimeoutKtTest :
             }
         }
 
-        test("Timeout first or null - Doesn't trigger") {
+        test("timeoutFirstOrNull emits the upstream when the first element is on time") {
             val channel = Channel<String>()
             channel.consumeAsFlow().timeoutFirstOrNull(10).test {
                 delay(9)
@@ -87,7 +124,7 @@ internal class TimeoutKtTest :
             }
         }
 
-        test("Timeout first or default - Triggers") {
+        test("timeoutFirstOrDefault emits the default when the first element is late") {
             val channel = Channel<String>()
             channel
                 .consumeAsFlow()
@@ -104,7 +141,7 @@ internal class TimeoutKtTest :
                 }
         }
 
-        test("Timeout first or default Duration - Triggers") {
+        test("timeoutFirstOrDefault accepts a Java Duration and a function") {
             val channel = Channel<String>()
             channel
                 .consumeAsFlow()
@@ -117,7 +154,7 @@ internal class TimeoutKtTest :
                 }
         }
 
-        test("Timeout first or default value Duration - Triggers") {
+        test("timeoutFirstOrDefault accepts a Java Duration and a value") {
             val channel = Channel<String>()
             channel.consumeAsFlow().timeoutFirstOrDefault(Duration.ofMillis(10), "X").test {
                 delay(10)
@@ -127,7 +164,7 @@ internal class TimeoutKtTest :
             }
         }
 
-        test("Timeout first or default - Exception handling") {
+        test("timeoutFirstOrDefault emits an early upstream error") {
             val channel = Channel<String>()
             channel
                 .consumeAsFlow()
@@ -140,7 +177,7 @@ internal class TimeoutKtTest :
                 }
         }
 
-        test("Timeout first or default - Doesn't trigger") {
+        test("timeoutFirstOrDefault emits the upstream when the first element is on time") {
             val channel = Channel<String>()
             channel
                 .consumeAsFlow()

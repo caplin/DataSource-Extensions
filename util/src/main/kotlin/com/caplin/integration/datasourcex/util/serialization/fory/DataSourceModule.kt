@@ -10,6 +10,7 @@ import org.apache.fory.Fory
 
 /** Registers serializers for internal types with the provided [Fory] instance. */
 @Suppress("UNCHECKED_CAST")
+@IgnorableReturnValue
 fun Fory.registerDataSourceSerializers(preserveExceptionTypes: Boolean = false): Fory = apply {
     if (preserveExceptionTypes) {
         check(config.trackingRef()) {
@@ -49,6 +50,7 @@ fun Fory.registerDataSourceSerializers(preserveExceptionTypes: Boolean = false):
     )
 }
 
+@IgnorableReturnValue
 fun Fory.registerPersistentCollectionSerializers(): Fory = apply {
     // Register concrete serializers for the internal PersistentMap implementations
     runCatching {

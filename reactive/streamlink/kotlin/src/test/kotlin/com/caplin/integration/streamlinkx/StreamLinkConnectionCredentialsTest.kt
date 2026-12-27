@@ -59,7 +59,9 @@ class StreamLinkConnectionCredentialsTest :
         }
 
         test("given permissions replace the grant of every subject") {
-            val token = tokenOf { connect("alice", permissions("^/PRIVATE/CONFIG$")) }
+            val token = tokenOf {
+                val _ = connect("alice", permissions("^/PRIVATE/CONFIG$"))
+            }
 
             token shouldContain permissions("^/PRIVATE/CONFIG$").toPermissionString()
             token shouldNotContain permissionsText(".*", write = true)
@@ -67,7 +69,7 @@ class StreamLinkConnectionCredentialsTest :
 
         test("mapping data is signed into the token") {
             val token = tokenOf {
-                connect("alice", permissions(".*"), mapOf("application" to "pro"))
+                val _ = connect("alice", permissions(".*"), mapOf("application" to "pro"))
             }
 
             token shouldContain "application"

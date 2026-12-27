@@ -204,7 +204,7 @@ open class FlowMapBenchmark {
             emit(Populated)
         }
         val scope = CoroutineScope(Dispatchers.Default)
-        events.flowMapIn(scope)
+        val _ = events.flowMapIn(scope)
         scope.cancel()
     }
 
