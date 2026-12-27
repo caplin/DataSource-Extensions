@@ -3,7 +3,7 @@ package com.caplin.integration.datasourcex.spring.internal
 import com.caplin.integration.datasourcex.reactive.api.ChannelType
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 
-/** The [patterns] of the subjects that a handler method serves, and how it serves them. */
+/** The [patterns] and the [requestType] of a handler method. */
 internal data class DataSourceMapping(
     val patterns: Set<String>,
     /** `null` until [DataSourceMessageHandler.extendMapping] reads the signature of the method. */
@@ -23,7 +23,9 @@ internal sealed interface RequestType {
     data class Stream(
         override val type: DataMessageMapping.Type,
         val isContainer: Boolean,
-        /** `false` when the method returns one value, which stays current until the discard. */
+        /**
+         * `false` when the method returns a single value. That value is current until the discard.
+         */
         val isUpdating: Boolean,
     ) : RequestType
 }

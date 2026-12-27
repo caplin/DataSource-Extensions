@@ -33,8 +33,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-test")
 }
 
-// Runs the starter against a real Liberator in a container. CI has no container runtime, so this is
-// not in `check`: run `./gradlew :spring-boot-starter-datasource:integrationTest` before a release.
+// This suite runs the starter against a real Liberator in a container. It is separate from `check`,
+// because CI lacks a container runtime. AGENTS.md says when to run it.
 testing {
     suites {
         register<JvmTestSuite>("integrationTest") {
@@ -51,7 +51,8 @@ testing {
     }
 }
 
-// Kover otherwise runs every Test task for its coverage report, which `check` depends on.
+// By default, the Kover report runs every Test task, and `check` depends on that report. This
+// setting keeps the container suite out of `check`.
 kover { currentProject { instrumentation { disabledForTestTasks.add("integrationTest") } } }
 
 val prepareReadme =

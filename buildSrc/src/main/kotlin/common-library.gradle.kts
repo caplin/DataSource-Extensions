@@ -53,8 +53,8 @@ kotlin {
     compilerOptions {
         freeCompilerArgs.addAll(
             "-opt-in=kotlin.RequiresOptIn",
-            // Marks every published function as must-use, so that consumers with the checker see an
-            // ignored result. @IgnorableReturnValue exempts a function.
+            // Marks each published function as must-use. A consumer that runs the checker then sees
+            // each ignored result. @IgnorableReturnValue exempts a function.
             "-Xreturn-value-checker=full",
             "-Xwarning-level=RETURN_VALUE_NOT_USED:error",
             "-Xwarning-level=RETURN_VALUE_NOT_USED_COERCION:error",

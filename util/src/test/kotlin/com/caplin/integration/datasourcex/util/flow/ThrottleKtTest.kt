@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.flow
 
 internal class ThrottleKtTest :
     FunSpec({
-        test("Throttle latest with Duration") {
+        test("throttleLatest accepts a Duration") {
             val flow = Channel<String>()
             flow.consumeAsFlow().throttleLatest(100.milliseconds).test {
                 flow.send("A")
@@ -31,7 +31,7 @@ internal class ThrottleKtTest :
             }
         }
 
-        test("Throttle latest") {
+        test("throttleLatest accepts milliseconds") {
             val flow = Channel<String>()
             flow.consumeAsFlow().throttleLatest(100).test {
                 flow.send("A")
@@ -54,7 +54,7 @@ internal class ThrottleKtTest :
             }
         }
 
-        test("Throttle latest emits latest on upstream complete") {
+        test("throttleLatest emits the latest element when the upstream completes") {
             val flow = Channel<String>()
             flow.consumeAsFlow().throttleLatest(100).test {
                 flow.send("A")
@@ -68,11 +68,11 @@ internal class ThrottleKtTest :
             }
         }
 
-        test("Throttle latest with empty flow") {
+        test("throttleLatest completes when the upstream is empty") {
             emptyFlow<String>().throttleLatest(100).test { awaitComplete() }
         }
 
-        test("Throttle latest with error") {
+        test("throttleLatest emits the upstream error") {
             flow {
                     emit("A")
                     delay(10)
@@ -85,7 +85,7 @@ internal class ThrottleKtTest :
                 }
         }
 
-        test("Throttle latest drops intermediate items") {
+        test("throttleLatest drops the older elements of a period") {
             val flow = Channel<String>()
             flow.consumeAsFlow().throttleLatest(100).test {
                 flow.send("1")
@@ -103,7 +103,7 @@ internal class ThrottleKtTest :
             }
         }
 
-        test("Throttle latest slow upstream") {
+        test("throttleLatest emits every element of a slow upstream") {
             val flow = Channel<String>()
             flow.consumeAsFlow().throttleLatest(100).test {
                 flow.send("A")

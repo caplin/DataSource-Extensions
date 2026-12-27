@@ -64,7 +64,7 @@ class DataSourceEndToEndTest : FunSpec() {
     init {
         extension(SpringExtension())
 
-        test("pausing the context sets the DataSource down, and restarting it sets it up") {
+        test("the DataSource status is down after a pause and up after a restart") {
             context.pause()
             verify(exactly = 1) { fake.dataSource.setStatusDown() }
 
@@ -152,7 +152,7 @@ class DataSourceEndToEndTest : FunSpec() {
             eventually(TIMEOUT) { responses shouldContain mapOf("Result" to "ok") }
         }
 
-        test("a method with two patterns serves both") {
+        test("a method with two patterns serves both patterns") {
             fake.request("/first/1")
             fake.request("/second/2")
             eventually(TIMEOUT) {
@@ -161,7 +161,7 @@ class DataSourceEndToEndTest : FunSpec() {
             }
         }
 
-        test("the most specific of several overlapping patterns serves the subject") {
+        test("when patterns overlap, the most specific pattern serves the subject") {
             fake.request("/overlap/any")
             fake.request("/overlap/exact")
             eventually(TIMEOUT) {
@@ -170,7 +170,7 @@ class DataSourceEndToEndTest : FunSpec() {
             }
         }
 
-        test("a username that Liberator maps into the subject is not URL-decoded") {
+        test("the method receives the username unchanged") {
             fake.request("/price/a+b")
             eventually(TIMEOUT) {
                 fake.publishedJson shouldContain
@@ -178,21 +178,21 @@ class DataSourceEndToEndTest : FunSpec() {
             }
         }
 
-        test("other path variables are URL-decoded") {
+        test("the method receives a URL-decoded path variable") {
             fake.request("/first/a%2Fb")
             eventually(TIMEOUT) {
                 fake.publishedJson shouldContain ("/first/a%2Fb" to mapOf("id" to "a/b"))
             }
         }
 
-        test("the controller's exception handler supplies the response when a method throws") {
+        test("when a method throws, the response comes from the exception handler") {
             fake.request("/throws")
             eventually(TIMEOUT) {
                 fake.publishedJson shouldContain ("/throws" to mapOf("handled" to "bad"))
             }
         }
 
-        test("a stream and a channel on the same subject fail the startup") {
+        test("the startup fails when a stream and a channel serve the same subject") {
             val failure =
                 shouldThrow<ApplicationContextException> {
                     SpringApplicationBuilder(

@@ -41,7 +41,7 @@ class DataSourceAutoConfigurationTest : FunSpec() {
             jsonHandler.shouldBeInstanceOf<Jackson3JsonHandler>()
         }
 
-        test("decode-username-object-mappings binds, and is false by default") {
+        test("decode-username-object-mappings is false by default and accepts true") {
             mapOf(
                     emptyList<String>() to false,
                     listOf("--caplin.datasource.decode-username-object-mappings=true") to true,
@@ -61,7 +61,7 @@ class DataSourceAutoConfigurationTest : FunSpec() {
                 }
         }
 
-        test("the managed DataSource uses the label that the starter reports") {
+        test("the label of the managed DataSource is the label that the starter reports") {
             SpringApplicationBuilder(
                     ObjectMapperConfig::class.java,
                     DataSourceAutoConfiguration::class.java,

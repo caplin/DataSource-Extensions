@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 class BufferKtTest :
     FunSpec({
-        test("Buffered debounce with Kotlin Duration") {
+        test("bufferingDebounce accepts a Kotlin Duration") {
             val channel = Channel<String>(Channel.BUFFERED)
             channel.consumeAsFlow().bufferingDebounce(10.milliseconds).test {
                 channel.send("A")
@@ -31,7 +31,7 @@ class BufferKtTest :
             }
         }
 
-        test("Buffered debounce with millis") {
+        test("bufferingDebounce accepts milliseconds") {
             val channel = Channel<String>(Channel.BUFFERED)
             channel.consumeAsFlow().bufferingDebounce(10).test {
                 delay(1)
@@ -54,7 +54,7 @@ class BufferKtTest :
             }
         }
 
-        test("Buffered debounce with Duration") {
+        test("bufferingDebounce accepts a Java Duration") {
             val channel = Channel<String>(Channel.BUFFERED)
             channel.consumeAsFlow().bufferingDebounce(Duration.ofMillis(10)).test {
                 delay(1)
@@ -66,7 +66,7 @@ class BufferKtTest :
             }
         }
 
-        test("Buffered debounce upstream error propagation") {
+        test("bufferingDebounce emits the remaining elements and then the upstream error") {
             val channel = Channel<String>(Channel.BUFFERED)
             channel.receiveAsFlow().bufferingDebounce(10).test {
                 channel.send("A")
@@ -77,7 +77,7 @@ class BufferKtTest :
             }
         }
 
-        test("Buffered debounce immediate emit on completion") {
+        test("bufferingDebounce emits the remaining elements when the upstream completes") {
             val channel = Channel<String>(Channel.BUFFERED)
             channel.consumeAsFlow().bufferingDebounce(1000).test {
                 channel.send("A")

@@ -25,9 +25,11 @@ Additional configuration options and their defaults can be seen in [com.caplin.i
 
 ### Usernames in subjects
 
-A parameter annotated with `@IngressDestinationVariable(IngressToken.USER_ID)` receives the username exactly as Liberator
-sends it. Liberator does not URL-encode the username. If your usernames are already URL-encoded, set
-`caplin.datasource.decode-username-object-mappings` to `true` to decode them.
+When a parameter has the annotation `@IngressDestinationVariable(IngressToken.USER_ID)`, it receives the username exactly
+as Liberator sends it. Liberator sends the username without URL encoding.
+
+If your usernames are already URL-encoded, set `caplin.datasource.decode-username-object-mappings` to `true`. The starter
+then decodes each username.
 
 ## Advanced usage
 

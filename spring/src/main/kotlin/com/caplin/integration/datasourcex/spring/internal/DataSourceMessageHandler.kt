@@ -118,8 +118,8 @@ internal open class DataSourceMessageHandler :
         beanType: Class<*>,
     ): AbstractExceptionHandlerMethodResolver = AnnotationExceptionHandlerMethodResolver(beanType)
 
-    // DataSource finds the publisher for a subject, and each publisher calls one method through
-    // [invoke]. Spring's own lookup, which these functions serve, is not used.
+    // DataSource finds the publisher for a subject. The publisher then calls [invoke]. The lookup
+    // in Spring is unused. The next four functions exist because Spring requires them.
 
     override fun getDirectLookupMappings(mapping: DataSourceMapping): Set<String> = emptySet()
 
@@ -135,7 +135,10 @@ internal open class DataSourceMessageHandler :
             0
         }
 
-    /** Calls [handlerMethod], or its exception handler, and returns the response as a [Flow]. */
+    /**
+     * Calls [handlerMethod] and returns its response. When the method throws, the response comes
+     * from its exception handler.
+     */
     suspend fun invoke(
         mapping: DataSourceMapping,
         handlerMethod: HandlerMethod,

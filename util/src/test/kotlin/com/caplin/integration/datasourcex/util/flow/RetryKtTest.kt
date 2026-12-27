@@ -23,7 +23,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 class RetryKtTest :
     FunSpec({
-        test("Retry with Duration doubles the delay up to the maximum") {
+        test(
+            "retryWithExponentialBackoff accepts a Duration and doubles the delay up to the maximum",
+        ) {
             val delays = mutableListOf<Duration>()
             flow<String> { error("fails") }
                 .retryWithExponentialBackoff(maxDelay = 300.milliseconds) { _, nextDelay ->
@@ -40,7 +42,7 @@ class RetryKtTest :
                 listOf(100.milliseconds, 200.milliseconds, 300.milliseconds, 300.milliseconds)
         }
 
-        test("Retry with exponential backoff") {
+        test("retryWithExponentialBackoff resets the delay after an emission") {
             val startCount = AtomicInteger()
             val channel = Channel<ValueOrCompletion<String>>(Channel.BUFFERED)
             channel
@@ -107,7 +109,7 @@ class RetryKtTest :
                 }
         }
 
-        test("Retry stops when onRetry returns false") {
+        test("retryWithExponentialBackoff stops when onRetry returns false") {
             val startCount = AtomicInteger()
             val channel = Channel<ValueOrCompletion<String>>(Channel.BUFFERED)
             channel

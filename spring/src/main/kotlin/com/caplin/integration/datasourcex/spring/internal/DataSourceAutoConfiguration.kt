@@ -31,7 +31,7 @@ internal class DataSourceAutoConfiguration {
 
     private val logger = getLogger<DataSourceAutoConfiguration>()
 
-    /** Identifies this DataSource in its label, so every use of the label has the same value. */
+    /** The unique part of the label. The label must be the same each time the starter uses it. */
     private val labelId = UUID.randomUUID()
 
     companion object {

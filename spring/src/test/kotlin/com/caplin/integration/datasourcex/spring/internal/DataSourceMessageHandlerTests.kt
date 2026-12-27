@@ -29,42 +29,42 @@ internal class DataSourceMessageHandlerTests :
                 .requestType
         }
 
-        test("should infer a JSON container for Flow<ContainerEvent<Any>>") {
+        test("Flow<ContainerEvent<Any>> is a JSON container") {
             getRequestType("containerJson") shouldBe
                 RequestType.Stream(JSON, isContainer = true, isUpdating = true)
         }
 
-        test("should infer a generic container for Flow<ContainerEvent<Map>> with RECORD_GENERIC") {
+        test("Flow<ContainerEvent<Map>> with RECORD_GENERIC is a generic container") {
             getRequestType("containerGeneric") shouldBe
                 RequestType.Stream(RECORD_GENERIC, isContainer = true, isUpdating = true)
         }
 
-        test("should infer a type 1 container for Flow<ContainerEvent<Map>> with RECORD_TYPE1") {
+        test("Flow<ContainerEvent<Map>> with RECORD_TYPE1 is a type 1 container") {
             getRequestType("containerType1") shouldBe
                 RequestType.Stream(RECORD_TYPE1, isContainer = true, isUpdating = true)
         }
 
-        test("should infer JSON for Flow<Any>") {
+        test("Flow<Any> is a JSON stream") {
             getRequestType("jsonUpdating") shouldBe
                 RequestType.Stream(JSON, isContainer = false, isUpdating = true)
         }
 
-        test("should infer JSON for Any (static)") {
+        test("Any is a JSON stream with a single value") {
             getRequestType("jsonStatic") shouldBe
                 RequestType.Stream(JSON, isContainer = false, isUpdating = false)
         }
 
-        test("should infer a generic record for Flow<Map<String, String>> with RECORD_GENERIC") {
+        test("Flow<Map<String, String>> with RECORD_GENERIC is a generic record") {
             getRequestType("genericUpdating") shouldBe
                 RequestType.Stream(RECORD_GENERIC, isContainer = false, isUpdating = true)
         }
 
-        test("should infer a type 1 record for Flow<Map<String, String>> with RECORD_TYPE1") {
+        test("Flow<Map<String, String>> with RECORD_TYPE1 is a type 1 record") {
             getRequestType("type1Updating") shouldBe
                 RequestType.Stream(RECORD_TYPE1, isContainer = false, isUpdating = true)
         }
 
-        test("should infer MAPPING for Flow<Subject> with MAPPING") {
+        test("Flow<Subject> with MAPPING is a mapping") {
             getRequestType("mappingUpdating") shouldBe
                 RequestType.Stream(MAPPING, isContainer = false, isUpdating = true)
         }

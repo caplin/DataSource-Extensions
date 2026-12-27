@@ -21,7 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 
 class FlowMapTest :
     FunSpec({
-        test("FlowMap follows the Map contract for equals, hashCode and toString") {
+        test("FlowMap equals, hashCode and toString match a Map with the same entries") {
             val map = mapOf("1" to "A", "2" to "B")
             val flowMap = mutableFlowMapOf("1" to "A", "2" to "B")
 

@@ -73,7 +73,7 @@ interface MutableFlowMap<K : Any, V : Any> : FlowMap<K, V> {
  * Exposes the current state and future mutations to specific keys (via [valueFlow]), or the map as
  * a whole (via [asFlow]).
  *
- * As with any [Map], two instances are equal when their current entries are equal.
+ * A [FlowMap] is equal to any [Map] with the same current entries.
  *
  * @see MapFlow
  * @see mutableFlowMapOf

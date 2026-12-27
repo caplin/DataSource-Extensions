@@ -13,9 +13,11 @@ constructor(
     /** Specifies the configuration for the "managed" mode. */
     val managed: Managed?,
     /**
-     * Whether to URL-decode a username that Liberator maps into a subject with `%u` or `%U`.
-     * Liberator does not encode the username, so a decoded `a+b` becomes `a b`. Set this to `true`
-     * only when the usernames are already URL-encoded.
+     * When `true`, the starter URL-decodes each username that Liberator maps into a subject with
+     * `%u` or `%U`. Liberator sends the username without URL encoding.
+     *
+     * Set this property to `true` only when your usernames are already URL-encoded. Otherwise, the
+     * username `a+b` becomes `a b`.
      */
     val decodeUsernameObjectMappings: Boolean = false,
 ) {

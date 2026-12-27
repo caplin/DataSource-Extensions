@@ -95,8 +95,8 @@ internal class DataSourceServerBootstrap(
     override fun isRunning(): Boolean = running
 
     /**
-     * Sets the status of the DataSource to down, and keeps the connections to its peers. A
-     * DataSource cannot start again after it stops.
+     * Sets the status of the DataSource to down. The connections to its peers stay open. The
+     * DataSource must keep running, because a stopped DataSource cannot start again.
      */
     override fun pause(callback: Runnable) {
         dataSource.setStatusDown()
@@ -114,9 +114,10 @@ internal class DataSourceServerBootstrap(
     }
 
     /**
-     * One pattern of a handler method.
+     * A handler method and one of its patterns.
      *
-     * @property objectMappings The Liberator token that each ingress path variable takes.
+     * @property objectMappings The Liberator token for each ingress path variable, by the name of
+     *   the variable.
      */
     private inner class Endpoint(
         val pattern: String,
@@ -150,7 +151,7 @@ internal class DataSourceServerBootstrap(
                 }
                 .toMap()
 
-        /** The response of the method to a request for the subject at [path]. */
+        /** Calls the method for the subject at [path] and returns its response. */
         fun respond(
             path: String,
             pathVariables: Map<String, String>,
@@ -174,9 +175,9 @@ internal class DataSourceServerBootstrap(
     }
 
     /**
-     * DataSource gives a request to the first publisher whose namespace matches the subject, and a
-     * channel is a publisher too. The most specific pattern is therefore first, and two methods
-     * cannot serve the same subjects.
+     * Returns the endpoints with the most specific pattern first. DataSource gives each request to
+     * the first publisher whose namespace matches the subject. Streams and channels are both
+     * publishers. Each subject must therefore have a single method.
      */
     private fun getEndpoints(): List<Endpoint> {
         val endpoints =
@@ -190,7 +191,7 @@ internal class DataSourceServerBootstrap(
             .values
             .forEach { same ->
                 check(same.size == 1) {
-                    "Only one method can serve a subject, but these serve the same subjects: " +
+                    "Each subject must have a single method. These methods serve the same subjects: " +
                         same.joinToString { "${it.pattern} (${it.method.shortLogMessage})" }
                 }
             }

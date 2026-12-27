@@ -14,10 +14,10 @@ import kotlinx.coroutines.selects.whileSelect
 import kotlinx.coroutines.yield
 
 /**
- * Buffers all elements emitted until there is a period of no emissions greater than
- * [timeoutMillis], then emits all buffered elements within a [List].
+ * Collects elements until the upstream is silent for longer than [timeoutMillis] milliseconds. Then
+ * emits the collected elements as a [List].
  *
- * If the upstream [Flow] completes, any remaining elements are emitted immediately.
+ * When the upstream completes, emits the remaining elements immediately.
  */
 fun <T> Flow<T>.bufferingDebounce(timeoutMillis: Long): Flow<List<T>> = channelFlow {
     val itemChannel = produceIn(this)
@@ -46,19 +46,19 @@ fun <T> Flow<T>.bufferingDebounce(timeoutMillis: Long): Flow<List<T>> = channelF
 }
 
 /**
- * Buffers all elements emitted until there is a period of no emissions greater than [timeout], then
- * emits all buffered elements within a [List].
+ * Collects elements until the upstream is silent for longer than [timeout]. Then emits the
+ * collected elements as a [List].
  *
- * If the upstream [Flow] completes, any remaining elements are emitted immediately.
+ * When the upstream completes, emits the remaining elements immediately.
  */
 fun <T> Flow<T>.bufferingDebounce(timeout: Duration): Flow<List<T>> =
     bufferingDebounce(timeout.toMillis())
 
 /**
- * Buffers all elements emitted until there is a period of no emissions greater than [timeout], then
- * emits all buffered elements within a [List].
+ * Collects elements until the upstream is silent for longer than [timeout]. Then emits the
+ * collected elements as a [List].
  *
- * If the upstream [Flow] completes, any remaining elements are emitted immediately.
+ * When the upstream completes, emits the remaining elements immediately.
  */
 fun <T> Flow<T>.bufferingDebounce(timeout: kotlin.time.Duration): Flow<List<T>> =
     bufferingDebounce(timeout.inWholeMilliseconds)

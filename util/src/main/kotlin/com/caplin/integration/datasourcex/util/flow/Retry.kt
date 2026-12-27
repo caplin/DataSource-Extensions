@@ -10,9 +10,10 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retry
 
 /**
- * On an error, Retry on the upstream with an exponential delay between each attempt. Behaviour can
- * be modified by proving [onRetry] - if a call to this returns `false` it will stop retrying and
- * propagate the error downstream.
+ * Retries the upstream after an error. The first delay is [minMillis]. Each later delay is twice
+ * the previous delay, up to [maxMillis]. An emission resets the delay to [minMillis].
+ *
+ * When [onRetry] returns `false`, the retries stop and the downstream receives the error.
  */
 fun <T> Flow<T>.retryWithExponentialBackoff(
     minMillis: Long = 100L,
@@ -38,9 +39,10 @@ fun <T> Flow<T>.retryWithExponentialBackoff(
 }
 
 /**
- * On an error, retries the upstream after a delay that starts at [minDelay] and doubles after each
- * attempt, up to [maxDelay]. An emission resets the delay. When [onRetry] returns `false`, the
- * error goes downstream.
+ * Retries the upstream after an error. The first delay is [minDelay]. Each later delay is twice the
+ * previous delay, up to [maxDelay]. An emission resets the delay to [minDelay].
+ *
+ * When [onRetry] returns `false`, the retries stop and the downstream receives the error.
  */
 fun <T> Flow<T>.retryWithExponentialBackoff(
     minDelay: Duration = 100.milliseconds,

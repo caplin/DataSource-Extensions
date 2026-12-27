@@ -44,8 +44,8 @@ import org.springframework.messaging.handler.annotation.DestinationVariable
 import org.springframework.messaging.handler.annotation.Payload
 
 /**
- * Serves every kind of handler method to StreamLink clients through a real Liberator. The tests in
- * `src/test` use a fake DataSource, so only this suite proves what Liberator sends and accepts.
+ * Serves each kind of handler method to StreamLink clients through a real Liberator. The tests in
+ * `src/test` use a fake DataSource. This suite shows what Liberator sends and accepts.
  */
 class LiberatorIntegrationTest :
     FunSpec({
@@ -82,9 +82,9 @@ class LiberatorIntegrationTest :
             }
         }
 
-        context("usernames that Liberator maps into the subject") {
+        context("a username that Liberator maps into the subject") {
             listOf("alice", "a+b", "a%2Fb", "first.last@example.com").forEach { username ->
-                test("the method receives $username unchanged") {
+                test("the method receives the username $username unchanged") {
                     liberator.connect(username).use { connection ->
                         withTimeout(TIMEOUT) {
                             connection.awaitConnected()
@@ -95,34 +95,34 @@ class LiberatorIntegrationTest :
             }
         }
 
-        test("a path variable from the client is URL-decoded") {
+        test("the method receives a URL-decoded path variable") {
             client.json("first", "a/b +c") shouldBe mapOf("id" to "a/b +c")
         }
 
-        test("a method with two patterns serves both") {
+        test("a method with two patterns serves both patterns") {
             client.json("first", "1") shouldBe mapOf("id" to "1")
             client.json("second", "2") shouldBe mapOf("id" to "2")
         }
 
-        test("the most specific of several overlapping patterns serves the subject") {
+        test("when patterns overlap, the most specific pattern serves the subject") {
             client.json("overlap", "any") shouldBe mapOf("by" to "wildcard")
             client.json("overlap", "exact") shouldBe mapOf("by" to "exact")
         }
 
-        test("a method that returns one value serves it") {
+        test("a method that returns a single value serves that value") {
             client.json("static") shouldBe mapOf("value" to "one")
         }
 
-        test("generic and type 1 records reach the client as fields") {
+        test("the client receives the fields of generic and type 1 records") {
             client.record("generic", "EUR") shouldContain ("ccy" to "EUR")
             client.record("type1", "EUR") shouldContain ("ccy" to "EUR")
         }
 
-        test("a mapping redirects the client to the subject that the method returns") {
+        test("a mapping sends the client to the subject that the method returns") {
             client.json("map", "7") shouldBe mapOf("id" to "7")
         }
 
-        test("a container delivers its rows, and each row delivers its record") {
+        test("the client receives the rows of a container and the record of each row") {
             client.getContainer(Subject("book", "X")).filterIsUpdate().test(TIMEOUT) {
                 var change = awaitItem()
                 while (change !is Added) change = awaitItem()
@@ -132,7 +132,7 @@ class LiberatorIntegrationTest :
             }
         }
 
-        test("a request-stream channel responds to the message") {
+        test("a request-stream channel responds to the message of the client") {
             client.jsonChannel(Subject("echo", "42"), sendAndHold(mapOf("ping" to "1"))).test(
                 TIMEOUT,
             ) {
@@ -141,7 +141,7 @@ class LiberatorIntegrationTest :
             }
         }
 
-        test("a bidirectional channel responds to each message") {
+        test("a bidirectional channel responds to each message of the client") {
             client
                 .jsonChannel(
                     Subject("chat", "7"),
@@ -174,7 +174,7 @@ class LiberatorIntegrationTest :
             application.getBean<TestController>().submitted shouldBe listOf(mapOf("x" to "1"))
         }
 
-        test("Liberator sees the service go down on a pause and return on a restart") {
+        test("Liberator reports the service as down after a pause and as up after a restart") {
             application.pause()
             eventually(TIMEOUT) { client.serviceStatus() shouldNotBe ServiceStatus.OK }
 
@@ -252,7 +252,7 @@ class LiberatorIntegrationTest :
 private const val SERVICE = "integration-test"
 private val TIMEOUT = 30.seconds
 
-/** Emits [values], then stays open, as a live subject or an open channel does. */
+/** Emits [values], then stays open. */
 private fun <T> sendAndHold(vararg values: T): Flow<T> = flow {
     values.forEach { emit(it) }
     awaitCancellation()
@@ -266,7 +266,7 @@ private suspend fun StreamLinkConnection.json(vararg path: String): Map<String, 
 private suspend fun StreamLinkConnection.record(vararg path: String): Map<String, String> =
     withTimeout(TIMEOUT) { getSubject(Subject(*path)).filterIsUpdate().first() }
 
-/** The responses on a JSON channel. DataSource sends `{}` first, when the channel opens. */
+/** The responses on a JSON channel, without the `{}` that DataSource sends when a channel opens. */
 private fun StreamLinkConnection.jsonChannel(
     subject: Subject,
     send: Flow<Map<String, String>>,

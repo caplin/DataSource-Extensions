@@ -16,9 +16,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.whileSelect
 
 /**
- * Throttles the emission of values so that they are at least [timeMillis] apart. Drops the older
- * value(s) if two or more values are emitted within the time period. The first element is emitted
- * immediately.
+ * Emits the first element immediately. Then emits at most one element in each period of
+ * [timeMillis] milliseconds. When several elements arrive in a period, emits the latest element and
+ * drops the others.
+ *
+ * When the upstream completes, emits the latest waiting element immediately.
  */
 @Suppress("UNCHECKED_CAST")
 fun <T : Any> Flow<T>.throttleLatest(timeMillis: Long): Flow<T> = flow {
@@ -61,9 +63,10 @@ fun <T : Any> Flow<T>.throttleLatest(timeMillis: Long): Flow<T> = flow {
 }
 
 /**
- * Throttles the emission of values so that they are at least [period] apart. Drops the older
- * value(s) if two or more values are emitted within the period. The first element is emitted
- * immediately.
+ * Emits the first element immediately. Then emits at most one element in each period of [period].
+ * When several elements arrive in a period, emits the latest element and drops the others.
+ *
+ * When the upstream completes, emits the latest waiting element immediately.
  */
 fun <T : Any> Flow<T>.throttleLatest(period: Duration): Flow<T> =
     throttleLatest(period.inWholeMilliseconds)
