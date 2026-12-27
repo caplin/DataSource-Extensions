@@ -2,11 +2,13 @@ package com.caplin.integration.datasourcex.spring.internal
 
 import com.caplin.datasource.DataSource
 import com.caplin.datasource.messaging.json.JsonHandler
+import com.caplin.integration.datasourcex.spring.DataSourceConfigurationProperties
 import com.caplin.integration.datasourcex.util.serialization.jackson3.Jackson3JsonHandler
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.every
 import io.mockk.mockk
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.WebApplicationType
@@ -39,6 +41,26 @@ class DataSourceAutoConfigurationTest : FunSpec() {
             jsonHandler.shouldBeInstanceOf<Jackson3JsonHandler>()
         }
 
+        test("decode-username-object-mappings binds, and is false by default") {
+            mapOf(
+                    emptyList<String>() to false,
+                    listOf("--caplin.datasource.decode-username-object-mappings=true") to true,
+                )
+                .forEach { (arguments, expected) ->
+                    SpringApplicationBuilder(
+                            TestConfig::class.java,
+                            DataSourceAutoConfiguration::class.java,
+                        )
+                        .web(WebApplicationType.NONE)
+                        .run(*arguments.toTypedArray())
+                        .use { context ->
+                            context
+                                .getBean(DataSourceConfigurationProperties::class.java)
+                                .decodeUsernameObjectMappings shouldBe expected
+                        }
+                }
+        }
+
         test("the managed DataSource uses the label that the starter reports") {
             SpringApplicationBuilder(
                     ObjectMapperConfig::class.java,
@@ -63,6 +85,8 @@ class DataSourceAutoConfigurationTest : FunSpec() {
     class TestConfig {
         @Bean fun jackson3ObjectMapper(): Jackson3ObjectMapper = JsonMapper.builder().build()
 
-        @Bean fun dataSource(): DataSource = mockk(relaxed = true)
+        @Bean
+        fun dataSource(): DataSource =
+            mockk(relaxed = true) { every { configuration.getStringValue(any()) } returns "test" }
     }
 }
