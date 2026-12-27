@@ -238,8 +238,6 @@ internal class DataSourceServerBootstrap(
 
                                                             RequestType.Channel.ObjectType
                                                                 .GENERIC -> RecordType.GENERIC
-
-                                                            else -> error("Unreachable")
                                                         }
                                                 },
                                             ) {
@@ -321,8 +319,6 @@ internal class DataSourceServerBootstrap(
 
                                                             RequestType.Stream.ObjectType.GENERIC ->
                                                                 RecordType.GENERIC
-
-                                                            else -> error("Unreachable")
                                                         }
                                                 },
                                             ) {
@@ -347,8 +343,6 @@ internal class DataSourceServerBootstrap(
                                                             RequestType.Stream.ObjectType
                                                                 .CONTAINER_GENERIC ->
                                                                 RecordType.GENERIC
-
-                                                            else -> error("Unreachable")
                                                         }
                                                 },
                                             ) {
