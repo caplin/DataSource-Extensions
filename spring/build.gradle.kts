@@ -33,6 +33,27 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-test")
 }
 
+// Runs the starter against a real Liberator in a container. CI has no container runtime, so this is
+// not in `check`: run `./gradlew :spring-boot-starter-datasource:integrationTest` before a release.
+testing {
+    suites {
+        register<JvmTestSuite>("integrationTest") {
+            useJUnitJupiter()
+            dependencies {
+                implementation(project())
+                implementation(project(":datasourcex-kotest"))
+                implementation(libs.kotest.runner)
+                implementation(libs.kotest.assertions)
+                implementation(libs.turbine)
+                implementation("org.springframework.boot:spring-boot-starter")
+            }
+        }
+    }
+}
+
+// Kover otherwise runs every Test task for its coverage report, which `check` depends on.
+kover { currentProject { instrumentation { disabledForTestTasks.add("integrationTest") } } }
+
 val prepareReadme =
     tasks.register<Copy>("prepareReadme") {
         from(layout.projectDirectory.file("README.md"))

@@ -76,6 +76,7 @@ Implications:
 - `@DataService` marks a controller. `@DataMessageMapping("/subject/{var}")` maps a subject pattern to a method (analogous to `@MessageMapping`).
 - `@IngressDestinationVariable` extracts path variables.
 - Methods return `Flow<T>` / `Flux<T>` / `Publisher<T>` for active subjects, or accept/return `Flow` pairs for channels.
+- DataSource gives a request to the first publisher whose namespace matches, and a channel is a publisher too. `DataSourceServerBootstrap` therefore binds the most specific pattern first, and fails the startup when two methods serve the same subjects.
 - Wiring lives in `spring/src/main/kotlin/.../internal/` — `DataSourceAutoConfiguration`, `DataSourceMessageHandler`, `DataSourcePayloadMethodArgumentResolver`, `DataSourcePayloadReturnValueHandler`.
 - The internal package is excluded from binary-compatibility validation (see `apiValidation` block in `spring/build.gradle.kts`).
 
@@ -99,6 +100,7 @@ The build runs Kotlin's return-value checker in `full` mode, and an ignored resu
 
 - Formatting: `ktfmt` via Spotless, in its Kotlin coding conventions style (`kotlinlangStyle()`, 4-space indent), with trailing commas on every list that breaks across lines and none on a list that fits on one. Always run `./gradlew spotlessApply` before committing — CI doesn't auto-format.
 - Tests: JUnit 5 platform, Kotest assertions (`shouldBe`), MockK for mocks, Turbine for `Flow` assertions.
+- Container tests: three `integrationTest` suites run against a real Liberator. CI has no container runtime, so they are not in `check`. Run them locally before each release tag, and after a change to the starter, the `Binder` or the StreamLink client: `./gradlew :spring-boot-starter-datasource:integrationTest :datasourcex-kotest:integrationTest :examples:spring-kotlin:integrationTest`. The Liberator image comes from `docker-release.caplin.com`, which needs a login.
 - `samples` source set: each library module has a `src/samples/kotlin/` directory whose contents are pulled into Dokka output. The `samples` package is excluded from coverage (see root `build.gradle.kts`).
 - Kover aggregates coverage across all published modules at the root project; per-module reports also exist.
 
