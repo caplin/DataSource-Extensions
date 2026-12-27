@@ -1,5 +1,5 @@
-// The default repositories. Each Gradle property below replaces one with a mirror at the
-// URL it gives, for builds without internet access. buildSrc/settings.gradle.kts reads the first two.
+// The default repositories. Each Gradle property below replaces one with a mirror at the URL it
+// gives, for builds without internet access. buildSrc/settings.gradle.kts reads the first two.
 // - mavenCentralMirror: Maven Central
 // - pluginPortalMirror: the Gradle Plugin Portal
 // - caplinReleaseMirror: the Caplin release repository in Artifactory, for builds outside Caplin
