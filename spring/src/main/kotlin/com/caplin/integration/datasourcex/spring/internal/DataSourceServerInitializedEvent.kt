@@ -5,8 +5,8 @@ import org.springframework.context.ApplicationEvent
 
 internal class DataSourceServerInitializedEvent(dataSource: DataSource) :
     ApplicationEvent(dataSource) {
-  val dataSource: DataSource
-    get() = getSource()
+    val dataSource: DataSource
+        get() = getSource()
 
-  override fun getSource(): DataSource = super.getSource() as DataSource
+    override fun getSource(): DataSource = super.getSource() as DataSource
 }

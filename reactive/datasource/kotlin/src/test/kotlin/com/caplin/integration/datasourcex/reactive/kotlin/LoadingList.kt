@@ -5,5 +5,5 @@ class LoadingList<E>(
     private val loader: () -> E,
 ) : List<E> by backingList {
 
-  fun next(): E = loader().also(backingList::add)
+    fun next(): E = loader().also(backingList::add)
 }

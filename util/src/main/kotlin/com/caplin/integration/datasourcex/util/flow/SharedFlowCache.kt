@@ -40,39 +40,41 @@ internal constructor(
     private val replay: Int,
     private val evictWhen: ((V) -> Boolean)? = null,
 ) {
-  private val cache = ConcurrentHashMap<K, SharedFlow<V>>()
+    private val cache = ConcurrentHashMap<K, SharedFlow<V>>()
 
-  /** The shared flow for [key], creating it from [supplier] on first access. */
-  operator fun get(key: K, supplier: (K) -> Flow<V>): SharedFlow<V> =
-      cache.computeIfAbsent(key) { k -> share(k, supplier) }
+    /** The shared flow for [key], creating it from [supplier] on first access. */
+    operator fun get(key: K, supplier: (K) -> Flow<V>): SharedFlow<V> =
+        cache.computeIfAbsent(key) { k -> share(k, supplier) }
 
-  private fun share(key: K, supplier: (K) -> Flow<V>): SharedFlow<V> {
-    val entryScope =
-        CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext.job))
-    val evictWhen = evictWhen
-    lateinit var shared: SharedFlow<V>
-    val upstream =
-        if (evictWhen == null) supplier(key)
-        else
-            supplier(key).transformWhile {
-              // Evict before publishing a terminal value, so a re-get racing the completion misses
-              // and rebuilds rather than re-reading the terminal, then stop the upstream.
-              val terminal = evictWhen(it)
-              if (terminal) cache.remove(key, shared)
-              emit(it)
-              !terminal
-            }
-    shared =
-        upstream
-            // Drop the entry (if still ours) and tear the sharing coroutine down once the upstream
-            // ends: it completed/errored, or `started` cancelled it after the subscribers left.
-            .onCompletion {
-              cache.remove(key, shared)
-              entryScope.cancel()
-            }
-            .shareIn(entryScope, started, replay)
-    return shared
-  }
+    private fun share(key: K, supplier: (K) -> Flow<V>): SharedFlow<V> {
+        val entryScope =
+            CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext.job))
+        val evictWhen = evictWhen
+        lateinit var shared: SharedFlow<V>
+        val upstream =
+            if (evictWhen == null) supplier(key)
+            else
+                supplier(key).transformWhile {
+                    // Evict before publishing a terminal value, so a re-get racing the completion
+                    // misses
+                    // and rebuilds rather than re-reading the terminal, then stop the upstream.
+                    val terminal = evictWhen(it)
+                    if (terminal) cache.remove(key, shared)
+                    emit(it)
+                    !terminal
+                }
+        shared =
+            upstream
+                // Drop the entry (if still ours) and tear the sharing coroutine down once the
+                // upstream
+                // ends: it completed/errored, or `started` cancelled it after the subscribers left.
+                .onCompletion {
+                    cache.remove(key, shared)
+                    entryScope.cancel()
+                }
+                .shareIn(entryScope, started, replay)
+        return shared
+    }
 }
 
 /**
@@ -111,8 +113,8 @@ fun <K : Any, T> completingSharedFlowCache(
     started: SharingStarted = SharingStarted.WhileSubscribed(),
     replay: Int = 0,
 ): CompletingSharedFlowCache<K, T> {
-  val cache = SharedFlowCache<K, Any?>(scope, started, replay) { it is Completion }
-  return CompletingSharedFlowCache { key, supplier ->
-    InternalCompletingSharedFlow { cache.get(key) { k -> supplier(k).materializeUnboxed() } }
-  }
+    val cache = SharedFlowCache<K, Any?>(scope, started, replay) { it is Completion }
+    return CompletingSharedFlowCache { key, supplier ->
+        InternalCompletingSharedFlow { cache.get(key) { k -> supplier(k).materializeUnboxed() } }
+    }
 }

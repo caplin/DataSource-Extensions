@@ -13,28 +13,28 @@ internal class PersistentOrderedMapSerializer(
     type: Class<PersistentMap<*, *>>,
 ) : MapSerializer<PersistentMap<*, *>>(typeResolver, type, true) {
 
-  override fun newMap(
-      readContext: ReadContext,
-      entryReadAlwaysAdvances: Boolean,
-  ): MutableMap<*, *> {
-    val numElements = readMapSize(readContext, readContext.buffer, entryReadAlwaysAdvances)
-    setNumElements(numElements)
-    val map = LinkedHashMap<Any?, Any?>(numElements)
-    readContext.reference(map)
-    return map
-  }
+    override fun newMap(
+        readContext: ReadContext,
+        entryReadAlwaysAdvances: Boolean,
+    ): MutableMap<*, *> {
+        val numElements = readMapSize(readContext, readContext.buffer, entryReadAlwaysAdvances)
+        setNumElements(numElements)
+        val map = LinkedHashMap<Any?, Any?>(numElements)
+        readContext.reference(map)
+        return map
+    }
 
-  override fun newMap(copyContext: CopyContext, map: Map<*, *>): MutableMap<*, *> {
-    return LinkedHashMap<Any?, Any?>(map.size)
-  }
+    override fun newMap(copyContext: CopyContext, map: Map<*, *>): MutableMap<*, *> {
+        return LinkedHashMap<Any?, Any?>(map.size)
+    }
 
-  @Suppress("UNCHECKED_CAST")
-  override fun onMapRead(map: Map<*, *>): PersistentMap<*, *> {
-    return (map as Map<Any, Any>).toPersistentMap()
-  }
+    @Suppress("UNCHECKED_CAST")
+    override fun onMapRead(map: Map<*, *>): PersistentMap<*, *> {
+        return (map as Map<Any, Any>).toPersistentMap()
+    }
 
-  @Suppress("UNCHECKED_CAST")
-  override fun onMapCopy(map: Map<*, *>): PersistentMap<*, *> {
-    return (map as Map<Any, Any>).toPersistentMap()
-  }
+    @Suppress("UNCHECKED_CAST")
+    override fun onMapCopy(map: Map<*, *>): PersistentMap<*, *> {
+        return (map as Map<Any, Any>).toPersistentMap()
+    }
 }

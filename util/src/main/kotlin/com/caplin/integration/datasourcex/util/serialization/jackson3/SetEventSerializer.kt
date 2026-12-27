@@ -6,27 +6,27 @@ import tools.jackson.databind.SerializationContext
 import tools.jackson.databind.ser.std.StdSerializer
 
 internal class SetEventSerializer : StdSerializer<SetEvent<*>>(SetEvent::class.java) {
-  override fun serialize(
-      value: SetEvent<*>,
-      gen: JsonGenerator,
-      provider: SerializationContext,
-  ) {
-    gen.writeStartObject()
-    when (value) {
-      is SetEvent.Populated -> {
-        gen.writeStringProperty("type", "populated")
-      }
-      is SetEvent.EntryEvent.Insert -> {
-        gen.writeStringProperty("type", "insert")
-        gen.writeName("value")
-        provider.writeValue(gen, value.value)
-      }
-      is SetEvent.EntryEvent.Removed -> {
-        gen.writeStringProperty("type", "removed")
-        gen.writeName("value")
-        provider.writeValue(gen, value.value)
-      }
+    override fun serialize(
+        value: SetEvent<*>,
+        gen: JsonGenerator,
+        provider: SerializationContext,
+    ) {
+        gen.writeStartObject()
+        when (value) {
+            is SetEvent.Populated -> {
+                gen.writeStringProperty("type", "populated")
+            }
+            is SetEvent.EntryEvent.Insert -> {
+                gen.writeStringProperty("type", "insert")
+                gen.writeName("value")
+                provider.writeValue(gen, value.value)
+            }
+            is SetEvent.EntryEvent.Removed -> {
+                gen.writeStringProperty("type", "removed")
+                gen.writeName("value")
+                provider.writeValue(gen, value.value)
+            }
+        }
+        gen.writeEndObject()
     }
-    gen.writeEndObject()
-  }
 }

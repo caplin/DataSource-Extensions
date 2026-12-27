@@ -17,77 +17,77 @@ import java.security.KeyPairGenerator
  */
 class StreamLinkConnectionLifecycleTest :
     FunSpec({
-      fun factoryReturning(streamLink: StreamLink) =
-          StreamLinkConnectionFactory.withStreamLink(
-              "rttp://localhost:8080",
-              PEMPKCS8KeyMasterConfiguration(
-                  KeyPairGenerator.getInstance("RSA")
-                      .generateKeyPair()
-                      .private
-                      .encoded
-                      .convertDerToPem()
-                      .byteInputStream(),
-                  SHA256,
-                  null,
-              ),
-          ) { _, _ ->
-            streamLink
-          }
+        fun factoryReturning(streamLink: StreamLink) =
+            StreamLinkConnectionFactory.withStreamLink(
+                "rttp://localhost:8080",
+                PEMPKCS8KeyMasterConfiguration(
+                    KeyPairGenerator.getInstance("RSA")
+                        .generateKeyPair()
+                        .private
+                        .encoded
+                        .convertDerToPem()
+                        .byteInputStream(),
+                    SHA256,
+                    null,
+                ),
+            ) { _, _ ->
+                streamLink
+            }
 
-      test("connect opens the StreamLink") {
-        val streamLink = mockk<StreamLink>(relaxed = true)
+        test("connect opens the StreamLink") {
+            val streamLink = mockk<StreamLink>(relaxed = true)
 
-        factoryReturning(streamLink).connect("admin")
+            factoryReturning(streamLink).connect("admin")
 
-        verify(exactly = 1) { streamLink.connect() }
-      }
+            verify(exactly = 1) { streamLink.connect() }
+        }
 
-      test("disconnect closes the StreamLink") {
-        val streamLink = mockk<StreamLink>(relaxed = true)
+        test("disconnect closes the StreamLink") {
+            val streamLink = mockk<StreamLink>(relaxed = true)
 
-        factoryReturning(streamLink).connect("admin").disconnect()
+            factoryReturning(streamLink).connect("admin").disconnect()
 
-        verify(exactly = 1) { streamLink.disconnect() }
-      }
+            verify(exactly = 1) { streamLink.disconnect() }
+        }
 
-      test("close closes the StreamLink") {
-        val streamLink = mockk<StreamLink>(relaxed = true)
+        test("close closes the StreamLink") {
+            val streamLink = mockk<StreamLink>(relaxed = true)
 
-        factoryReturning(streamLink).connect("admin").close()
+            factoryReturning(streamLink).connect("admin").close()
 
-        verify(exactly = 1) { streamLink.disconnect() }
-      }
+            verify(exactly = 1) { streamLink.disconnect() }
+        }
 
-      test("disconnecting twice only closes the StreamLink once") {
-        val streamLink = mockk<StreamLink>(relaxed = true)
-        val connection = factoryReturning(streamLink).connect("admin")
+        test("disconnecting twice only closes the StreamLink once") {
+            val streamLink = mockk<StreamLink>(relaxed = true)
+            val connection = factoryReturning(streamLink).connect("admin")
 
-        connection.disconnect()
-        connection.close()
+            connection.disconnect()
+            connection.close()
 
-        verify(exactly = 1) { streamLink.disconnect() }
-      }
+            verify(exactly = 1) { streamLink.disconnect() }
+        }
 
-      test("the returned connection is single-use") {
-        val streamLink = mockk<StreamLink>(relaxed = true)
-        val connection = factoryReturning(streamLink).connect("admin")
+        test("the returned connection is single-use") {
+            val streamLink = mockk<StreamLink>(relaxed = true)
+            val connection = factoryReturning(streamLink).connect("admin")
 
-        val exception = shouldThrow<IllegalStateException> { connection.connect() }
+            val exception = shouldThrow<IllegalStateException> { connection.connect() }
 
-        exception.message shouldContain "Create a new connection to reconnect."
-        // The failed reconnect must not have reached the client.
-        verify(exactly = 1) { streamLink.connect() }
-      }
+            exception.message shouldContain "Create a new connection to reconnect."
+            // The failed reconnect must not have reached the client.
+            verify(exactly = 1) { streamLink.connect() }
+        }
 
-      test("a disconnected connection still refuses to reconnect") {
-        val streamLink = mockk<StreamLink>(relaxed = true)
-        val connection = factoryReturning(streamLink).connect("admin")
-        connection.disconnect()
+        test("a disconnected connection still refuses to reconnect") {
+            val streamLink = mockk<StreamLink>(relaxed = true)
+            val connection = factoryReturning(streamLink).connect("admin")
+            connection.disconnect()
 
-        shouldThrow<IllegalStateException> { connection.connect() }
+            shouldThrow<IllegalStateException> { connection.connect() }
 
-        // Reconnecting must go through the factory, not revive a discarded client.
-        verify(exactly = 1) { streamLink.connect() }
-        verify(exactly = 1) { streamLink.disconnect() }
-      }
+            // Reconnecting must go through the factory, not revive a discarded client.
+            verify(exactly = 1) { streamLink.connect() }
+            verify(exactly = 1) { streamLink.disconnect() }
+        }
     })

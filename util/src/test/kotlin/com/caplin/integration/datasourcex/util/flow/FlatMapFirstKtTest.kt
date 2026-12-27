@@ -13,45 +13,45 @@ import kotlinx.coroutines.flow.map
 
 class FlatMapFirstKtTest :
     FunSpec({
-      test("flatMapFirst") {
-        flowOf("A", "B", "C")
-            .flatMapFirst { first -> flowOf(first, "X", "Y", "Z") }
-            .test {
-              awaitItem() shouldBeEqual "A"
-              awaitItem() shouldBeEqual "X"
-              awaitItem() shouldBeEqual "Y"
-              awaitItem() shouldBeEqual "Z"
-              awaitComplete()
+        test("flatMapFirst") {
+            flowOf("A", "B", "C")
+                .flatMapFirst { first -> flowOf(first, "X", "Y", "Z") }
+                .test {
+                    awaitItem() shouldBeEqual "A"
+                    awaitItem() shouldBeEqual "X"
+                    awaitItem() shouldBeEqual "Y"
+                    awaitItem() shouldBeEqual "Z"
+                    awaitComplete()
+                }
+        }
+
+        test("flatMapFirst with upstream") {
+            flowOf("A", "B", "C")
+                .flatMapFirst { first, upstream -> upstream.map { first + it } }
+                .test {
+                    awaitItem() shouldBeEqual "AA"
+                    awaitItem() shouldBeEqual "AB"
+                    awaitItem() shouldBeEqual "AC"
+                    awaitComplete()
+                }
+        }
+
+        test("flatMapFirst with upstream empty") {
+            flow<String> {}
+                .flatMapFirst { first, upstream -> upstream.map { first + it } }
+                .test { awaitComplete() }
+        }
+
+        test("flatMapFirst with upstream exception") {
+            flow<String> { throw IllegalArgumentException() }
+                .flatMapFirst { first, upstream -> upstream.map { first + it } }
+                .test { awaitError().shouldBeInstanceOf<IllegalArgumentException>() }
+
+            flow {
+                emit("A")
+                throw IllegalArgumentException()
             }
-      }
-
-      test("flatMapFirst with upstream") {
-        flowOf("A", "B", "C")
-            .flatMapFirst { first, upstream -> upstream.map { first + it } }
-            .test {
-              awaitItem() shouldBeEqual "AA"
-              awaitItem() shouldBeEqual "AB"
-              awaitItem() shouldBeEqual "AC"
-              awaitComplete()
-            }
-      }
-
-      test("flatMapFirst with upstream empty") {
-        flow<String> {}
-            .flatMapFirst { first, upstream -> upstream.map { first + it } }
-            .test { awaitComplete() }
-      }
-
-      test("flatMapFirst with upstream exception") {
-        flow<String> { throw IllegalArgumentException() }
-            .flatMapFirst { first, upstream -> upstream.map { first + it } }
-            .test { awaitError().shouldBeInstanceOf<IllegalArgumentException>() }
-
-        flow {
-              emit("A")
-              throw IllegalArgumentException()
-            }
-            .flatMapFirst { first, upstream -> upstream.map { first + it } }
-            .test { awaitError().shouldBeInstanceOf<IllegalArgumentException>() }
-      }
+                .flatMapFirst { first, upstream -> upstream.map { first + it } }
+                .test { awaitError().shouldBeInstanceOf<IllegalArgumentException>() }
+        }
     })

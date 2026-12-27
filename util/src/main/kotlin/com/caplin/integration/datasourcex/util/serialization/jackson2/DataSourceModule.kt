@@ -19,106 +19,106 @@ fun ObjectMapper.registerDataSourceModule(): ObjectMapper = registerModule(DataS
  * without requiring annotations on the classes themselves.
  */
 object DataSourceModule : SimpleModule() {
-  @Suppress("unused") private fun readResolve(): Any = DataSourceModule
+    @Suppress("unused") private fun readResolve(): Any = DataSourceModule
 
-  init {
-    addSerializer(FlowMapStreamEvent::class.java, FlowMapStreamEventSerializer())
-    addDeserializer(FlowMapStreamEvent::class.java, FlowMapStreamEventDeserializer())
+    init {
+        addSerializer(FlowMapStreamEvent::class.java, FlowMapStreamEventSerializer())
+        addDeserializer(FlowMapStreamEvent::class.java, FlowMapStreamEventDeserializer())
 
-    val mapEventSerializer = MapEventSerializer()
-    val mapEventDeserializer = MapEventDeserializer()
+        val mapEventSerializer = MapEventSerializer()
+        val mapEventDeserializer = MapEventDeserializer()
 
-    addSerializer(MapEvent::class.java, mapEventSerializer)
-    addDeserializer(MapEvent::class.java, mapEventDeserializer)
+        addSerializer(MapEvent::class.java, mapEventSerializer)
+        addDeserializer(MapEvent::class.java, mapEventDeserializer)
 
-    @Suppress("UNCHECKED_CAST")
-    addSerializer(
-        MapEvent.EntryEvent::class.java,
-        mapEventSerializer as JsonSerializer<MapEvent.EntryEvent<*, *>>,
-    )
-    @Suppress("UNCHECKED_CAST")
-    addDeserializer(
-        MapEvent.EntryEvent::class.java,
-        mapEventDeserializer as JsonDeserializer<MapEvent.EntryEvent<*, *>>,
-    )
+        @Suppress("UNCHECKED_CAST")
+        addSerializer(
+            MapEvent.EntryEvent::class.java,
+            mapEventSerializer as JsonSerializer<MapEvent.EntryEvent<*, *>>,
+        )
+        @Suppress("UNCHECKED_CAST")
+        addDeserializer(
+            MapEvent.EntryEvent::class.java,
+            mapEventDeserializer as JsonDeserializer<MapEvent.EntryEvent<*, *>>,
+        )
 
-    val simpleMapEventSerializer = SimpleMapEventSerializer()
-    val simpleMapEventDeserializer = SimpleMapEventDeserializer()
+        val simpleMapEventSerializer = SimpleMapEventSerializer()
+        val simpleMapEventDeserializer = SimpleMapEventDeserializer()
 
-    addSerializer(SimpleMapEvent::class.java, simpleMapEventSerializer)
-    addDeserializer(SimpleMapEvent::class.java, simpleMapEventDeserializer)
+        addSerializer(SimpleMapEvent::class.java, simpleMapEventSerializer)
+        addDeserializer(SimpleMapEvent::class.java, simpleMapEventDeserializer)
 
-    @Suppress("UNCHECKED_CAST")
-    addSerializer(
-        SimpleMapEvent.EntryEvent::class.java,
-        simpleMapEventSerializer as JsonSerializer<SimpleMapEvent.EntryEvent<*, *>>,
-    )
-    @Suppress("UNCHECKED_CAST")
-    addDeserializer(
-        SimpleMapEvent.EntryEvent::class.java,
-        simpleMapEventDeserializer as JsonDeserializer<SimpleMapEvent.EntryEvent<*, *>>,
-    )
+        @Suppress("UNCHECKED_CAST")
+        addSerializer(
+            SimpleMapEvent.EntryEvent::class.java,
+            simpleMapEventSerializer as JsonSerializer<SimpleMapEvent.EntryEvent<*, *>>,
+        )
+        @Suppress("UNCHECKED_CAST")
+        addDeserializer(
+            SimpleMapEvent.EntryEvent::class.java,
+            simpleMapEventDeserializer as JsonDeserializer<SimpleMapEvent.EntryEvent<*, *>>,
+        )
 
-    val versionedMapEventSerializer = VersionedMapEventSerializer()
-    val versionedMapEventDeserializer = VersionedMapEventDeserializer()
+        val versionedMapEventSerializer = VersionedMapEventSerializer()
+        val versionedMapEventDeserializer = VersionedMapEventDeserializer()
 
-    addSerializer(VersionedMapEvent::class.java, versionedMapEventSerializer)
-    addDeserializer(VersionedMapEvent::class.java, versionedMapEventDeserializer)
+        addSerializer(VersionedMapEvent::class.java, versionedMapEventSerializer)
+        addDeserializer(VersionedMapEvent::class.java, versionedMapEventDeserializer)
 
-    @Suppress("UNCHECKED_CAST")
-    addSerializer(
-        VersionedMapEvent.Upsert::class.java,
-        versionedMapEventSerializer as JsonSerializer<VersionedMapEvent.Upsert<*, *>>,
-    )
-    @Suppress("UNCHECKED_CAST")
-    addSerializer(
-        VersionedMapEvent.Removed::class.java,
-        versionedMapEventSerializer as JsonSerializer<VersionedMapEvent.Removed<*>>,
-    )
+        @Suppress("UNCHECKED_CAST")
+        addSerializer(
+            VersionedMapEvent.Upsert::class.java,
+            versionedMapEventSerializer as JsonSerializer<VersionedMapEvent.Upsert<*, *>>,
+        )
+        @Suppress("UNCHECKED_CAST")
+        addSerializer(
+            VersionedMapEvent.Removed::class.java,
+            versionedMapEventSerializer as JsonSerializer<VersionedMapEvent.Removed<*>>,
+        )
 
-    val setEventSerializer = SetEventSerializer()
-    val setEventDeserializer = SetEventDeserializer()
+        val setEventSerializer = SetEventSerializer()
+        val setEventDeserializer = SetEventDeserializer()
 
-    addSerializer(SetEvent::class.java, setEventSerializer)
-    addDeserializer(SetEvent::class.java, setEventDeserializer)
+        addSerializer(SetEvent::class.java, setEventSerializer)
+        addDeserializer(SetEvent::class.java, setEventDeserializer)
 
-    @Suppress("UNCHECKED_CAST")
-    addSerializer(
-        SetEvent.EntryEvent::class.java,
-        setEventSerializer as JsonSerializer<SetEvent.EntryEvent<*>>,
-    )
-    @Suppress("UNCHECKED_CAST")
-    addDeserializer(
-        SetEvent.EntryEvent::class.java,
-        setEventDeserializer as JsonDeserializer<SetEvent.EntryEvent<*>>,
-    )
+        @Suppress("UNCHECKED_CAST")
+        addSerializer(
+            SetEvent.EntryEvent::class.java,
+            setEventSerializer as JsonSerializer<SetEvent.EntryEvent<*>>,
+        )
+        @Suppress("UNCHECKED_CAST")
+        addDeserializer(
+            SetEvent.EntryEvent::class.java,
+            setEventDeserializer as JsonDeserializer<SetEvent.EntryEvent<*>>,
+        )
 
-    val valueOrCompletionSerializer = ValueOrCompletionSerializer()
-    val valueOrCompletionDeserializer = ValueOrCompletionDeserializer()
+        val valueOrCompletionSerializer = ValueOrCompletionSerializer()
+        val valueOrCompletionDeserializer = ValueOrCompletionDeserializer()
 
-    addSerializer(ValueOrCompletion::class.java, valueOrCompletionSerializer)
-    addDeserializer(ValueOrCompletion::class.java, valueOrCompletionDeserializer)
+        addSerializer(ValueOrCompletion::class.java, valueOrCompletionSerializer)
+        addDeserializer(ValueOrCompletion::class.java, valueOrCompletionDeserializer)
 
-    @Suppress("UNCHECKED_CAST")
-    addSerializer(
-        ValueOrCompletion.Value::class.java,
-        valueOrCompletionSerializer as JsonSerializer<ValueOrCompletion.Value<*>>,
-    )
-    @Suppress("UNCHECKED_CAST")
-    addDeserializer(
-        ValueOrCompletion.Value::class.java,
-        valueOrCompletionDeserializer as JsonDeserializer<ValueOrCompletion.Value<*>>,
-    )
+        @Suppress("UNCHECKED_CAST")
+        addSerializer(
+            ValueOrCompletion.Value::class.java,
+            valueOrCompletionSerializer as JsonSerializer<ValueOrCompletion.Value<*>>,
+        )
+        @Suppress("UNCHECKED_CAST")
+        addDeserializer(
+            ValueOrCompletion.Value::class.java,
+            valueOrCompletionDeserializer as JsonDeserializer<ValueOrCompletion.Value<*>>,
+        )
 
-    @Suppress("UNCHECKED_CAST")
-    addSerializer(
-        ValueOrCompletion.Completion::class.java,
-        valueOrCompletionSerializer as JsonSerializer<ValueOrCompletion.Completion>,
-    )
-    @Suppress("UNCHECKED_CAST")
-    addDeserializer(
-        ValueOrCompletion.Completion::class.java,
-        valueOrCompletionDeserializer as JsonDeserializer<ValueOrCompletion.Completion>,
-    )
-  }
+        @Suppress("UNCHECKED_CAST")
+        addSerializer(
+            ValueOrCompletion.Completion::class.java,
+            valueOrCompletionSerializer as JsonSerializer<ValueOrCompletion.Completion>,
+        )
+        @Suppress("UNCHECKED_CAST")
+        addDeserializer(
+            ValueOrCompletion.Completion::class.java,
+            valueOrCompletionDeserializer as JsonDeserializer<ValueOrCompletion.Completion>,
+        )
+    }
 }

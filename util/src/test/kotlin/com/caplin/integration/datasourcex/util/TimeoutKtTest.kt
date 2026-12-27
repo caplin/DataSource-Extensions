@@ -10,11 +10,11 @@ import kotlinx.coroutines.delay
 
 class TimeoutKtTest :
     FunSpec({
-      test("withTimeout throws TimeoutException") {
-        try {
-          withTimeout(10) { delay(11) }
-        } catch (t: Throwable) {
-          t.shouldBeInstanceOf<TimeoutException>()
+        test("withTimeout throws TimeoutException") {
+            try {
+                withTimeout(10) { delay(11) }
+            } catch (t: Throwable) {
+                t.shouldBeInstanceOf<TimeoutException>()
+            }
         }
-      }
     })

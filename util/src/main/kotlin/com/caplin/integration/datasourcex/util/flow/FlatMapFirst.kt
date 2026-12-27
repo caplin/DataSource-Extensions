@@ -26,20 +26,20 @@ import kotlinx.coroutines.launch
  */
 fun <T, R> Flow<T>.flatMapFirst(block: suspend (first: T, upstream: Flow<T>) -> Flow<R>): Flow<R> =
     channelFlow {
-      val receiveChannel = produceIn(this)
-      receiveChannel
-          .receiveCatching()
-          .onFailure { if (it != null) throw it }
-          .onSuccess { first ->
-            val sendChannel: Channel<T> = Channel(BUFFERED)
-            sendChannel.send(first)
-            launch {
-              receiveChannel.consumeEach { sendChannel.send(it) }
-              sendChannel.close()
-            }
+        val receiveChannel = produceIn(this)
+        receiveChannel
+            .receiveCatching()
+            .onFailure { if (it != null) throw it }
+            .onSuccess { first ->
+                val sendChannel: Channel<T> = Channel(BUFFERED)
+                sendChannel.send(first)
+                launch {
+                    receiveChannel.consumeEach { sendChannel.send(it) }
+                    sendChannel.close()
+                }
 
-            block(first, sendChannel.consumeAsFlow()).collect { send(it) }
-          }
+                block(first, sendChannel.consumeAsFlow()).collect { send(it) }
+            }
     }
 
 /**
@@ -47,5 +47,5 @@ fun <T, R> Flow<T>.flatMapFirst(block: suspend (first: T, upstream: Flow<T>) -> 
  * the returned [Flow]
  */
 fun <T, R> Flow<T>.flatMapFirst(block: suspend (first: T) -> Flow<R>): Flow<R> = flow {
-  emitAll(block(first()))
+    emitAll(block(first()))
 }

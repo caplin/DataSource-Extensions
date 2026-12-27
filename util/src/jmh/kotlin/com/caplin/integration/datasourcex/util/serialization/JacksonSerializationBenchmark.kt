@@ -32,32 +32,32 @@ import tools.jackson.module.kotlin.jacksonMapperBuilder
 @Fork(1)
 open class JacksonSerializationBenchmark {
 
-  private val jackson2 = jacksonObjectMapper().registerDataSourceModule()
-  private val jackson3 = jacksonMapperBuilder().addDataSourceModule().build()
+    private val jackson2 = jacksonObjectMapper().registerDataSourceModule()
+    private val jackson3 = jacksonMapperBuilder().addDataSourceModule().build()
 
-  private val jackson2Type = object : Jackson2TypeReference<FlowMapStreamEvent<String, Int>>() {}
-  private val jackson3Type = object : Jackson3TypeReference<FlowMapStreamEvent<String, Int>>() {}
+    private val jackson2Type = object : Jackson2TypeReference<FlowMapStreamEvent<String, Int>>() {}
+    private val jackson3Type = object : Jackson3TypeReference<FlowMapStreamEvent<String, Int>>() {}
 
-  private lateinit var event: FlowMapStreamEvent<String, Int>
-  private lateinit var json: String
+    private lateinit var event: FlowMapStreamEvent<String, Int>
+    private lateinit var json: String
 
-  @Setup
-  fun setup() {
-    val map = mutableFlowMapOf<String, Int>()
-    repeat(50) { map.put("key$it", it) }
-    event = FlowMapStreamEvent.InitialState(map.asMap())
-    json = jackson2.writeValueAsString(event)
-  }
+    @Setup
+    fun setup() {
+        val map = mutableFlowMapOf<String, Int>()
+        repeat(50) { map.put("key$it", it) }
+        event = FlowMapStreamEvent.InitialState(map.asMap())
+        json = jackson2.writeValueAsString(event)
+    }
 
-  @Benchmark fun serializeJackson2(): String = jackson2.writeValueAsString(event)
+    @Benchmark fun serializeJackson2(): String = jackson2.writeValueAsString(event)
 
-  @Benchmark fun serializeJackson3(): String = jackson3.writeValueAsString(event)
+    @Benchmark fun serializeJackson3(): String = jackson3.writeValueAsString(event)
 
-  @Benchmark
-  fun deserializeJackson2(): FlowMapStreamEvent<String, Int> =
-      jackson2.readValue(json, jackson2Type)
+    @Benchmark
+    fun deserializeJackson2(): FlowMapStreamEvent<String, Int> =
+        jackson2.readValue(json, jackson2Type)
 
-  @Benchmark
-  fun deserializeJackson3(): FlowMapStreamEvent<String, Int> =
-      jackson3.readValue(json, jackson3Type)
+    @Benchmark
+    fun deserializeJackson3(): FlowMapStreamEvent<String, Int> =
+        jackson3.readValue(json, jackson3Type)
 }

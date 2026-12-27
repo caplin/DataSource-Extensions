@@ -3,35 +3,35 @@
 // - mavenCentralMirror: Maven Central
 // - pluginPortalMirror: the Gradle Plugin Portal
 pluginManagement {
-  repositories {
-    val pluginPortalMirror = providers.gradleProperty("pluginPortalMirror").orNull
-    val mavenCentralMirror = providers.gradleProperty("mavenCentralMirror").orNull
-    if (pluginPortalMirror != null) maven { url = uri(pluginPortalMirror) }
-    else gradlePluginPortal()
-    if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) }
-  }
+    repositories {
+        val pluginPortalMirror = providers.gradleProperty("pluginPortalMirror").orNull
+        val mavenCentralMirror = providers.gradleProperty("mavenCentralMirror").orNull
+        if (pluginPortalMirror != null) maven { url = uri(pluginPortalMirror) }
+        else gradlePluginPortal()
+        if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) }
+    }
 }
 
 val mavenCentralMirror = providers.gradleProperty("mavenCentralMirror").orNull
 
 dependencyResolutionManagement {
-  repositories {
-    if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) } else mavenCentral()
-    maven {
-      url = uri("https://artifactory.caplin.com/artifactory/caplin-release")
-      val artifactoryUsername: String? by settings
-      val artifactoryPassword: String? by settings
-      val username = artifactoryUsername ?: System.getenv("ARTIFACTORY_USERNAME")
-      val password = artifactoryPassword ?: System.getenv("ARTIFACTORY_PASSWORD")
-      // The repository is readable anonymously; credentials are sent only when given.
-      if (username != null && password != null) {
-        credentials {
-          this.username = username
-          this.password = password
+    repositories {
+        if (mavenCentralMirror != null) maven { url = uri(mavenCentralMirror) } else mavenCentral()
+        maven {
+            url = uri("https://artifactory.caplin.com/artifactory/caplin-release")
+            val artifactoryUsername: String? by settings
+            val artifactoryPassword: String? by settings
+            val username = artifactoryUsername ?: System.getenv("ARTIFACTORY_USERNAME")
+            val password = artifactoryPassword ?: System.getenv("ARTIFACTORY_PASSWORD")
+            // The repository is readable anonymously; credentials are sent only when given.
+            if (username != null && password != null) {
+                credentials {
+                    this.username = username
+                    this.password = password
+                }
+            }
         }
-      }
     }
-  }
 }
 
 rootProject.name = "datasourcex"

@@ -10,47 +10,47 @@ import org.apache.fory.config.Language
 
 class MapEventSerializationTest :
     FunSpec({
-      val fory =
-          Fory.builder()
-              .withLanguage(Language.JAVA)
-              .requireClassRegistration(false)
-              .build()
-              .registerDataSourceSerializers()
+        val fory =
+            Fory.builder()
+                .withLanguage(Language.JAVA)
+                .requireClassRegistration(false)
+                .build()
+                .registerDataSourceSerializers()
 
-      test("Populated") {
-        val event = MapEvent.Populated
-        val bytes = fory.serialize(event)
-        val deserialized = fory.deserialize(bytes)
-        deserialized shouldBe MapEvent.Populated
-      }
+        test("Populated") {
+            val event = MapEvent.Populated
+            val bytes = fory.serialize(event)
+            val deserialized = fory.deserialize(bytes)
+            deserialized shouldBe MapEvent.Populated
+        }
 
-      test("Upsert") {
-        val event = Upsert("key", "old", "new")
-        val bytes = fory.serialize(event)
-        val deserialized = fory.deserialize(bytes)
-        deserialized shouldBe event
-      }
-
-      test("Removed") {
-        val event = Removed("key", "old")
-        val bytes = fory.serialize(event)
-        val deserialized = fory.deserialize(bytes)
-        deserialized shouldBe event
-      }
-
-      context("EntryEvent specifically") {
         test("Upsert") {
-          val event: MapEvent.EntryEvent<String, String> = Upsert("key", "old", "new")
-          val bytes = fory.serialize(event)
-          val deserialized = fory.deserialize(bytes)
-          deserialized shouldBe event
+            val event = Upsert("key", "old", "new")
+            val bytes = fory.serialize(event)
+            val deserialized = fory.deserialize(bytes)
+            deserialized shouldBe event
         }
 
         test("Removed") {
-          val event: MapEvent.EntryEvent<String, String> = Removed("key", "old")
-          val bytes = fory.serialize(event)
-          val deserialized = fory.deserialize(bytes)
-          deserialized shouldBe event
+            val event = Removed("key", "old")
+            val bytes = fory.serialize(event)
+            val deserialized = fory.deserialize(bytes)
+            deserialized shouldBe event
         }
-      }
+
+        context("EntryEvent specifically") {
+            test("Upsert") {
+                val event: MapEvent.EntryEvent<String, String> = Upsert("key", "old", "new")
+                val bytes = fory.serialize(event)
+                val deserialized = fory.deserialize(bytes)
+                deserialized shouldBe event
+            }
+
+            test("Removed") {
+                val event: MapEvent.EntryEvent<String, String> = Removed("key", "old")
+                val bytes = fory.serialize(event)
+                val deserialized = fory.deserialize(bytes)
+                deserialized shouldBe event
+            }
+        }
     })

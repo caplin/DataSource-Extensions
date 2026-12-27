@@ -13,40 +13,40 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 
 class FlowMapStreamEventSerializationTest :
     FunSpec({
-      val mapper: ObjectMapper = jacksonObjectMapper().registerDataSourceModule()
+        val mapper: ObjectMapper = jacksonObjectMapper().registerDataSourceModule()
 
-      test("InitialState") {
-        val map = mutableFlowMapOf("1" to "A", "2" to "B")
-        val initialState: FlowMapStreamEvent<String, String> =
-            FlowMapStreamEvent.InitialState(map.asMap())
+        test("InitialState") {
+            val map = mutableFlowMapOf("1" to "A", "2" to "B")
+            val initialState: FlowMapStreamEvent<String, String> =
+                FlowMapStreamEvent.InitialState(map.asMap())
 
-        val json = mapper.writeValueAsString(initialState)
-        val deserialized: FlowMapStreamEvent<String, String> =
-            mapper.readValue(
-                json,
-                object : TypeReference<FlowMapStreamEvent<String, String>>() {},
-            )
+            val json = mapper.writeValueAsString(initialState)
+            val deserialized: FlowMapStreamEvent<String, String> =
+                mapper.readValue(
+                    json,
+                    object : TypeReference<FlowMapStreamEvent<String, String>>() {},
+                )
 
-        deserialized.shouldBeInstanceOf<FlowMapStreamEvent.InitialState<String, String>>()
-        deserialized.map shouldContainExactly mapOf("1" to "A", "2" to "B")
-      }
+            deserialized.shouldBeInstanceOf<FlowMapStreamEvent.InitialState<String, String>>()
+            deserialized.map shouldContainExactly mapOf("1" to "A", "2" to "B")
+        }
 
-      test("EventUpdate") {
-        val event: FlowMapStreamEvent<String, String> =
-            FlowMapStreamEvent.EventUpdate(Upsert("3", "B", "C"))
+        test("EventUpdate") {
+            val event: FlowMapStreamEvent<String, String> =
+                FlowMapStreamEvent.EventUpdate(Upsert("3", "B", "C"))
 
-        val json = mapper.writeValueAsString(event)
-        val deserialized: FlowMapStreamEvent<String, String> =
-            mapper.readValue(
-                json,
-                object : TypeReference<FlowMapStreamEvent<String, String>>() {},
-            )
+            val json = mapper.writeValueAsString(event)
+            val deserialized: FlowMapStreamEvent<String, String> =
+                mapper.readValue(
+                    json,
+                    object : TypeReference<FlowMapStreamEvent<String, String>>() {},
+                )
 
-        deserialized.shouldBeInstanceOf<FlowMapStreamEvent.EventUpdate<String, String>>()
-        deserialized.event.shouldBeInstanceOf<Upsert<String, String>>()
-        val upsert = deserialized.event
-        upsert.key shouldBe "3"
-        upsert.oldValue shouldBe "B"
-        upsert.newValue shouldBe "C"
-      }
+            deserialized.shouldBeInstanceOf<FlowMapStreamEvent.EventUpdate<String, String>>()
+            deserialized.event.shouldBeInstanceOf<Upsert<String, String>>()
+            val upsert = deserialized.event
+            upsert.key shouldBe "3"
+            upsert.oldValue shouldBe "B"
+            upsert.newValue shouldBe "C"
+        }
     })

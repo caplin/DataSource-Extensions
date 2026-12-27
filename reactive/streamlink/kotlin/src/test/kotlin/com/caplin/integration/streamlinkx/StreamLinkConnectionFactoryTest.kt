@@ -7,15 +7,14 @@ import io.kotest.matchers.string.shouldContain
 import java.security.KeyPairGenerator
 
 class StreamLinkConnectionFactoryTest :
-    FunSpec(
-        {
-          val factory =
-              StreamLinkConnectionFactory(
-                  "rttp://localhost:8080",
-                  KeyPairGenerator.getInstance("RSA").generateKeyPair().private,
-              )
+    FunSpec({
+        val factory =
+            StreamLinkConnectionFactory(
+                "rttp://localhost:8080",
+                KeyPairGenerator.getInstance("RSA").generateKeyPair().private,
+            )
 
-          context("connect rejects usernames that would corrupt subject parsing") {
+        context("connect rejects usernames that would corrupt subject parsing") {
             withData(
                 "user/name",
                 "user?name",
@@ -23,9 +22,8 @@ class StreamLinkConnectionFactoryTest :
                 "trailing?",
                 "a/b?c",
             ) { username ->
-              val exception = shouldThrow<IllegalArgumentException> { factory.connect(username) }
-              exception.message shouldContain "not URL-safe"
+                val exception = shouldThrow<IllegalArgumentException> { factory.connect(username) }
+                exception.message shouldContain "not URL-safe"
             }
-          }
-        },
-    )
+        }
+    })

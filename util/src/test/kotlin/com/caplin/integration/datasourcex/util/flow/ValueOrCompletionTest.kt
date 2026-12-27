@@ -15,153 +15,153 @@ import kotlinx.coroutines.flow.flow
 
 class ValueOrCompletionTest :
     FunSpec({
-      test("Naturally completing materialize unboxed") {
-        flow {
-              emit("a")
-              emit("b")
+        test("Naturally completing materialize unboxed") {
+            flow {
+                emit("a")
+                emit("b")
             }
-            .materializeUnboxed()
-            .test {
-              awaitItem().shouldNotBeNull() shouldBeEqual "a"
-              awaitItem().shouldNotBeNull() shouldBeEqual "b"
-              awaitItem().shouldNotBeNull() shouldBeEqual Completion(null)
-              awaitComplete()
-            }
-      }
+                .materializeUnboxed()
+                .test {
+                    awaitItem().shouldNotBeNull() shouldBeEqual "a"
+                    awaitItem().shouldNotBeNull() shouldBeEqual "b"
+                    awaitItem().shouldNotBeNull() shouldBeEqual Completion(null)
+                    awaitComplete()
+                }
+        }
 
-      test("Throw completing materialize unboxed") {
-        flow {
-              emit("a")
-              emit("b")
-              error("aah")
+        test("Throw completing materialize unboxed") {
+            flow {
+                emit("a")
+                emit("b")
+                error("aah")
             }
-            .materializeUnboxed()
-            .test {
-              awaitItem().shouldNotBeNull() shouldBeEqual "a"
-              awaitItem().shouldNotBeNull() shouldBeEqual "b"
-              awaitItem()
-                  .shouldBeInstanceOf<Completion>()
-                  .throwable
-                  .shouldBeInstanceOf<IllegalStateException>()
-              awaitComplete()
-            }
-      }
+                .materializeUnboxed()
+                .test {
+                    awaitItem().shouldNotBeNull() shouldBeEqual "a"
+                    awaitItem().shouldNotBeNull() shouldBeEqual "b"
+                    awaitItem()
+                        .shouldBeInstanceOf<Completion>()
+                        .throwable
+                        .shouldBeInstanceOf<IllegalStateException>()
+                    awaitComplete()
+                }
+        }
 
-      test("Downstream cancel completing materialize unboxed") {
-        flow {
-              emit("a")
-              emit("b")
-              awaitCancellation()
+        test("Downstream cancel completing materialize unboxed") {
+            flow {
+                emit("a")
+                emit("b")
+                awaitCancellation()
             }
-            .materializeUnboxed()
-            .test {
-              awaitItem().shouldNotBeNull() shouldBeEqual "a"
-              awaitItem().shouldNotBeNull() shouldBeEqual "b"
-              cancelAndIgnoreRemainingEvents()
-            }
-      }
+                .materializeUnboxed()
+                .test {
+                    awaitItem().shouldNotBeNull() shouldBeEqual "a"
+                    awaitItem().shouldNotBeNull() shouldBeEqual "b"
+                    cancelAndIgnoreRemainingEvents()
+                }
+        }
 
-      test("Naturally completing unboxed") {
-        flow {
-              emit("a")
-              emit("b")
+        test("Naturally completing unboxed") {
+            flow {
+                emit("a")
+                emit("b")
             }
-            .materializeUnboxed()
-            .dematerializeUnboxed<String>()
-            .test {
-              awaitItem() shouldBeEqual "a"
-              awaitItem() shouldBeEqual "b"
-              awaitComplete()
-            }
-      }
+                .materializeUnboxed()
+                .dematerializeUnboxed<String>()
+                .test {
+                    awaitItem() shouldBeEqual "a"
+                    awaitItem() shouldBeEqual "b"
+                    awaitComplete()
+                }
+        }
 
-      test("Throw completing unboxed") {
-        flow {
-              emit("a")
-              emit("b")
-              error("aah")
+        test("Throw completing unboxed") {
+            flow {
+                emit("a")
+                emit("b")
+                error("aah")
             }
-            .materializeUnboxed()
-            .dematerializeUnboxed<String>()
-            .test {
-              awaitItem() shouldBeEqual "a"
-              awaitItem() shouldBeEqual "b"
-              awaitError().shouldBeInstanceOf<IllegalStateException>()
-            }
-      }
+                .materializeUnboxed()
+                .dematerializeUnboxed<String>()
+                .test {
+                    awaitItem() shouldBeEqual "a"
+                    awaitItem() shouldBeEqual "b"
+                    awaitError().shouldBeInstanceOf<IllegalStateException>()
+                }
+        }
 
-      test("Naturally completing materialize boxed") {
-        flow {
-              emit("a")
-              emit("b")
+        test("Naturally completing materialize boxed") {
+            flow {
+                emit("a")
+                emit("b")
             }
-            .materialize()
-            .test {
-              awaitItem() shouldBeEqual Value("a")
-              awaitItem() shouldBeEqual Value("b")
-              awaitItem() shouldBeEqual Completion(null)
-              awaitComplete()
-            }
-      }
+                .materialize()
+                .test {
+                    awaitItem() shouldBeEqual Value("a")
+                    awaitItem() shouldBeEqual Value("b")
+                    awaitItem() shouldBeEqual Completion(null)
+                    awaitComplete()
+                }
+        }
 
-      test("Throw completing materialize boxed") {
-        flow {
-              emit("a")
-              emit("b")
-              error("aah")
+        test("Throw completing materialize boxed") {
+            flow {
+                emit("a")
+                emit("b")
+                error("aah")
             }
-            .materialize()
-            .test {
-              awaitItem() shouldBeEqual Value("a")
-              awaitItem() shouldBeEqual Value("b")
-              awaitItem()
-                  .shouldBeInstanceOf<Completion>()
-                  .throwable
-                  .shouldBeInstanceOf<IllegalStateException>()
-              awaitComplete()
-            }
-      }
+                .materialize()
+                .test {
+                    awaitItem() shouldBeEqual Value("a")
+                    awaitItem() shouldBeEqual Value("b")
+                    awaitItem()
+                        .shouldBeInstanceOf<Completion>()
+                        .throwable
+                        .shouldBeInstanceOf<IllegalStateException>()
+                    awaitComplete()
+                }
+        }
 
-      test("Downstream cancel completing materialize boxed") {
-        flow {
-              emit("a")
-              emit("b")
-              awaitCancellation()
+        test("Downstream cancel completing materialize boxed") {
+            flow {
+                emit("a")
+                emit("b")
+                awaitCancellation()
             }
-            .materialize()
-            .test {
-              awaitItem() shouldBeEqual Value("a")
-              awaitItem() shouldBeEqual Value("b")
-              cancelAndIgnoreRemainingEvents()
-            }
-      }
+                .materialize()
+                .test {
+                    awaitItem() shouldBeEqual Value("a")
+                    awaitItem() shouldBeEqual Value("b")
+                    cancelAndIgnoreRemainingEvents()
+                }
+        }
 
-      test("Naturally completing boxed") {
-        flow {
-              emit("a")
-              emit("b")
+        test("Naturally completing boxed") {
+            flow {
+                emit("a")
+                emit("b")
             }
-            .materialize()
-            .dematerialize()
-            .test {
-              awaitItem() shouldBeEqual "a"
-              awaitItem() shouldBeEqual "b"
-              awaitComplete()
-            }
-      }
+                .materialize()
+                .dematerialize()
+                .test {
+                    awaitItem() shouldBeEqual "a"
+                    awaitItem() shouldBeEqual "b"
+                    awaitComplete()
+                }
+        }
 
-      test("Throw completing boxed") {
-        flow {
-              emit("a")
-              emit("b")
-              error { "aah" }
+        test("Throw completing boxed") {
+            flow {
+                emit("a")
+                emit("b")
+                error { "aah" }
             }
-            .materialize()
-            .dematerialize()
-            .test {
-              awaitItem() shouldBeEqual "a"
-              awaitItem() shouldBeEqual "b"
-              awaitError().shouldNotBeNull().shouldBeInstanceOf<IllegalStateException>()
-            }
-      }
+                .materialize()
+                .dematerialize()
+                .test {
+                    awaitItem() shouldBeEqual "a"
+                    awaitItem() shouldBeEqual "b"
+                    awaitError().shouldNotBeNull().shouldBeInstanceOf<IllegalStateException>()
+                }
+        }
     })

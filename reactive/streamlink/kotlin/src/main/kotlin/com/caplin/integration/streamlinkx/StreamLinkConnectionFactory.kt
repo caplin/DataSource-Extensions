@@ -91,460 +91,479 @@ private constructor(
     keymasterConfiguration: IKeyMasterConfiguration,
     private val objectMapper: ObjectMapper = jacksonObjectMapper(),
 ) {
-  companion object {
-    private const val CHUNK_SIZE = 64
+    companion object {
+        private const val CHUNK_SIZE = 64
 
-    /**
-     * Characters that must not appear in a username. Usernames are injected verbatim into subjects
-     * (as a raw `%u`/`%U` path variable) and would corrupt subject parsing: `/` is the Ant path
-     * separator and `?` starts the query portion.
-     */
-    private val UNSAFE_USERNAME_CHARS = setOf('/', '?')
+        /**
+         * Characters that must not appear in a username. Usernames are injected verbatim into
+         * subjects (as a raw `%u`/`%U` path variable) and would corrupt subject parsing: `/` is the
+         * Ant path separator and `?` starts the query portion.
+         */
+        private val UNSAFE_USERNAME_CHARS = setOf('/', '?')
 
-    /**
-     * Encodes these DER-encoded key bytes as a PEM string, wrapping the Base64 body in
-     * `-----BEGIN/END [keyType]-----` markers.
-     */
-    fun ByteArray.convertDerToPem(keyType: String = "PRIVATE KEY"): String {
-      val base64Encoded = Base64.encode(this)
-      val formattedBase64 = base64Encoded.chunked(CHUNK_SIZE).joinToString("\n")
-      return "-----BEGIN $keyType-----\n$formattedBase64\n-----END $keyType-----\n"
-    }
-
-    /**
-     * Creates a factory using a KeyMaster [PrivateKey], which is converted to PEM and hashed with
-     * [hashingAlgorithm] when signing tokens.
-     */
-    operator fun invoke(
-        liberator: String,
-        keymasterKey: PrivateKey,
-        hashingAlgorithm: KeyMasterHashingAlgorithm = SHA256,
-        objectMapper: ObjectMapper = jacksonObjectMapper(),
-    ) =
-        StreamLinkConnectionFactory(
-            liberator,
-            keymasterKey.encoded.convertDerToPem().byteInputStream(),
-            hashingAlgorithm,
-            objectMapper,
-        )
-
-    /**
-     * Creates a factory reading a PKCS#8 PEM KeyMaster key from [keymasterKey], hashed with
-     * [hashingAlgorithm] when signing tokens.
-     */
-    operator fun invoke(
-        liberator: String,
-        keymasterKey: InputStream,
-        hashingAlgorithm: KeyMasterHashingAlgorithm = SHA256,
-        objectMapper: ObjectMapper = jacksonObjectMapper(),
-    ) =
-        StreamLinkConnectionFactory(
-            liberator,
-            PEMPKCS8KeyMasterConfiguration(
-                keymasterKey,
-                hashingAlgorithm,
-                null,
-            ),
-            objectMapper,
-        )
-
-    /** Creates a factory from a fully-formed [keymasterConfiguration]. */
-    operator fun invoke(
-        liberator: String,
-        keymasterConfiguration: IKeyMasterConfiguration,
-        objectMapper: ObjectMapper = jacksonObjectMapper(),
-    ) = StreamLinkConnectionFactory(liberator, keymasterConfiguration, objectMapper)
-
-    /**
-     * Creates a factory that builds its StreamLink clients with [createStreamLink] rather than
-     * [StreamLinkFactory], so tests can supply one without a Liberator to connect to.
-     */
-    internal fun withStreamLink(
-        liberator: String,
-        keymasterConfiguration: IKeyMasterConfiguration,
-        objectMapper: ObjectMapper = jacksonObjectMapper(),
-        createStreamLink: (StreamLinkConfiguration, CredentialsProvider) -> StreamLink,
-    ) =
-        StreamLinkConnectionFactory(liberator, keymasterConfiguration, objectMapper).apply {
-          this.createStreamLink = createStreamLink
+        /**
+         * Encodes these DER-encoded key bytes as a PEM string, wrapping the Base64 body in
+         * `-----BEGIN/END [keyType]-----` markers.
+         */
+        fun ByteArray.convertDerToPem(keyType: String = "PRIVATE KEY"): String {
+            val base64Encoded = Base64.encode(this)
+            val formattedBase64 = base64Encoded.chunked(CHUNK_SIZE).joinToString("\n")
+            return "-----BEGIN $keyType-----\n$formattedBase64\n-----END $keyType-----\n"
         }
-  }
 
-  /**
-   * Builds the StreamLink client [connect] wraps. Held as a property rather than a constructor
-   * parameter so overriding it in tests does not alter the published constructor signature.
-   */
-  private var createStreamLink: (StreamLinkConfiguration, CredentialsProvider) -> StreamLink =
-      StreamLinkFactory::create
+        /**
+         * Creates a factory using a KeyMaster [PrivateKey], which is converted to PEM and hashed
+         * with [hashingAlgorithm] when signing tokens.
+         */
+        operator fun invoke(
+            liberator: String,
+            keymasterKey: PrivateKey,
+            hashingAlgorithm: KeyMasterHashingAlgorithm = SHA256,
+            objectMapper: ObjectMapper = jacksonObjectMapper(),
+        ) =
+            StreamLinkConnectionFactory(
+                liberator,
+                keymasterKey.encoded.convertDerToPem().byteInputStream(),
+                hashingAlgorithm,
+                objectMapper,
+            )
 
-  private val kLogger = KotlinLogging.logger {}
+        /**
+         * Creates a factory reading a PKCS#8 PEM KeyMaster key from [keymasterKey], hashed with
+         * [hashingAlgorithm] when signing tokens.
+         */
+        operator fun invoke(
+            liberator: String,
+            keymasterKey: InputStream,
+            hashingAlgorithm: KeyMasterHashingAlgorithm = SHA256,
+            objectMapper: ObjectMapper = jacksonObjectMapper(),
+        ) =
+            StreamLinkConnectionFactory(
+                liberator,
+                PEMPKCS8KeyMasterConfiguration(
+                    keymasterKey,
+                    hashingAlgorithm,
+                    null,
+                ),
+                objectMapper,
+            )
 
-  private val scope =
-      CoroutineScope(
-          SupervisorJob() +
-              Dispatchers.Default +
-              CoroutineExceptionHandler { _, throwable ->
-                kLogger.error(throwable) { "Uncaught exception in StreamLink coroutine scope" }
-              },
-      )
+        /** Creates a factory from a fully-formed [keymasterConfiguration]. */
+        operator fun invoke(
+            liberator: String,
+            keymasterConfiguration: IKeyMasterConfiguration,
+            objectMapper: ObjectMapper = jacksonObjectMapper(),
+        ) = StreamLinkConnectionFactory(liberator, keymasterConfiguration, objectMapper)
 
-  private val keymaster = KeyMaster(keymasterConfiguration)
-
-  /**
-   * Opens a new [StreamLinkConnection] authenticated as [username].
-   *
-   * A KeyMaster token granting full read/write permissions is generated for the user, and a
-   * StreamLink client is created and connected to the configured Liberator. The returned connection
-   * is single-use — [StreamLinkConnection.connect] on it will fail; create another connection to
-   * reconnect.
-   *
-   * @throws IllegalArgumentException if [username] contains a character that would corrupt subject
-   *   parsing (`/` or `?`).
-   */
-  fun connect(username: String): StreamLinkConnection =
-      connect(
-          username,
-          UserPermissions().apply { addPermission(Permission(".*", true, true, false)) },
-      )
-
-  /**
-   * Opens a new [StreamLinkConnection] authenticated as [username] and granted only [permissions].
-   *
-   * The returned connection is single-use — [StreamLinkConnection.connect] on it will fail; create
-   * another connection to reconnect.
-   *
-   * @param permissions the subjects the user can read and write.
-   * @param mappingData session values that the Liberator substitutes into its object maps. The
-   *   value of the key `application` replaces `%{application}`, for example.
-   * @throws IllegalArgumentException if [username] contains a character that would corrupt subject
-   *   parsing (`/` or `?`).
-   */
-  fun connect(
-      username: String,
-      permissions: IUserPermissions,
-      mappingData: Map<String, String> = emptyMap(),
-  ): StreamLinkConnection {
-    require(username.none { it in UNSAFE_USERNAME_CHARS }) {
-      "Username '$username' contains characters that are not URL-safe; '/' and '?' are not allowed."
+        /**
+         * Creates a factory that builds its StreamLink clients with [createStreamLink] rather than
+         * [StreamLinkFactory], so tests can supply one without a Liberator to connect to.
+         */
+        internal fun withStreamLink(
+            liberator: String,
+            keymasterConfiguration: IKeyMasterConfiguration,
+            objectMapper: ObjectMapper = jacksonObjectMapper(),
+            createStreamLink: (StreamLinkConfiguration, CredentialsProvider) -> StreamLink,
+        ) =
+            StreamLinkConnectionFactory(liberator, keymasterConfiguration, objectMapper).apply {
+                this.createStreamLink = createStreamLink
+            }
     }
 
-    val token =
-        keymaster
-            .generateToken(
-                AuthenticationParameters(
-                    username,
-                    permissions.toPermissionString(),
-                    mappingData,
-                ),
-                StandardFormatter(),
-            )
-            .let {
-              val tokenPrefix = "token="
-              it.lines().single { line -> line.startsWith(tokenPrefix) }.removePrefix(tokenPrefix)
-            }
+    /**
+     * Builds the StreamLink client [connect] wraps. Held as a property rather than a constructor
+     * parameter so overriding it in tests does not alter the published constructor signature.
+     */
+    private var createStreamLink: (StreamLinkConfiguration, CredentialsProvider) -> StreamLink =
+        StreamLinkFactory::create
 
-    val sl =
-        createStreamLink(
-            StreamLinkFactory.createConfiguration().apply {
-              setLiberatorUrlProvider { liberator }
-              setJsonHandler(
-                  object : JsonHandler {
-                    override fun parse(value: String): Any = objectMapper.readValue<JsonNode>(value)
+    private val kLogger = KotlinLogging.logger {}
 
-                    override fun patch(source: Any, diff: String): Any =
-                        Jackson3JsonPatch.apply(
-                            objectMapper.readValue<JsonNode>(diff),
-                            source as JsonNode,
-                        )
-
-                    override fun format(value: Any): String = objectMapper.writeValueAsString(value)
-                  },
-              )
-            },
-            object : CredentialsProvider {
-              override fun onCredentialsRequired(receiver: CredentialsReceiver) {
-                receiver.provideCredentials(CredentialsImpl(username, token))
-              }
-
-              override fun cancel() {
-                // no-op
-              }
-            },
+    private val scope =
+        CoroutineScope(
+            SupervisorJob() +
+                Dispatchers.Default +
+                CoroutineExceptionHandler { _, throwable ->
+                    kLogger.error(throwable) { "Uncaught exception in StreamLink coroutine scope" }
+                },
         )
 
-    sl.connect()
-    val connected = AtomicBoolean(true)
+    private val keymaster = KeyMaster(keymasterConfiguration)
 
-    val state =
-        callbackFlow {
-              val listener =
-                  object : BaseConnectionListener() {
-                    override fun onConnectionStatusChange(event: ConnectionStatusEvent) {
-                      trySendBlocking(event).onFailure {
-                        if (it !is CancellationException)
-                            kLogger.error(it) { "Failed to send $event" }
-                        if (it != null) throw it
-                      }
+    /**
+     * Opens a new [StreamLinkConnection] authenticated as [username].
+     *
+     * A KeyMaster token granting full read/write permissions is generated for the user, and a
+     * StreamLink client is created and connected to the configured Liberator. The returned
+     * connection is single-use — [StreamLinkConnection.connect] on it will fail; create another
+     * connection to reconnect.
+     *
+     * @throws IllegalArgumentException if [username] contains a character that would corrupt
+     *   subject parsing (`/` or `?`).
+     */
+    fun connect(username: String): StreamLinkConnection =
+        connect(
+            username,
+            UserPermissions().apply { addPermission(Permission(".*", true, true, false)) },
+        )
+
+    /**
+     * Opens a new [StreamLinkConnection] authenticated as [username] and granted only
+     * [permissions].
+     *
+     * The returned connection is single-use — [StreamLinkConnection.connect] on it will fail;
+     * create another connection to reconnect.
+     *
+     * @param permissions the subjects the user can read and write.
+     * @param mappingData session values that the Liberator substitutes into its object maps. The
+     *   value of the key `application` replaces `%{application}`, for example.
+     * @throws IllegalArgumentException if [username] contains a character that would corrupt
+     *   subject parsing (`/` or `?`).
+     */
+    fun connect(
+        username: String,
+        permissions: IUserPermissions,
+        mappingData: Map<String, String> = emptyMap(),
+    ): StreamLinkConnection {
+        require(username.none { it in UNSAFE_USERNAME_CHARS }) {
+            "Username '$username' contains characters that are not URL-safe; '/' and '?' are not allowed."
+        }
+
+        val token =
+            keymaster
+                .generateToken(
+                    AuthenticationParameters(
+                        username,
+                        permissions.toPermissionString(),
+                        mappingData,
+                    ),
+                    StandardFormatter(),
+                )
+                .let {
+                    val tokenPrefix = "token="
+                    it.lines()
+                        .single { line -> line.startsWith(tokenPrefix) }
+                        .removePrefix(tokenPrefix)
+                }
+
+        val sl =
+            createStreamLink(
+                StreamLinkFactory.createConfiguration().apply {
+                    setLiberatorUrlProvider { liberator }
+                    setJsonHandler(
+                        object : JsonHandler {
+                            override fun parse(value: String): Any =
+                                objectMapper.readValue<JsonNode>(value)
+
+                            override fun patch(source: Any, diff: String): Any =
+                                Jackson3JsonPatch.apply(
+                                    objectMapper.readValue<JsonNode>(diff),
+                                    source as JsonNode,
+                                )
+
+                            override fun format(value: Any): String =
+                                objectMapper.writeValueAsString(value)
+                        },
+                    )
+                },
+                object : CredentialsProvider {
+                    override fun onCredentialsRequired(receiver: CredentialsReceiver) {
+                        receiver.provideCredentials(CredentialsImpl(username, token))
                     }
-                  }
 
-              sl.addConnectionListener(listener)
-              awaitClose { sl.removeConnectionListener(listener) }
-            }
+                    override fun cancel() {
+                        // no-op
+                    }
+                },
+            )
+
+        sl.connect()
+        val connected = AtomicBoolean(true)
+
+        val state = callbackFlow {
+            val listener =
+                object : BaseConnectionListener() {
+                    override fun onConnectionStatusChange(event: ConnectionStatusEvent) {
+                        trySendBlocking(event).onFailure {
+                            if (it !is CancellationException)
+                                kLogger.error(it) { "Failed to send $event" }
+                            if (it != null) throw it
+                        }
+                    }
+                }
+
+            sl.addConnectionListener(listener)
+            awaitClose { sl.removeConnectionListener(listener) }
+        }
             .onStart { emit(sl.connectionCurrentState.connectionStatus) }
             .distinctUntilChanged()
             .shareIn(scope, Lazily, 1)
 
-    return object : StreamLinkConnection, StreamLink by sl {
+        return object : StreamLinkConnection, StreamLink by sl {
 
-      override val username = username
+            override val username = username
 
-      override val state = state
+            override val state = state
 
-      override fun getChannel(
-          subject: Subject,
-          send: Flow<Map<String, String>>,
-      ): Flow<RecordEvent> {
-        val path = subject.path
-        kLogger.info { "Opening channel $path for $username" }
-        val receive = Channel<RecordEvent>()
+            override fun getChannel(
+                subject: Subject,
+                send: Flow<Map<String, String>>,
+            ): Flow<RecordEvent> {
+                val path = subject.path
+                kLogger.info { "Opening channel $path for $username" }
+                val receive = Channel<RecordEvent>()
 
-        val channel =
-            createChannel(
-                path,
-                object : ChannelListener {
-                  override fun onChannelData(
-                      channel: com.caplin.streamlink.Channel,
-                      event: RecordType1Event,
-                  ) {
-                    val event = UpdateEvent(event.fields.toPersistentMap())
-                    receive.trySendBlocking(event).onFailure {
-                      if (it !is CancellationException)
-                          kLogger.error(it) { "Failed to send $event" }
-                      if (it != null) throw it
-                    }
-                  }
+                val channel =
+                    createChannel(
+                        path,
+                        object : ChannelListener {
+                            override fun onChannelData(
+                                channel: com.caplin.streamlink.Channel,
+                                event: RecordType1Event,
+                            ) {
+                                val event = UpdateEvent(event.fields.toPersistentMap())
+                                receive.trySendBlocking(event).onFailure {
+                                    if (it !is CancellationException)
+                                        kLogger.error(it) { "Failed to send $event" }
+                                    if (it != null) throw it
+                                }
+                            }
 
-                  override fun onChannelStatus(
-                      channel: com.caplin.streamlink.Channel,
-                      event: SubscriptionStatusEvent,
-                  ) {
-                    val event =
-                        StatusEvent(
-                            event.status,
-                            event.statusMessage.orEmpty(),
-                            event.fields.toPersistentMap(),
-                        )
-                    receive.trySendBlocking(event).onFailure {
-                      if (it !is CancellationException)
-                          kLogger.error(it) { "Failed to send $event" }
-                      if (it != null) throw it
-                    }
-                  }
+                            override fun onChannelStatus(
+                                channel: com.caplin.streamlink.Channel,
+                                event: SubscriptionStatusEvent,
+                            ) {
+                                val event =
+                                    StatusEvent(
+                                        event.status,
+                                        event.statusMessage.orEmpty(),
+                                        event.fields.toPersistentMap(),
+                                    )
+                                receive.trySendBlocking(event).onFailure {
+                                    if (it !is CancellationException)
+                                        kLogger.error(it) { "Failed to send $event" }
+                                    if (it != null) throw it
+                                }
+                            }
 
-                  override fun onChannelError(
-                      channel: com.caplin.streamlink.Channel,
-                      event: SubscriptionErrorEvent,
-                  ) {
-                    val event = ErrorEvent(event.error, event.errorReason)
-                    receive.trySendBlocking(event).onFailure {
-                      if (it !is CancellationException)
-                          kLogger.error(it) { "Failed to send $event" }
-                      if (it != null) throw it
-                    }
-                  }
-                },
-                null,
-            )
-
-        send
-            .onEach { channel.send(it, null) }
-            .onCompletion {
-              channel.closeChannel()
-              receive.close()
-              kLogger.info { "Channel closed $path for $username" }
-            }
-            .launchIn(scope)
-
-        return receive.consumeAsFlow().dropWhile { it is UpdateEvent && it.payload.isEmpty() }
-      }
-
-      override fun <T, R> getChannel(
-          subject: Subject,
-          send: Flow<T>,
-          type: KClass<R & Any>,
-      ): Flow<Event<R>> {
-        val path = subject.path
-        kLogger.info { "Opening channel $path for $username" }
-        val receive = Channel<Event<R>>()
-
-        val channel =
-            createJsonChannel(
-                path,
-                object : JsonChannelListener {
-
-                  override fun onChannelData(channel: JsonChannel, event: JsonEvent) {
-                    val event =
-                        UpdateEvent(
-                            objectMapper.convertValue(
-                                event.json as JsonNode,
-                                type.java,
-                            ),
-                        )
-                    receive.trySendBlocking(event).onFailure {
-                      if (it !is CancellationException)
-                          kLogger.error(it) { "Failed to send $event" }
-                      if (it != null) throw it
-                    }
-                  }
-
-                  override fun onChannelStatus(
-                      channel: JsonChannel,
-                      event: SubscriptionStatusEvent,
-                  ) {
-                    val event =
-                        StatusEvent(
-                            event.status,
-                            event.statusMessage.orEmpty(),
-                            event.fields.toPersistentMap(),
-                        )
-                    receive.trySendBlocking(event).onFailure {
-                      if (it !is CancellationException)
-                          kLogger.error(it) { "Failed to send $event" }
-                      if (it != null) throw it
-                    }
-                  }
-
-                  override fun onChannelError(channel: JsonChannel, event: SubscriptionErrorEvent) {
-                    val event = ErrorEvent(event.error, event.errorReason)
-                    receive.trySendBlocking(event).onFailure {
-                      if (it !is CancellationException)
-                          kLogger.error(it) { "Failed to send $event" }
-                      if (it != null) throw it
-                    }
-                  }
-                },
-                null,
-            )
-
-        send
-            .onEach { event -> channel.send(event, null) }
-            .onCompletion {
-              channel.closeChannel()
-              receive.close()
-              kLogger.info { "Channel closed $path for $username" }
-            }
-            .launchIn(scope)
-
-        return receive.consumeAsFlow()
-      }
-
-      override fun getContainer(subject: Subject): Flow<ContainerChangeEvent> =
-          getSubject(subject.path) { channel ->
-            object : SubscriptionListener by DefaultSubscriptionListener(channel) {
-
-              override fun onContainerUpdate(
-                  subscription: Subscription,
-                  event: com.caplin.streamlink.ContainerEvent,
-              ) {
-                var changes = persistentListOf<ContainerChange>()
-                event.updateModel(
-                    object : ContainerModel {
-
-                      override fun clear() {
-                        changes = changes.adding(Clear)
-                      }
-
-                      override fun insert(index: Int, element: ContainerElement) {
-                        changes = changes.adding(Added(index, element.subject))
-                      }
-
-                      override fun remove(index: Int, element: ContainerElement) {
-                        changes = changes.adding(Removed(index, element.subject))
-                      }
-
-                      override fun move(fromIndex: Int, toIndex: Int, element: ContainerElement) {
-                        remove(fromIndex, element)
-                        insert(toIndex, element)
-                      }
-                    },
-                )
-                changes.forEach { change ->
-                  val event = UpdateEvent(change)
-                  channel.trySendBlocking(event).onFailure {
-                    if (it !is CancellationException) kLogger.error(it) { "Failed to send $event" }
-                    if (it != null) throw it
-                  }
-                }
-              }
-            }
-          }
-
-      override fun getSubject(subject: Subject): Flow<RecordEvent> =
-          getSubject(subject.path) { channel ->
-            object : SubscriptionListener by DefaultSubscriptionListener(channel) {
-
-              override fun onRecordUpdate(subscription: Subscription, event: RecordType1Event) {
-                val event = UpdateEvent(event.fields.toPersistentMap())
-                channel.trySendBlocking(event).onFailure {
-                  if (it !is CancellationException) kLogger.error(it) { "Failed to send $event" }
-                  if (it != null) throw it
-                }
-              }
-            }
-          }
-
-      override fun <T> getSubject(subject: Subject, type: KClass<T & Any>) =
-          getSubject(subject.path) { channel ->
-            object : SubscriptionListener by DefaultSubscriptionListener(channel) {
-
-              override fun onJsonUpdate(subscription: Subscription, event: JsonEvent) {
-                val event =
-                    UpdateEvent(
-                        objectMapper.convertValue(
-                            event.json as JsonNode,
-                            type.java,
-                        ),
+                            override fun onChannelError(
+                                channel: com.caplin.streamlink.Channel,
+                                event: SubscriptionErrorEvent,
+                            ) {
+                                val event = ErrorEvent(event.error, event.errorReason)
+                                receive.trySendBlocking(event).onFailure {
+                                    if (it !is CancellationException)
+                                        kLogger.error(it) { "Failed to send $event" }
+                                    if (it != null) throw it
+                                }
+                            }
+                        },
+                        null,
                     )
-                channel.trySendBlocking(event).onFailure {
-                  if (it !is CancellationException) kLogger.error(it) { "Failed to send $event" }
-                  if (it != null) throw it
+
+                send
+                    .onEach { channel.send(it, null) }
+                    .onCompletion {
+                        channel.closeChannel()
+                        receive.close()
+                        kLogger.info { "Channel closed $path for $username" }
+                    }
+                    .launchIn(scope)
+
+                return receive.consumeAsFlow().dropWhile {
+                    it is UpdateEvent && it.payload.isEmpty()
                 }
-              }
             }
-          }
 
-      private fun <T> getSubject(
-          path: String,
-          block: (SendChannel<Event<T>>) -> SubscriptionListener,
-      ): Flow<Event<T>> = callbackFlow {
-        kLogger.info { "Subscribing to subject $path for $username" }
+            override fun <T, R> getChannel(
+                subject: Subject,
+                send: Flow<T>,
+                type: KClass<R & Any>,
+            ): Flow<Event<R>> {
+                val path = subject.path
+                kLogger.info { "Opening channel $path for $username" }
+                val receive = Channel<Event<R>>()
 
-        val handle =
-            subscribe(
-                path,
-                block(channel),
-            )
+                val channel =
+                    createJsonChannel(
+                        path,
+                        object : JsonChannelListener {
 
-        awaitClose {
-          handle.unsubscribe()
-          kLogger.info { "Unsubscribed from subject $path for $username" }
+                            override fun onChannelData(channel: JsonChannel, event: JsonEvent) {
+                                val event =
+                                    UpdateEvent(
+                                        objectMapper.convertValue(
+                                            event.json as JsonNode,
+                                            type.java,
+                                        ),
+                                    )
+                                receive.trySendBlocking(event).onFailure {
+                                    if (it !is CancellationException)
+                                        kLogger.error(it) { "Failed to send $event" }
+                                    if (it != null) throw it
+                                }
+                            }
+
+                            override fun onChannelStatus(
+                                channel: JsonChannel,
+                                event: SubscriptionStatusEvent,
+                            ) {
+                                val event =
+                                    StatusEvent(
+                                        event.status,
+                                        event.statusMessage.orEmpty(),
+                                        event.fields.toPersistentMap(),
+                                    )
+                                receive.trySendBlocking(event).onFailure {
+                                    if (it !is CancellationException)
+                                        kLogger.error(it) { "Failed to send $event" }
+                                    if (it != null) throw it
+                                }
+                            }
+
+                            override fun onChannelError(
+                                channel: JsonChannel,
+                                event: SubscriptionErrorEvent,
+                            ) {
+                                val event = ErrorEvent(event.error, event.errorReason)
+                                receive.trySendBlocking(event).onFailure {
+                                    if (it !is CancellationException)
+                                        kLogger.error(it) { "Failed to send $event" }
+                                    if (it != null) throw it
+                                }
+                            }
+                        },
+                        null,
+                    )
+
+                send
+                    .onEach { event -> channel.send(event, null) }
+                    .onCompletion {
+                        channel.closeChannel()
+                        receive.close()
+                        kLogger.info { "Channel closed $path for $username" }
+                    }
+                    .launchIn(scope)
+
+                return receive.consumeAsFlow()
+            }
+
+            override fun getContainer(subject: Subject): Flow<ContainerChangeEvent> =
+                getSubject(subject.path) { channel ->
+                    object : SubscriptionListener by DefaultSubscriptionListener(channel) {
+
+                        override fun onContainerUpdate(
+                            subscription: Subscription,
+                            event: com.caplin.streamlink.ContainerEvent,
+                        ) {
+                            var changes = persistentListOf<ContainerChange>()
+                            event.updateModel(
+                                object : ContainerModel {
+
+                                    override fun clear() {
+                                        changes = changes.adding(Clear)
+                                    }
+
+                                    override fun insert(index: Int, element: ContainerElement) {
+                                        changes = changes.adding(Added(index, element.subject))
+                                    }
+
+                                    override fun remove(index: Int, element: ContainerElement) {
+                                        changes = changes.adding(Removed(index, element.subject))
+                                    }
+
+                                    override fun move(
+                                        fromIndex: Int,
+                                        toIndex: Int,
+                                        element: ContainerElement,
+                                    ) {
+                                        remove(fromIndex, element)
+                                        insert(toIndex, element)
+                                    }
+                                },
+                            )
+                            changes.forEach { change ->
+                                val event = UpdateEvent(change)
+                                channel.trySendBlocking(event).onFailure {
+                                    if (it !is CancellationException)
+                                        kLogger.error(it) { "Failed to send $event" }
+                                    if (it != null) throw it
+                                }
+                            }
+                        }
+                    }
+                }
+
+            override fun getSubject(subject: Subject): Flow<RecordEvent> =
+                getSubject(subject.path) { channel ->
+                    object : SubscriptionListener by DefaultSubscriptionListener(channel) {
+
+                        override fun onRecordUpdate(
+                            subscription: Subscription,
+                            event: RecordType1Event,
+                        ) {
+                            val event = UpdateEvent(event.fields.toPersistentMap())
+                            channel.trySendBlocking(event).onFailure {
+                                if (it !is CancellationException)
+                                    kLogger.error(it) { "Failed to send $event" }
+                                if (it != null) throw it
+                            }
+                        }
+                    }
+                }
+
+            override fun <T> getSubject(subject: Subject, type: KClass<T & Any>) =
+                getSubject(subject.path) { channel ->
+                    object : SubscriptionListener by DefaultSubscriptionListener(channel) {
+
+                        override fun onJsonUpdate(subscription: Subscription, event: JsonEvent) {
+                            val event =
+                                UpdateEvent(
+                                    objectMapper.convertValue(
+                                        event.json as JsonNode,
+                                        type.java,
+                                    ),
+                                )
+                            channel.trySendBlocking(event).onFailure {
+                                if (it !is CancellationException)
+                                    kLogger.error(it) { "Failed to send $event" }
+                                if (it != null) throw it
+                            }
+                        }
+                    }
+                }
+
+            private fun <T> getSubject(
+                path: String,
+                block: (SendChannel<Event<T>>) -> SubscriptionListener,
+            ): Flow<Event<T>> = callbackFlow {
+                kLogger.info { "Subscribing to subject $path for $username" }
+
+                val handle =
+                    subscribe(
+                        path,
+                        block(channel),
+                    )
+
+                awaitClose {
+                    handle.unsubscribe()
+                    kLogger.info { "Unsubscribed from subject $path for $username" }
+                }
+            }
+
+            // The factory already connected this client, and a disconnected one is not reusable.
+            override fun connect(): Unit = error("Create a new connection to reconnect.")
+
+            override fun disconnect() {
+                if (connected.exchange(false)) {
+                    kLogger.info { "Disconnecting as $username" }
+                    sl.disconnect()
+                }
+            }
+
+            override fun close() {
+                disconnect()
+            }
         }
-      }
-
-      // The factory already connected this client, and a disconnected one is not reusable.
-      override fun connect(): Unit = error("Create a new connection to reconnect.")
-
-      override fun disconnect() {
-        if (connected.exchange(false)) {
-          kLogger.info { "Disconnecting as $username" }
-          sl.disconnect()
-        }
-      }
-
-      override fun close() {
-        disconnect()
-      }
     }
-  }
 }

@@ -6,14 +6,14 @@ import io.kotest.matchers.shouldBe
 
 class InMemoryStoreTest :
     FunSpec({
-      test("writes are loadable and deletes remove the entry") {
-        val store = InMemoryStore<String, String>()
-        val tx = inMemoryTxContext(InMemoryTx())
+        test("writes are loadable and deletes remove the entry") {
+            val store = InMemoryStore<String, String>()
+            val tx = inMemoryTxContext(InMemoryTx())
 
-        store.write("a", "A", tx)
-        store.load("a") shouldBe Versioned("A", 1L)
+            store.write("a", "A", tx)
+            store.load("a") shouldBe Versioned("A", 1L)
 
-        store.delete("a", tx)
-        store.load("a").shouldBeNull()
-      }
+            store.delete("a", tx)
+            store.load("a").shouldBeNull()
+        }
     })

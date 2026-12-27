@@ -37,86 +37,86 @@ typealias RecordEvent = Event<Map<String, String>>
 /** A single change to the membership of a container subscription. */
 sealed interface ContainerChange {
 
-  /** All rows were removed from the container. */
-  data object Clear : ContainerChange
+    /** All rows were removed from the container. */
+    data object Clear : ContainerChange
 
-  /** A change affecting a single row at a given [index]. */
-  sealed interface RowChange : ContainerChange {
-    /** The row position the change applies to. */
-    val index: Int
-    /** The subject of the row that was added or removed. */
-    val path: String
+    /** A change affecting a single row at a given [index]. */
+    sealed interface RowChange : ContainerChange {
+        /** The row position the change applies to. */
+        val index: Int
+        /** The subject of the row that was added or removed. */
+        val path: String
 
-    /** A row for [path] was inserted at [index]. */
-    class Added(
-        override val index: Int,
-        override val path: String,
-    ) : RowChange {
-      override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
+        /** A row for [path] was inserted at [index]. */
+        class Added(
+            override val index: Int,
+            override val path: String,
+        ) : RowChange {
+            override fun equals(other: Any?): Boolean {
+                if (this === other) return true
+                if (javaClass != other?.javaClass) return false
 
-        other as Added
+                other as Added
 
-        if (index != other.index) return false
-        if (path != other.path) return false
+                if (index != other.index) return false
+                if (path != other.path) return false
 
-        return true
-      }
+                return true
+            }
 
-      override fun hashCode(): Int {
-        var result = index
-        result = 31 * result + path.hashCode()
-        return result
-      }
+            override fun hashCode(): Int {
+                var result = index
+                result = 31 * result + path.hashCode()
+                return result
+            }
 
-      override fun toString(): String = "Added(index=$index, path='$path')"
+            override fun toString(): String = "Added(index=$index, path='$path')"
+        }
+
+        /** The row for [path] at [index] was removed. */
+        class Removed(
+            override val index: Int,
+            override val path: String,
+        ) : RowChange {
+            override fun equals(other: Any?): Boolean {
+                if (this === other) return true
+                if (javaClass != other?.javaClass) return false
+
+                other as Removed
+
+                if (index != other.index) return false
+                if (path != other.path) return false
+
+                return true
+            }
+
+            override fun hashCode(): Int {
+                var result = index
+                result = 31 * result + path.hashCode()
+                return result
+            }
+
+            override fun toString(): String = "Removed(index=$index, path='$path')"
+        }
     }
-
-    /** The row for [path] at [index] was removed. */
-    class Removed(
-        override val index: Int,
-        override val path: String,
-    ) : RowChange {
-      override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-
-        other as Removed
-
-        if (index != other.index) return false
-        if (path != other.path) return false
-
-        return true
-      }
-
-      override fun hashCode(): Int {
-        var result = index
-        result = 31 * result + path.hashCode()
-        return result
-      }
-
-      override fun toString(): String = "Removed(index=$index, path='$path')"
-    }
-  }
 }
 
 /**
  * An [Event] carrying a data [payload] — a record update, container change or deserialised value.
  */
 class UpdateEvent<out T>(val payload: T) : Event<T> {
-  override fun equals(other: Any?): Boolean {
-    if (this === other) return true
-    if (javaClass != other?.javaClass) return false
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
 
-    other as UpdateEvent<*>
+        other as UpdateEvent<*>
 
-    return payload == other.payload
-  }
+        return payload == other.payload
+    }
 
-  override fun hashCode(): Int = payload?.hashCode() ?: 0
+    override fun hashCode(): Int = payload?.hashCode() ?: 0
 
-  override fun toString(): String = "UpdateEvent(payload=$payload)"
+    override fun toString(): String = "UpdateEvent(payload=$payload)"
 }
 
 /**
@@ -131,27 +131,27 @@ class StatusEvent(
     val message: String,
     val fields: Map<String, String>,
 ) : Event<Nothing> {
-  override fun equals(other: Any?): Boolean {
-    if (this === other) return true
-    if (javaClass != other?.javaClass) return false
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
 
-    other as StatusEvent
+        other as StatusEvent
 
-    if (type != other.type) return false
-    if (message != other.message) return false
-    if (fields != other.fields) return false
+        if (type != other.type) return false
+        if (message != other.message) return false
+        if (fields != other.fields) return false
 
-    return true
-  }
+        return true
+    }
 
-  override fun hashCode(): Int {
-    var result = type.hashCode()
-    result = 31 * result + message.hashCode()
-    result = 31 * result + fields.hashCode()
-    return result
-  }
+    override fun hashCode(): Int {
+        var result = type.hashCode()
+        result = 31 * result + message.hashCode()
+        result = 31 * result + fields.hashCode()
+        return result
+    }
 
-  override fun toString(): String = "StatusEvent(type=$type, message='$message', fields=$fields)"
+    override fun toString(): String = "StatusEvent(type=$type, message='$message', fields=$fields)"
 }
 
 /**
@@ -164,25 +164,25 @@ class ErrorEvent(
     val type: SubscriptionErrorType,
     val reason: ErrorReason,
 ) : Event<Nothing> {
-  override fun equals(other: Any?): Boolean {
-    if (this === other) return true
-    if (javaClass != other?.javaClass) return false
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
 
-    other as ErrorEvent
+        other as ErrorEvent
 
-    if (type != other.type) return false
-    if (reason != other.reason) return false
+        if (type != other.type) return false
+        if (reason != other.reason) return false
 
-    return true
-  }
+        return true
+    }
 
-  override fun hashCode(): Int {
-    var result = type.hashCode()
-    result = 31 * result + reason.hashCode()
-    return result
-  }
+    override fun hashCode(): Int {
+        var result = type.hashCode()
+        result = 31 * result + reason.hashCode()
+        return result
+    }
 
-  override fun toString(): String = "ErrorEvent(type=$type, reason=$reason)"
+    override fun toString(): String = "ErrorEvent(type=$type, reason=$reason)"
 }
 
 /**
@@ -191,11 +191,11 @@ class ErrorEvent(
  */
 fun Flow<ContainerChange>.runningFold(): Flow<PersistentList<String>> =
     runningFold(persistentListOf()) { list, event ->
-      when (event) {
-        is Added -> list.adding(event.path)
-        is Removed -> list.removing(event.path)
-        Clear -> list.cleared()
-      }
+        when (event) {
+            is Added -> list.adding(event.path)
+            is Removed -> list.removing(event.path)
+            Clear -> list.cleared()
+        }
     }
 
 /** Suspends until the stream emits a [StatusEvent] with type [STATUS_OK], returning it. */

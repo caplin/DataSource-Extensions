@@ -8,24 +8,24 @@ import org.apache.fory.config.Language
 
 class VersionedMapEventSerializationTest :
     FunSpec({
-      val fory =
-          Fory.builder()
-              .withLanguage(Language.JAVA)
-              .requireClassRegistration(false)
-              .build()
-              .registerDataSourceSerializers()
+        val fory =
+            Fory.builder()
+                .withLanguage(Language.JAVA)
+                .requireClassRegistration(false)
+                .build()
+                .registerDataSourceSerializers()
 
-      test("Upsert") {
-        val event = VersionedMapEvent.Upsert("key", "value", 7L)
-        val bytes = fory.serialize(event)
-        val deserialized = fory.deserialize(bytes)
-        deserialized shouldBe event
-      }
+        test("Upsert") {
+            val event = VersionedMapEvent.Upsert("key", "value", 7L)
+            val bytes = fory.serialize(event)
+            val deserialized = fory.deserialize(bytes)
+            deserialized shouldBe event
+        }
 
-      test("Removed") {
-        val event = VersionedMapEvent.Removed("key", 9L)
-        val bytes = fory.serialize(event)
-        val deserialized = fory.deserialize(bytes)
-        deserialized shouldBe event
-      }
+        test("Removed") {
+            val event = VersionedMapEvent.Removed("key", 9L)
+            val bytes = fory.serialize(event)
+            val deserialized = fory.deserialize(bytes)
+            deserialized shouldBe event
+        }
     })

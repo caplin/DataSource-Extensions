@@ -21,40 +21,40 @@ import kotlinx.coroutines.selects.whileSelect
  */
 @Suppress("UNCHECKED_CAST")
 fun <T : Any> Flow<T>.throttleLatest(timeMillis: Long): Flow<T> = flow {
-  coroutineScope {
-    val receiveChannel = produceIn(this)
+    coroutineScope {
+        val receiveChannel = produceIn(this)
 
-    emit(receiveChannel.receiveCatching().getOrNull() ?: return@coroutineScope)
+        emit(receiveChannel.receiveCatching().getOrNull() ?: return@coroutineScope)
 
-    var delayJob: Job? = launch { delay(timeMillis) }
+        var delayJob: Job? = launch { delay(timeMillis) }
 
-    var queuedEvent: Any? = UNSET
-    whileSelect {
-      receiveChannel.onReceiveCatching { channelResult ->
-        channelResult
-            .onSuccess { event ->
-              if (delayJob == null) {
-                emit(event)
-                delayJob = launch { delay(timeMillis) }
-              } else queuedEvent = event
+        var queuedEvent: Any? = UNSET
+        whileSelect {
+            receiveChannel.onReceiveCatching { channelResult ->
+                channelResult
+                    .onSuccess { event ->
+                        if (delayJob == null) {
+                            emit(event)
+                            delayJob = launch { delay(timeMillis) }
+                        } else queuedEvent = event
+                    }
+                    .onFailure {
+                        if (queuedEvent !== UNSET) {
+                            emit(queuedEvent as T)
+                        }
+                    }
+                    .isSuccess
             }
-            .onFailure {
-              if (queuedEvent !== UNSET) {
-                emit(queuedEvent as T)
-              }
+            delayJob?.onJoin?.invoke {
+                delayJob =
+                    if (queuedEvent === UNSET) null
+                    else {
+                        emit(queuedEvent as T)
+                        queuedEvent = UNSET
+                        launch { delay(timeMillis) }
+                    }
+                true
             }
-            .isSuccess
-      }
-      delayJob?.onJoin?.invoke {
-        delayJob =
-            if (queuedEvent === UNSET) null
-            else {
-              emit(queuedEvent as T)
-              queuedEvent = UNSET
-              launch { delay(timeMillis) }
-            }
-        true
-      }
+        }
     }
-  }
 }

@@ -13,26 +13,27 @@ internal class PersistentHashSetSerializer(
     type: Class<PersistentSet<*>>,
 ) : CollectionSerializer<PersistentSet<*>>(typeResolver, type, true) {
 
-  override fun newCollection(
-      readContext: ReadContext,
-      elementReadAlwaysAdvances: Boolean,
-  ): MutableCollection<*> {
-    val numElements = readCollectionSize(readContext, readContext.buffer, elementReadAlwaysAdvances)
-    setNumElements(numElements)
-    val set = HashSet<Any?>(numElements)
-    readContext.reference(set)
-    return set
-  }
+    override fun newCollection(
+        readContext: ReadContext,
+        elementReadAlwaysAdvances: Boolean,
+    ): MutableCollection<*> {
+        val numElements =
+            readCollectionSize(readContext, readContext.buffer, elementReadAlwaysAdvances)
+        setNumElements(numElements)
+        val set = HashSet<Any?>(numElements)
+        readContext.reference(set)
+        return set
+    }
 
-  override fun newCollection(
-      copyContext: CopyContext,
-      collection: Collection<*>,
-  ): MutableCollection<*> {
-    return HashSet<Any?>(collection.size)
-  }
+    override fun newCollection(
+        copyContext: CopyContext,
+        collection: Collection<*>,
+    ): MutableCollection<*> {
+        return HashSet<Any?>(collection.size)
+    }
 
-  @Suppress("UNCHECKED_CAST")
-  override fun onCollectionRead(collection: Collection<*>): PersistentSet<*> {
-    return (collection as Collection<Any>).toPersistentHashSet()
-  }
+    @Suppress("UNCHECKED_CAST")
+    override fun onCollectionRead(collection: Collection<*>): PersistentSet<*> {
+        return (collection as Collection<Any>).toPersistentHashSet()
+    }
 }

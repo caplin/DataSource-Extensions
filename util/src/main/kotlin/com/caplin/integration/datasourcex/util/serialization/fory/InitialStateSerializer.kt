@@ -12,13 +12,13 @@ internal class InitialStateSerializer(
     type: Class<FlowMapStreamEvent.InitialState<*, *>>,
 ) : Serializer<FlowMapStreamEvent.InitialState<*, *>>(config, type) {
 
-  override fun write(writeContext: WriteContext, value: FlowMapStreamEvent.InitialState<*, *>) {
-    writeContext.writeRef(value.map)
-  }
+    override fun write(writeContext: WriteContext, value: FlowMapStreamEvent.InitialState<*, *>) {
+        writeContext.writeRef(value.map)
+    }
 
-  @Suppress("UNCHECKED_CAST")
-  override fun read(readContext: ReadContext): FlowMapStreamEvent.InitialState<*, *> {
-    val map = readContext.readRef() as Map<Any, Any>
-    return FlowMapStreamEvent.InitialState(map)
-  }
+    @Suppress("UNCHECKED_CAST")
+    override fun read(readContext: ReadContext): FlowMapStreamEvent.InitialState<*, *> {
+        val map = readContext.readRef() as Map<Any, Any>
+        return FlowMapStreamEvent.InitialState(map)
+    }
 }

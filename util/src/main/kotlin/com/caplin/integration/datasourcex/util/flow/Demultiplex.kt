@@ -31,35 +31,35 @@ fun <T, K, R> Flow<T>.demultiplexBy(
     keySelector: (T) -> K?,
     flowProducer: suspend FlowCollector<R>.(K, Flow<T>) -> Unit,
 ): Flow<R> = callbackFlow {
-  val receiveChannel = produceIn(this)
-  val completedKeysChannel = Channel<K>()
-  val keyResponseChannels = mutableMapOf<K, Channel<T>>()
-  whileSelect {
-    receiveChannel.onReceiveCatching { result ->
-      result
-          .onSuccess { event ->
-            keySelector(event)?.let { key ->
-              keyResponseChannels
-                  .getOrPut(key) {
-                    Channel<T>().also { keyResponseChannel ->
-                      keyResponseChannels[key] = keyResponseChannel
-                      flow { flowProducer(key, keyResponseChannel.consumeAsFlow()) }
-                          .onEach { response -> send(response) }
-                          .onCompletion { completedKeysChannel.send(key) }
-                          .launchIn(this@callbackFlow)
+    val receiveChannel = produceIn(this)
+    val completedKeysChannel = Channel<K>()
+    val keyResponseChannels = mutableMapOf<K, Channel<T>>()
+    whileSelect {
+        receiveChannel.onReceiveCatching { result ->
+            result
+                .onSuccess { event ->
+                    keySelector(event)?.let { key ->
+                        keyResponseChannels
+                            .getOrPut(key) {
+                                Channel<T>().also { keyResponseChannel ->
+                                    keyResponseChannels[key] = keyResponseChannel
+                                    flow { flowProducer(key, keyResponseChannel.consumeAsFlow()) }
+                                        .onEach { response -> send(response) }
+                                        .onCompletion { completedKeysChannel.send(key) }
+                                        .launchIn(this@callbackFlow)
+                                }
+                            }
+                            .send(event)
                     }
-                  }
-                  .send(event)
-            }
-          }
-          .isSuccess
+                }
+                .isSuccess
+        }
+        completedKeysChannel.onReceiveCatching { result ->
+            result.onSuccess { key -> keyResponseChannels.remove(key)?.close() }.isSuccess
+        }
     }
-    completedKeysChannel.onReceiveCatching { result ->
-      result.onSuccess { key -> keyResponseChannels.remove(key)?.close() }.isSuccess
-    }
-  }
 
-  completedKeysChannel.cancel()
-  receiveChannel.cancel()
-  keyResponseChannels.values.forEach { it.cancel() }
+    completedKeysChannel.cancel()
+    receiveChannel.cancel()
+    keyResponseChannels.values.forEach { it.cancel() }
 }

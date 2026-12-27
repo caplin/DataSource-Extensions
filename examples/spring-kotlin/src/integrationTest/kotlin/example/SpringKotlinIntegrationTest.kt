@@ -26,94 +26,92 @@ import org.springframework.boot.builder.SpringApplicationBuilder
  * routing config.
  */
 class SpringKotlinIntegrationTest :
-    FunSpec(
-        {
-          val liberator = install(LiberatorContainerExtension())
+    FunSpec({
+        val liberator = install(LiberatorContainerExtension())
 
-          // Run the example unchanged, overriding only the outgoing peer to reach the container.
-          // Passed as a command-line arg so it outranks the example's application.properties.
-          val application =
-              SpringApplicationBuilder(SpringKotlinApplication::class.java)
-                  .run(
-                      "--caplin.datasource.managed.peer.outgoing=" +
-                          "ws://${liberator.containerState.host}:${liberator.dataSourcePort}",
-                  )
-          autoClose(AutoCloseable { application.close() })
+        // Run the example unchanged, overriding only the outgoing peer to reach the container.
+        // Passed as a command-line arg so it outranks the example's application.properties.
+        val application =
+            SpringApplicationBuilder(SpringKotlinApplication::class.java)
+                .run(
+                    "--caplin.datasource.managed.peer.outgoing=" +
+                        "ws://${liberator.containerState.host}:${liberator.dataSourcePort}",
+                )
+        autoClose(AutoCloseable { application.close() })
 
-          val dataSource = application.getBean<LifecycleDataSource>()
+        val dataSource = application.getBean<LifecycleDataSource>()
 
-          val streamLink = liberator.connect("alice")
-          autoClose(streamLink)
+        val streamLink = liberator.connect("alice")
+        autoClose(streamLink)
 
-          beforeSpec {
+        beforeSpec {
             withTimeout(60.seconds) {
-              dataSource.awaitConnected()
-              streamLink.awaitConnected()
+                dataSource.awaitConnected()
+                streamLink.awaitConnected()
             }
-          }
+        }
 
-          context("a client subscribed to the spring-kotlin adapter") {
+        context("a client subscribed to the spring-kotlin adapter") {
             test("serves the public payload stream end-to-end") {
-              streamLink
-                  .getSubject<Payload>(Subject("public", "stream", "foo", "42"))
-                  .filterIsUpdate()
-                  .test(timeout = 30.seconds) {
-                    awaitItem().run {
-                      version shouldBe 0
-                      parameter1 shouldBe "foo"
-                      parameter2 shouldBe 42
-                      userId shouldBe null
-                      sessionId shouldBe null
-                      uuid.shouldNotBeNull()
+                streamLink
+                    .getSubject<Payload>(Subject("public", "stream", "foo", "42"))
+                    .filterIsUpdate()
+                    .test(timeout = 30.seconds) {
+                        awaitItem().run {
+                            version shouldBe 0
+                            parameter1 shouldBe "foo"
+                            parameter2 shouldBe 42
+                            userId shouldBe null
+                            sessionId shouldBe null
+                            uuid.shouldNotBeNull()
+                        }
+                        awaitItem().version shouldBe 1
+                        cancelAndIgnoreRemainingEvents()
                     }
-                    awaitItem().version shouldBe 1
-                    cancelAndIgnoreRemainingEvents()
-                  }
             }
 
             test("serves the public container's initial bulk of 10 rows") {
-              streamLink
-                  .getContainer(Subject("public", "container", "foo", "42"))
-                  .filterIsUpdate()
-                  .runningFold()
-                  .test(timeout = 30.seconds) {
-                    var rows = awaitItem()
-                    while (rows.size < 10) rows = awaitItem()
-                    rows shouldHaveSize 10
-                    cancelAndIgnoreRemainingEvents()
-                  }
+                streamLink
+                    .getContainer(Subject("public", "container", "foo", "42"))
+                    .filterIsUpdate()
+                    .runningFold()
+                    .test(timeout = 30.seconds) {
+                        var rows = awaitItem()
+                        while (rows.size < 10) rows = awaitItem()
+                        rows shouldHaveSize 10
+                        cancelAndIgnoreRemainingEvents()
+                    }
             }
 
             test("threads the injected USER_ID into the payload") {
-              // The client omits the username segment; Liberator injects %u (the authenticated
-              // user) via the object map the starter registered from @IngressDestinationVariable.
-              streamLink
-                  .getSubject<Payload>(Subject("user", "stream", "foo", "42"))
-                  .filterIsUpdate()
-                  .test(timeout = 30.seconds) {
-                    awaitItem().run {
-                      userId shouldBe "alice"
-                      parameter1 shouldBe "foo"
-                      parameter2 shouldBe 42
+                // The client omits the username segment; Liberator injects %u (the authenticated
+                // user) via the object map the starter registered from @IngressDestinationVariable.
+                streamLink
+                    .getSubject<Payload>(Subject("user", "stream", "foo", "42"))
+                    .filterIsUpdate()
+                    .test(timeout = 30.seconds) {
+                        awaitItem().run {
+                            userId shouldBe "alice"
+                            parameter1 shouldBe "foo"
+                            parameter2 shouldBe 42
+                        }
+                        cancelAndIgnoreRemainingEvents()
                     }
-                    cancelAndIgnoreRemainingEvents()
-                  }
             }
 
             test("threads the injected USER_ID and persistent-session id into the payload") {
-              // Both the username (%u) and the persistent-session id (%g) are injected by
-              // Liberator.
-              streamLink
-                  .getSubject<Payload>(Subject("session", "stream", "foo", "42"))
-                  .filterIsUpdate()
-                  .test(timeout = 30.seconds) {
-                    awaitItem().run {
-                      userId shouldBe "alice"
-                      sessionId.shouldNotBeNull().shouldNotBeBlank()
+                // Both the username (%u) and the persistent-session id (%g) are injected by
+                // Liberator.
+                streamLink
+                    .getSubject<Payload>(Subject("session", "stream", "foo", "42"))
+                    .filterIsUpdate()
+                    .test(timeout = 30.seconds) {
+                        awaitItem().run {
+                            userId shouldBe "alice"
+                            sessionId.shouldNotBeNull().shouldNotBeBlank()
+                        }
+                        cancelAndIgnoreRemainingEvents()
                     }
-                    cancelAndIgnoreRemainingEvents()
-                  }
             }
-          }
-        },
-    )
+        }
+    })

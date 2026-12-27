@@ -7,9 +7,9 @@ package com.caplin.integration.datasourcex.util.store
  * callback.
  */
 interface TxContext<out T> {
-  val transaction: T
+    val transaction: T
 
-  fun onCommitEnd(action: () -> Unit)
+    fun onCommitEnd(action: () -> Unit)
 
-  fun onRollback(action: () -> Unit) {}
+    fun onRollback(action: () -> Unit) {}
 }

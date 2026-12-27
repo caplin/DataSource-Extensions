@@ -49,760 +49,772 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 
 class BindTest :
     FunSpec({
-      isolationMode = IsolationMode.InstancePerTest
+        isolationMode = IsolationMode.InstancePerTest
 
-      suspend fun <T> MutableSharedFlow<ValueOrCompletion<T>>.emitUpdate(event: T) {
-        emit(Value(event))
-      }
-
-      val dataProviders = mutableListOf<CachingDataProvider>()
-
-      val dataProviderCaptor: CachingDataProvider by ReadOnlyProperty { _, _ ->
-        dataProviders.first()
-      }
-
-      val containerDataProviderCaptor: CachingDataProvider by ReadOnlyProperty { _, _ ->
-        dataProviders.drop(1).first()
-      }
-
-      val containerMessages = LoadingList<ContainerMessage> { mockk(relaxUnitFun = true) }
-      val genericMessages = LoadingList<GenericMessage> { mockk(relaxUnitFun = true) }
-      val jsonMessages = LoadingList<JsonMessage> { mockk(relaxUnitFun = true) }
-      val subjectErrorEvents = LoadingList<SubjectErrorEvent> { mockk() }
-
-      val cachedMessageFactory =
-          mockk<CachedMessageFactory> {
-            every { createContainerMessage(any()) } answers { containerMessages.next() }
-            every { createGenericMessage(any()) } answers { genericMessages.next() }
-            every { createJsonMessage(any(), any()) } answers { jsonMessages.next() }
-            every { createSubjectErrorEvent(any(), any()) } answers { subjectErrorEvents.next() }
-          }
-
-      val cachingPublisher =
-          mockk<CachingPublisher> {
-            every { this@mockk.cachedMessageFactory } returns cachedMessageFactory
-            every { publishSubjectErrorEvent(any()) } just Runs
-            every { publish(any()) } just Runs
-          }
-
-      val dataSource =
-          mockk<DataSource> {
-            every {
-              createCachingPublisher(any<AntPatternNamespace>(), capture(dataProviders))
-            } answers
-                {
-                  secondArg<CachingDataProvider>().setPublisher(cachingPublisher)
-                  cachingPublisher
-                }
-          }
-
-      val requestedContainerSubjects =
-          mutableMapOf<
-              String,
-              MutableSharedFlow<ValueOrCompletion<ContainerEvent<Map<String, String>>>>,
-          >()
-      val genericContainerFunction: RequestSupplier<Flow<ContainerEvent<Map<String, String>>>> =
-          RequestSupplier {
-            MutableSharedFlow<ValueOrCompletion<ContainerEvent<Map<String, String>>>>()
-                .also { requestedContainerSubjects[path] = it }
-                .dematerialize()
-          }
-
-      val requestedGenericSubjects =
-          ConcurrentHashMap<String, MutableSharedFlow<ValueOrCompletion<Map<String, String>>>>()
-      val genericSubjectFunction: RequestSupplier<Flow<Map<String, String>>> = RequestSupplier {
-        MutableSharedFlow<ValueOrCompletion<Map<String, String>>>()
-            .also { requestedGenericSubjects[path] = it }
-            .dematerialize()
-      }
-
-      val requestedJsonSubjects = mutableMapOf<String, MutableSharedFlow<ValueOrCompletion<Any>>>()
-      val jsonSubjectFunction: RequestSupplier<Flow<Any>> = RequestSupplier {
-        MutableSharedFlow<ValueOrCompletion<Any>>()
-            .also { requestedJsonSubjects[path] = it }
-            .dematerialize()
-      }
-
-      test("Generic Container - Emits empty update after timeout") {
-        dataSource.bind(scope = backgroundScope) {
-          activeContainer {
-            record {
-              pattern(
-                  pattern = "/SUBJECT/**",
-                  configure = { structureDebounce = Duration.ofMillis(10) },
-                  supplier = genericContainerFunction,
-              )
-            }
-          }
+        suspend fun <T> MutableSharedFlow<ValueOrCompletion<T>>.emitUpdate(event: T) {
+            emit(Value(event))
         }
 
-        containerDataProviderCaptor.onRequest("/SUBJECT/1")
+        val dataProviders = mutableListOf<CachingDataProvider>()
 
-        delay(10.milliseconds)
-
-        verify(exactly = 0) { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
-
-        delay(1.milliseconds)
-
-        verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
-
-        val message = containerMessages.single()
-
-        verify(exactly = 0) { message.addElement(any()) }
-        verify(exactly = 0) { message.insertElement(any(), any()) }
-
-        verify { cachingPublisher.publish(message) }
-
-        containerDataProviderCaptor.onDiscard("/SUBJECT/1")
-      }
-
-      test("Generic Container - Default add and removals") {
-        dataSource.bind(scope = backgroundScope) {
-          activeContainer {
-            record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
-          }
+        val dataProviderCaptor: CachingDataProvider by ReadOnlyProperty { _, _ ->
+            dataProviders.first()
         }
 
-        containerDataProviderCaptor.onRequest("/SUBJECT/1")
-
-        delay(1.milliseconds)
-        requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
-        val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf("1" to "a", "2" to "b")))
-
-        delay(50.milliseconds)
-
-        sharedFlow.emitUpdate(Upsert(key = "2", value = mapOf("1" to "x", "2" to "y")))
-
-        verify(exactly = 0) { cachingPublisher.publish(any()) }
-        delay(50.milliseconds)
-
-        verify(exactly = 0) { cachingPublisher.publish(any()) }
-        delay(51.milliseconds)
-
-        verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
-        containerMessages.last().also { containerMessage ->
-          verifyOrder {
-            containerMessage.addElement("/SUBJECT/1-items/1")
-            containerMessage.addElement("/SUBJECT/1-items/2")
-            cachingPublisher.publish(containerMessage)
-          }
+        val containerDataProviderCaptor: CachingDataProvider by ReadOnlyProperty { _, _ ->
+            dataProviders.drop(1).first()
         }
 
-        dataProviderCaptor.onRequest("/SUBJECT/1-items/1")
-        delay(1.milliseconds)
-
-        verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/1") }
-        genericMessages.last().also { genericMessage ->
-          verifyOrder {
-            genericMessage.setField("1", "a")
-            genericMessage.setField("2", "b")
-            cachingPublisher.publish(genericMessage)
-          }
-        }
-
-        dataProviderCaptor.onRequest("/SUBJECT/1-items/2")
-        delay(1.milliseconds)
-
-        verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/2") }
-        genericMessages.last().also { genericMessage ->
-          verifyOrder {
-            genericMessage.setField("1", "x")
-            genericMessage.setField("2", "y")
-            cachingPublisher.publish(genericMessage)
-          }
-        }
-
-        sharedFlow.emitUpdate(Remove(key = "2"))
-
-        delay(50.milliseconds)
-
-        sharedFlow.emitUpdate(Upsert(key = "3", value = mapOf("1" to "l", "2" to "m")))
-
-        delay(101.milliseconds)
-
-        verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
-        containerMessages.last().also { containerMessage ->
-          verifyOrder {
-            containerMessage.addElement("/SUBJECT/1-items/3")
-            containerMessage.removeElement("/SUBJECT/1-items/2")
-            cachingPublisher.publish(containerMessage)
-          }
-        }
-
-        dataProviderCaptor.onRequest("/SUBJECT/1-items/3")
-        delay(1.milliseconds)
-
-        verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/3") }
-        genericMessages.last().also { genericMessage ->
-          verifyOrder {
-            genericMessage.setField("1", "l")
-            genericMessage.setField("2", "m")
-            cachingPublisher.publish(genericMessage)
-          }
-        }
-
-        containerDataProviderCaptor.onDiscard("/SUBJECT/1")
-        dataProviderCaptor.onDiscard("/SUBJECT/1-items/1")
-        dataProviderCaptor.onDiscard("/SUBJECT/1-items/2")
-        dataProviderCaptor.onDiscard("/SUBJECT/1-items/3")
-      }
-
-      test("Generic Container - Insert at zero") {
-        dataSource.bind(scope = backgroundScope) {
-          activeContainer {
-            record {
-              pattern(
-                  pattern = "/SUBJECT/**",
-                  configure = { insertAt = HEAD },
-                  supplier = genericContainerFunction,
-              )
-            }
-          }
-        }
-
-        containerDataProviderCaptor.onRequest("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
-        val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
-
-        delay(50.milliseconds)
-
-        sharedFlow.emitUpdate(Upsert(key = "2", value = mapOf()))
-
-        delay(101.milliseconds)
-
-        verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
-        containerMessages.last().also { containerMessage ->
-          verifyOrder {
-            containerMessage.insertElement("/SUBJECT/1-items/1", 0)
-            containerMessage.insertElement("/SUBJECT/1-items/2", 0)
-            cachingPublisher.publish(containerMessage)
-          }
-        }
-
-        containerDataProviderCaptor.onDiscard("/SUBJECT/1")
-        delay(1.milliseconds)
-      }
-
-      test("Generic Container - Re-request") {
-        dataSource.bind(scope = backgroundScope) {
-          activeContainer {
-            record {
-              pattern(
-                  pattern = "/SUBJECT/**",
-                  configure = { insertAt = HEAD },
-                  supplier = genericContainerFunction,
-              )
-            }
-          }
-        }
-
-        containerDataProviderCaptor.onRequest("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
-        val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
-
-        delay(50.milliseconds)
-
-        sharedFlow.emitUpdate(Upsert(key = "2", value = mapOf()))
-
-        delay(101.milliseconds)
-
-        verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
-        containerMessages.last().also { containerMessage ->
-          verifyOrder {
-            containerMessage.insertElement("/SUBJECT/1-items/1", 0)
-            containerMessage.insertElement("/SUBJECT/1-items/2", 0)
-            cachingPublisher.publish(containerMessage)
-          }
-        }
-
-        containerDataProviderCaptor.onDiscard("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        // Resubscribe
-
-        containerDataProviderCaptor.onRequest("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
-        val sharedFlow2 = requestedContainerSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow2.emitUpdate(Upsert(key = "1", value = mapOf()))
-
-        delay(50.milliseconds)
-
-        sharedFlow2.emitUpdate(Upsert(key = "2", value = mapOf()))
-
-        delay(101.milliseconds)
-
-        verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
-
-        containerMessages.last().also { containerMessage ->
-          verifyOrder {
-            containerMessage.insertElement("/SUBJECT/1-items/1", 0)
-            containerMessage.insertElement("/SUBJECT/1-items/2", 0)
-            cachingPublisher.publish(containerMessage)
-          }
-        }
-
-        containerDataProviderCaptor.onDiscard("/SUBJECT/1")
-        delay(1.milliseconds)
-      }
-
-      test("Generic Container - Upsert and remove quicker than debounce") {
-        dataSource.bind(scope = backgroundScope) {
-          activeContainer {
-            record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
-          }
-        }
-
-        containerDataProviderCaptor.onRequest("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
-        val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
-        delay(50.milliseconds)
-
-        sharedFlow.emitUpdate(Remove(key = "1"))
-        delay(100.milliseconds)
-
-        verify(exactly = 0) { cachingPublisher.publish(any()) }
-
-        sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
-        delay(50.milliseconds)
-
-        sharedFlow.emitUpdate(Upsert(key = "2", value = mapOf()))
-        delay(50.milliseconds)
-
-        sharedFlow.emitUpdate(Remove(key = "1"))
-        delay(101.milliseconds)
-
-        verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
-        containerMessages.last().also { containerMessage ->
-          verifyOrder {
-            containerMessage.addElement("/SUBJECT/1-items/2")
-            cachingPublisher.publish(containerMessage)
-          }
-        }
-
-        dataProviderCaptor.onRequest("/SUBJECT/1-items/2")
-        delay(1.milliseconds)
-        verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/2") }
-        genericMessages.last().also { genericMessage ->
-          verify { cachingPublisher.publish(genericMessage) }
-        }
-
-        containerDataProviderCaptor.onDiscard("/SUBJECT/1")
-        dataProviderCaptor.onDiscard("/SUBJECT/1-items/2")
-        delay(1.milliseconds)
-
-        confirmVerified(cachedMessageFactory)
-      }
-
-      test("Generic Container - Cleanup on error") {
-        dataSource.bind(scope = backgroundScope) {
-          activeContainer {
-            record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
-          }
-        }
-
-        containerDataProviderCaptor.onRequest("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
-        val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow.subscriptionCount.value shouldNotBeEqual 0
-
-        sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
-        delay(50.milliseconds)
-
-        dataProviderCaptor.onRequest("/SUBJECT/1-items/1")
-        delay(1.milliseconds)
-
-        sharedFlow.subscriptionCount.value shouldNotBeEqual 0
-
-        sharedFlow.emit(Completion(IllegalStateException()))
-        delay(1.milliseconds)
-
-        sharedFlow.subscriptionCount.value shouldBeEqual 0
-
-        verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
-        subjectErrorEvents.last().also { subjectErrorEvent ->
-          verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
-        }
-
-        confirmVerified(cachedMessageFactory)
-      }
-
-      test("Generic Container - Cleanup on complete") {
-        dataSource.bind(scope = backgroundScope) {
-          activeContainer {
-            record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
-          }
-        }
-
-        containerDataProviderCaptor.onRequest("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
-        val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow.subscriptionCount.value shouldNotBeEqual 0
-
-        sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
-        delay(50.milliseconds)
-
-        dataProviderCaptor.onRequest("/SUBJECT/1-items/1")
-        delay(1.milliseconds)
-
-        sharedFlow.subscriptionCount.value shouldNotBeEqual 0
-
-        sharedFlow.emit(Completion())
-        delay(1.milliseconds)
-
-        verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
-        verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/1") }
-
-        sharedFlow.subscriptionCount.value shouldBeEqual 0
-
-        verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
-        subjectErrorEvents.last().also { subjectErrorEvent ->
-          verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
-        }
-
-        confirmVerified(cachedMessageFactory)
-      }
-
-      test("Generic Container - Row request without container request") {
-        dataSource.bind {
-          activeContainer {
-            record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
-          }
-        }
-
-        dataProviderCaptor.onRequest("/SUBJECT/1-items/1")
-        delay(1.milliseconds)
-
-        verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1-items/1", NotFound) }
-        subjectErrorEvents.last().also { subjectErrorEvent ->
-          verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
-        }
-      }
-
-      test("Generic Container - Invalid row request") {
-        dataSource.bind(scope = backgroundScope) {
-          activeContainer {
-            record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
-          }
-        }
-
-        containerDataProviderCaptor.onRequest("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
-        val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow.subscriptionCount.value shouldNotBeEqual 0
-
-        sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
-        delay(101.milliseconds)
-
-        verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
-
-        dataProviderCaptor.onRequest("/SUBJECT/1-items/2")
-        delay(9000.milliseconds)
-        verify(exactly = 0) {
-          cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1-items/2", NotFound)
-        }
-        delay(1001.milliseconds)
-
-        verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1-items/2", NotFound) }
-        subjectErrorEvents.last().also { subjectErrorEvent ->
-          verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
-        }
-
-        containerDataProviderCaptor.onDiscard("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        confirmVerified(cachedMessageFactory)
-      }
-
-      test("Generic Record - Publish and complete") {
-        dataSource.bind(scope = backgroundScope) {
-          active { record { pattern(pattern = "/SUBJECT/**", supplier = genericSubjectFunction) } }
-        }
-
-        requestedGenericSubjects.keys shouldNotContain "/SUBJECT/1"
-
-        dataProviderCaptor.onRequest("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        requestedGenericSubjects.keys shouldContain "/SUBJECT/1"
-
-        val sharedFlow = requestedGenericSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow.subscriptionCount.value shouldBeEqual 1
-
-        sharedFlow.emitUpdate(mapOf("1" to "a", "2" to "b"))
-
-        verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1") }
-        genericMessages.last().also { genericMessage ->
-          verifyOrder {
-            genericMessage.setField("1", "a")
-            genericMessage.setField("2", "b")
-            cachingPublisher.publish(genericMessage)
-          }
-        }
-
-        sharedFlow.emitUpdate(mapOf("1" to "x", "2" to "y"))
-
-        verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1") }
-        genericMessages.last().also { genericMessage ->
-          verifyOrder {
-            genericMessage.setField("1", "x")
-            genericMessage.setField("2", "y")
-            cachingPublisher.publish(genericMessage)
-          }
-        }
-
-        sharedFlow.emit(Completion())
-
-        verify {
-          cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound)
-          cachingPublisher.publishSubjectErrorEvent(subjectErrorEvents.first())
-        }
-
-        sharedFlow.subscriptionCount.value shouldBeEqual 0
-      }
-
-      test("Generic Record - Cleanup on error") {
-        dataSource.bind(scope = backgroundScope) {
-          active { record { pattern(pattern = "/SUBJECT/**", supplier = genericSubjectFunction) } }
-        }
-
-        requestedGenericSubjects.keys shouldNotContain "/SUBJECT/1"
-
-        dataProviderCaptor.onRequest("/SUBJECT/1")
-        delay(1.milliseconds)
-
-        requestedGenericSubjects.keys shouldContain "/SUBJECT/1"
-
-        val sharedFlow = requestedGenericSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow.subscriptionCount.value shouldBeEqual 1
-
-        sharedFlow.emitUpdate(mapOf("1" to "a", "2" to "b"))
-
-        verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1") }
-        genericMessages.last().also { genericMessage ->
-          verifyOrder {
-            genericMessage.setField("1", "a")
-            genericMessage.setField("2", "b")
-            cachingPublisher.publish(genericMessage)
-          }
-        }
-
-        sharedFlow.emit(Completion(IllegalStateException()))
-
-        sharedFlow.subscriptionCount.value shouldBeEqual 0
-
-        verify {
-          cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound)
-          cachingPublisher.publishSubjectErrorEvent(subjectErrorEvents.first())
-        }
-      }
-
-      test("Json Record - Publish and complete") {
-        dataSource.bind(scope = backgroundScope) {
-          active { json { pattern(pattern = "/SUBJECT/**", supplier = jsonSubjectFunction) } }
-        }
-
-        requestedJsonSubjects.keys shouldNotContain "/SUBJECT/1"
-        dataProviderCaptor.onRequest("/SUBJECT/1")
-        delay(1.milliseconds)
-        requestedJsonSubjects.keys shouldContain "/SUBJECT/1"
-
-        val sharedFlow = requestedJsonSubjects.getValue("/SUBJECT/1")
-
-        sharedFlow.subscriptionCount.value shouldBeEqual 1
-
-        val a = object {}
-        sharedFlow.emitUpdate(a)
-
-        verify { cachedMessageFactory.createJsonMessage("/SUBJECT/1", a) }
-        jsonMessages.size shouldBeEqual 1
-        jsonMessages.last().also { jsonMessage ->
-          verifyOrder { cachingPublisher.publish(jsonMessage) }
-        }
-
-        val b = object {}
-        sharedFlow.emitUpdate(b)
-
-        verify { cachedMessageFactory.createJsonMessage("/SUBJECT/1", b) }
-        jsonMessages.size shouldBeEqual 2
-        jsonMessages.last().also { jsonMessage ->
-          verifyOrder { cachingPublisher.publish(jsonMessage) }
-        }
-
-        sharedFlow.emit(Completion())
-
-        verify {
-          cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound)
-          cachingPublisher.publishSubjectErrorEvent(subjectErrorEvents.first())
-        }
-
-        sharedFlow.subscriptionCount.value shouldBeEqual 0
-      }
-
-      test("Json - receiver supplier receives decoded path variables and query parameters") {
-        var captured: Request? = null
-        dataSource.bind(scope = backgroundScope) {
-          active {
-            json {
-              namespace(AntPatternNamespace("/QUERY/{productPair}")) {
-                captured = this
-                MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
-              }
-            }
-          }
-        }
-
-        dataProviderCaptor.onRequest("/QUERY/EUR%2FUSD?location=ONSHORE&tenor=SPOT")
-        delay(1.milliseconds)
-
-        captured!!.also { request ->
-          request.path shouldBeEqual "/QUERY/EUR%2FUSD?location=ONSHORE&tenor=SPOT"
-          request.pathVariables shouldBeEqual mapOf("productPair" to "EUR/USD")
-          request.pathParameters shouldBeEqual listOf("QUERY", "EUR/USD")
-          request.queryParameters shouldBeEqual mapOf("location" to "ONSHORE", "tenor" to "SPOT")
-        }
-      }
-
-      test("decodeUsernameObjectMappings defaults to false") {
-        DataSourceSettings.decodeUsernameObjectMappings shouldBeEqual false
-      }
-
-      suspend fun withUsernameDecoding(enabled: Boolean, block: suspend () -> Unit) {
-        val original = DataSourceSettings.decodeUsernameObjectMappings
-        DataSourceSettings.decodeUsernameObjectMappings = enabled
-        try {
-          block()
-        } finally {
-          DataSourceSettings.decodeUsernameObjectMappings = original
-        }
-      }
-
-      test(
-          "Json - username object-mapping variables are left un-decoded when decoding is disabled"
-      ) {
-        withUsernameDecoding(enabled = false) {
-          var captured: Request? = null
-          dataSource.bind(scope = backgroundScope) {
-            active {
-              json {
-                namespace(
-                    AntPatternNamespace("/PRIVATE/{username}/{productPair}"),
-                    { objectMappings = mapOf("username" to "%u") },
-                ) {
-                  captured = this
-                  MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
-                }
-              }
-            }
-          }
-
-          dataProviderCaptor.onRequest("/PRIVATE/john%2Fdoe/EUR%2FUSD")
-          delay(1.milliseconds)
-
-          // The username (mapped from %u) is injected raw by Liberator, so it is not decoded, while
-          // the ordinary path variable still is.
-          captured!!.pathVariables shouldBeEqual
-              mapOf("username" to "john%2Fdoe", "productPair" to "EUR/USD")
-          // pathParameters holds every path segment, URL-decoded, regardless of the pattern.
-          captured!!.pathParameters shouldBeEqual listOf("PRIVATE", "john/doe", "EUR/USD")
-        }
-      }
-
-      test("Json - username object-mapping variables are decoded when decoding is enabled") {
-        withUsernameDecoding(enabled = true) {
-          var captured: Request? = null
-          dataSource.bind(scope = backgroundScope) {
-            active {
-              json {
-                namespace(
-                    AntPatternNamespace("/PRIVATE/{username}/{productPair}"),
-                    { objectMappings = mapOf("username" to "%u") },
-                ) {
-                  captured = this
-                  MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
-                }
-              }
-            }
-          }
-
-          dataProviderCaptor.onRequest("/PRIVATE/john%2Fdoe/EUR%2FUSD")
-          delay(1.milliseconds)
-
-          // With decoding enabled the username is URL-decoded like any other path variable.
-          captured!!.pathVariables shouldBeEqual
-              mapOf("username" to "john/doe", "productPair" to "EUR/USD")
-        }
-      }
-
-      // Liberator substitutes an empty segment when the session's mapping data has no such key.
-      context("a %{application} object mapping beside %u") {
-        suspend fun bindSettings(): () -> Request? {
-          var captured: Request? = null
-          dataSource.bind(scope = backgroundScope) {
-            active {
-              json {
-                namespace(
-                    AntPatternNamespace(
-                        "/PRIVATE/{username}/{application}/USER/SETTINGS",
-                        setOf("username", "application"),
-                    ),
+        val containerMessages = LoadingList<ContainerMessage> { mockk(relaxUnitFun = true) }
+        val genericMessages = LoadingList<GenericMessage> { mockk(relaxUnitFun = true) }
+        val jsonMessages = LoadingList<JsonMessage> { mockk(relaxUnitFun = true) }
+        val subjectErrorEvents = LoadingList<SubjectErrorEvent> { mockk() }
+
+        val cachedMessageFactory =
+            mockk<CachedMessageFactory> {
+                every { createContainerMessage(any()) } answers { containerMessages.next() }
+                every { createGenericMessage(any()) } answers { genericMessages.next() }
+                every { createJsonMessage(any(), any()) } answers { jsonMessages.next() }
+                every { createSubjectErrorEvent(any(), any()) } answers
                     {
-                      objectMappings = mapOf("username" to "%u", "application" to "%{application}")
-                    },
-                ) {
-                  captured = this
-                  MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
-                }
-              }
+                        subjectErrorEvents.next()
+                    }
             }
-          }
-          return { captured }
+
+        val cachingPublisher =
+            mockk<CachingPublisher> {
+                every { this@mockk.cachedMessageFactory } returns cachedMessageFactory
+                every { publishSubjectErrorEvent(any()) } just Runs
+                every { publish(any()) } just Runs
+            }
+
+        val dataSource =
+            mockk<DataSource> {
+                every {
+                    createCachingPublisher(any<AntPatternNamespace>(), capture(dataProviders))
+                } answers
+                    {
+                        secondArg<CachingDataProvider>().setPublisher(cachingPublisher)
+                        cachingPublisher
+                    }
+            }
+
+        val requestedContainerSubjects =
+            mutableMapOf<
+                String,
+                MutableSharedFlow<ValueOrCompletion<ContainerEvent<Map<String, String>>>>,
+            >()
+        val genericContainerFunction: RequestSupplier<Flow<ContainerEvent<Map<String, String>>>> =
+            RequestSupplier {
+                MutableSharedFlow<ValueOrCompletion<ContainerEvent<Map<String, String>>>>()
+                    .also { requestedContainerSubjects[path] = it }
+                    .dematerialize()
+            }
+
+        val requestedGenericSubjects =
+            ConcurrentHashMap<String, MutableSharedFlow<ValueOrCompletion<Map<String, String>>>>()
+        val genericSubjectFunction: RequestSupplier<Flow<Map<String, String>>> = RequestSupplier {
+            MutableSharedFlow<ValueOrCompletion<Map<String, String>>>()
+                .also { requestedGenericSubjects[path] = it }
+                .dematerialize()
         }
 
-        test("is exposed raw when named raw") {
-          val captured = bindSettings()
-
-          dataProviderCaptor.onRequest("/PRIVATE/user1/app%2F1/USER/SETTINGS")
-          delay(1.milliseconds)
-
-          captured()!!.pathVariables shouldBeEqual
-              mapOf("username" to "user1", "application" to "app%2F1")
+        val requestedJsonSubjects =
+            mutableMapOf<String, MutableSharedFlow<ValueOrCompletion<Any>>>()
+        val jsonSubjectFunction: RequestSupplier<Flow<Any>> = RequestSupplier {
+            MutableSharedFlow<ValueOrCompletion<Any>>()
+                .also { requestedJsonSubjects[path] = it }
+                .dematerialize()
         }
 
-        test("binds with an empty application segment") {
-          val captured = bindSettings()
+        test("Generic Container - Emits empty update after timeout") {
+            dataSource.bind(scope = backgroundScope) {
+                activeContainer {
+                    record {
+                        pattern(
+                            pattern = "/SUBJECT/**",
+                            configure = { structureDebounce = Duration.ofMillis(10) },
+                            supplier = genericContainerFunction,
+                        )
+                    }
+                }
+            }
 
-          dataProviderCaptor.onRequest("/PRIVATE/user1//USER/SETTINGS")
-          delay(1.milliseconds)
+            containerDataProviderCaptor.onRequest("/SUBJECT/1")
 
-          captured()!!.pathVariables shouldBeEqual mapOf("username" to "user1", "application" to "")
+            delay(10.milliseconds)
+
+            verify(exactly = 0) { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+
+            delay(1.milliseconds)
+
+            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+
+            val message = containerMessages.single()
+
+            verify(exactly = 0) { message.addElement(any()) }
+            verify(exactly = 0) { message.insertElement(any(), any()) }
+
+            verify { cachingPublisher.publish(message) }
+
+            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
         }
-      }
+
+        test("Generic Container - Default add and removals") {
+            dataSource.bind(scope = backgroundScope) {
+                activeContainer {
+                    record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
+                }
+            }
+
+            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+
+            delay(1.milliseconds)
+            requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
+            val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf("1" to "a", "2" to "b")))
+
+            delay(50.milliseconds)
+
+            sharedFlow.emitUpdate(Upsert(key = "2", value = mapOf("1" to "x", "2" to "y")))
+
+            verify(exactly = 0) { cachingPublisher.publish(any()) }
+            delay(50.milliseconds)
+
+            verify(exactly = 0) { cachingPublisher.publish(any()) }
+            delay(51.milliseconds)
+
+            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            containerMessages.last().also { containerMessage ->
+                verifyOrder {
+                    containerMessage.addElement("/SUBJECT/1-items/1")
+                    containerMessage.addElement("/SUBJECT/1-items/2")
+                    cachingPublisher.publish(containerMessage)
+                }
+            }
+
+            dataProviderCaptor.onRequest("/SUBJECT/1-items/1")
+            delay(1.milliseconds)
+
+            verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/1") }
+            genericMessages.last().also { genericMessage ->
+                verifyOrder {
+                    genericMessage.setField("1", "a")
+                    genericMessage.setField("2", "b")
+                    cachingPublisher.publish(genericMessage)
+                }
+            }
+
+            dataProviderCaptor.onRequest("/SUBJECT/1-items/2")
+            delay(1.milliseconds)
+
+            verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/2") }
+            genericMessages.last().also { genericMessage ->
+                verifyOrder {
+                    genericMessage.setField("1", "x")
+                    genericMessage.setField("2", "y")
+                    cachingPublisher.publish(genericMessage)
+                }
+            }
+
+            sharedFlow.emitUpdate(Remove(key = "2"))
+
+            delay(50.milliseconds)
+
+            sharedFlow.emitUpdate(Upsert(key = "3", value = mapOf("1" to "l", "2" to "m")))
+
+            delay(101.milliseconds)
+
+            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            containerMessages.last().also { containerMessage ->
+                verifyOrder {
+                    containerMessage.addElement("/SUBJECT/1-items/3")
+                    containerMessage.removeElement("/SUBJECT/1-items/2")
+                    cachingPublisher.publish(containerMessage)
+                }
+            }
+
+            dataProviderCaptor.onRequest("/SUBJECT/1-items/3")
+            delay(1.milliseconds)
+
+            verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/3") }
+            genericMessages.last().also { genericMessage ->
+                verifyOrder {
+                    genericMessage.setField("1", "l")
+                    genericMessage.setField("2", "m")
+                    cachingPublisher.publish(genericMessage)
+                }
+            }
+
+            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            dataProviderCaptor.onDiscard("/SUBJECT/1-items/1")
+            dataProviderCaptor.onDiscard("/SUBJECT/1-items/2")
+            dataProviderCaptor.onDiscard("/SUBJECT/1-items/3")
+        }
+
+        test("Generic Container - Insert at zero") {
+            dataSource.bind(scope = backgroundScope) {
+                activeContainer {
+                    record {
+                        pattern(
+                            pattern = "/SUBJECT/**",
+                            configure = { insertAt = HEAD },
+                            supplier = genericContainerFunction,
+                        )
+                    }
+                }
+            }
+
+            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
+            val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
+
+            delay(50.milliseconds)
+
+            sharedFlow.emitUpdate(Upsert(key = "2", value = mapOf()))
+
+            delay(101.milliseconds)
+
+            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            containerMessages.last().also { containerMessage ->
+                verifyOrder {
+                    containerMessage.insertElement("/SUBJECT/1-items/1", 0)
+                    containerMessage.insertElement("/SUBJECT/1-items/2", 0)
+                    cachingPublisher.publish(containerMessage)
+                }
+            }
+
+            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            delay(1.milliseconds)
+        }
+
+        test("Generic Container - Re-request") {
+            dataSource.bind(scope = backgroundScope) {
+                activeContainer {
+                    record {
+                        pattern(
+                            pattern = "/SUBJECT/**",
+                            configure = { insertAt = HEAD },
+                            supplier = genericContainerFunction,
+                        )
+                    }
+                }
+            }
+
+            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
+            val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
+
+            delay(50.milliseconds)
+
+            sharedFlow.emitUpdate(Upsert(key = "2", value = mapOf()))
+
+            delay(101.milliseconds)
+
+            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            containerMessages.last().also { containerMessage ->
+                verifyOrder {
+                    containerMessage.insertElement("/SUBJECT/1-items/1", 0)
+                    containerMessage.insertElement("/SUBJECT/1-items/2", 0)
+                    cachingPublisher.publish(containerMessage)
+                }
+            }
+
+            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            // Resubscribe
+
+            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
+            val sharedFlow2 = requestedContainerSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow2.emitUpdate(Upsert(key = "1", value = mapOf()))
+
+            delay(50.milliseconds)
+
+            sharedFlow2.emitUpdate(Upsert(key = "2", value = mapOf()))
+
+            delay(101.milliseconds)
+
+            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+
+            containerMessages.last().also { containerMessage ->
+                verifyOrder {
+                    containerMessage.insertElement("/SUBJECT/1-items/1", 0)
+                    containerMessage.insertElement("/SUBJECT/1-items/2", 0)
+                    cachingPublisher.publish(containerMessage)
+                }
+            }
+
+            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            delay(1.milliseconds)
+        }
+
+        test("Generic Container - Upsert and remove quicker than debounce") {
+            dataSource.bind(scope = backgroundScope) {
+                activeContainer {
+                    record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
+                }
+            }
+
+            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
+            val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
+            delay(50.milliseconds)
+
+            sharedFlow.emitUpdate(Remove(key = "1"))
+            delay(100.milliseconds)
+
+            verify(exactly = 0) { cachingPublisher.publish(any()) }
+
+            sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
+            delay(50.milliseconds)
+
+            sharedFlow.emitUpdate(Upsert(key = "2", value = mapOf()))
+            delay(50.milliseconds)
+
+            sharedFlow.emitUpdate(Remove(key = "1"))
+            delay(101.milliseconds)
+
+            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            containerMessages.last().also { containerMessage ->
+                verifyOrder {
+                    containerMessage.addElement("/SUBJECT/1-items/2")
+                    cachingPublisher.publish(containerMessage)
+                }
+            }
+
+            dataProviderCaptor.onRequest("/SUBJECT/1-items/2")
+            delay(1.milliseconds)
+            verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/2") }
+            genericMessages.last().also { genericMessage ->
+                verify { cachingPublisher.publish(genericMessage) }
+            }
+
+            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            dataProviderCaptor.onDiscard("/SUBJECT/1-items/2")
+            delay(1.milliseconds)
+
+            confirmVerified(cachedMessageFactory)
+        }
+
+        test("Generic Container - Cleanup on error") {
+            dataSource.bind(scope = backgroundScope) {
+                activeContainer {
+                    record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
+                }
+            }
+
+            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
+            val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow.subscriptionCount.value shouldNotBeEqual 0
+
+            sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
+            delay(50.milliseconds)
+
+            dataProviderCaptor.onRequest("/SUBJECT/1-items/1")
+            delay(1.milliseconds)
+
+            sharedFlow.subscriptionCount.value shouldNotBeEqual 0
+
+            sharedFlow.emit(Completion(IllegalStateException()))
+            delay(1.milliseconds)
+
+            sharedFlow.subscriptionCount.value shouldBeEqual 0
+
+            verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
+            subjectErrorEvents.last().also { subjectErrorEvent ->
+                verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
+            }
+
+            confirmVerified(cachedMessageFactory)
+        }
+
+        test("Generic Container - Cleanup on complete") {
+            dataSource.bind(scope = backgroundScope) {
+                activeContainer {
+                    record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
+                }
+            }
+
+            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
+            val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow.subscriptionCount.value shouldNotBeEqual 0
+
+            sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
+            delay(50.milliseconds)
+
+            dataProviderCaptor.onRequest("/SUBJECT/1-items/1")
+            delay(1.milliseconds)
+
+            sharedFlow.subscriptionCount.value shouldNotBeEqual 0
+
+            sharedFlow.emit(Completion())
+            delay(1.milliseconds)
+
+            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/1") }
+
+            sharedFlow.subscriptionCount.value shouldBeEqual 0
+
+            verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
+            subjectErrorEvents.last().also { subjectErrorEvent ->
+                verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
+            }
+
+            confirmVerified(cachedMessageFactory)
+        }
+
+        test("Generic Container - Row request without container request") {
+            dataSource.bind {
+                activeContainer {
+                    record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
+                }
+            }
+
+            dataProviderCaptor.onRequest("/SUBJECT/1-items/1")
+            delay(1.milliseconds)
+
+            verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1-items/1", NotFound) }
+            subjectErrorEvents.last().also { subjectErrorEvent ->
+                verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
+            }
+        }
+
+        test("Generic Container - Invalid row request") {
+            dataSource.bind(scope = backgroundScope) {
+                activeContainer {
+                    record { pattern(pattern = "/SUBJECT/**", supplier = genericContainerFunction) }
+                }
+            }
+
+            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
+            val sharedFlow = requestedContainerSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow.subscriptionCount.value shouldNotBeEqual 0
+
+            sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
+            delay(101.milliseconds)
+
+            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+
+            dataProviderCaptor.onRequest("/SUBJECT/1-items/2")
+            delay(9000.milliseconds)
+            verify(exactly = 0) {
+                cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1-items/2", NotFound)
+            }
+            delay(1001.milliseconds)
+
+            verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1-items/2", NotFound) }
+            subjectErrorEvents.last().also { subjectErrorEvent ->
+                verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
+            }
+
+            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            confirmVerified(cachedMessageFactory)
+        }
+
+        test("Generic Record - Publish and complete") {
+            dataSource.bind(scope = backgroundScope) {
+                active {
+                    record { pattern(pattern = "/SUBJECT/**", supplier = genericSubjectFunction) }
+                }
+            }
+
+            requestedGenericSubjects.keys shouldNotContain "/SUBJECT/1"
+
+            dataProviderCaptor.onRequest("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            requestedGenericSubjects.keys shouldContain "/SUBJECT/1"
+
+            val sharedFlow = requestedGenericSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow.subscriptionCount.value shouldBeEqual 1
+
+            sharedFlow.emitUpdate(mapOf("1" to "a", "2" to "b"))
+
+            verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1") }
+            genericMessages.last().also { genericMessage ->
+                verifyOrder {
+                    genericMessage.setField("1", "a")
+                    genericMessage.setField("2", "b")
+                    cachingPublisher.publish(genericMessage)
+                }
+            }
+
+            sharedFlow.emitUpdate(mapOf("1" to "x", "2" to "y"))
+
+            verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1") }
+            genericMessages.last().also { genericMessage ->
+                verifyOrder {
+                    genericMessage.setField("1", "x")
+                    genericMessage.setField("2", "y")
+                    cachingPublisher.publish(genericMessage)
+                }
+            }
+
+            sharedFlow.emit(Completion())
+
+            verify {
+                cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound)
+                cachingPublisher.publishSubjectErrorEvent(subjectErrorEvents.first())
+            }
+
+            sharedFlow.subscriptionCount.value shouldBeEqual 0
+        }
+
+        test("Generic Record - Cleanup on error") {
+            dataSource.bind(scope = backgroundScope) {
+                active {
+                    record { pattern(pattern = "/SUBJECT/**", supplier = genericSubjectFunction) }
+                }
+            }
+
+            requestedGenericSubjects.keys shouldNotContain "/SUBJECT/1"
+
+            dataProviderCaptor.onRequest("/SUBJECT/1")
+            delay(1.milliseconds)
+
+            requestedGenericSubjects.keys shouldContain "/SUBJECT/1"
+
+            val sharedFlow = requestedGenericSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow.subscriptionCount.value shouldBeEqual 1
+
+            sharedFlow.emitUpdate(mapOf("1" to "a", "2" to "b"))
+
+            verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1") }
+            genericMessages.last().also { genericMessage ->
+                verifyOrder {
+                    genericMessage.setField("1", "a")
+                    genericMessage.setField("2", "b")
+                    cachingPublisher.publish(genericMessage)
+                }
+            }
+
+            sharedFlow.emit(Completion(IllegalStateException()))
+
+            sharedFlow.subscriptionCount.value shouldBeEqual 0
+
+            verify {
+                cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound)
+                cachingPublisher.publishSubjectErrorEvent(subjectErrorEvents.first())
+            }
+        }
+
+        test("Json Record - Publish and complete") {
+            dataSource.bind(scope = backgroundScope) {
+                active { json { pattern(pattern = "/SUBJECT/**", supplier = jsonSubjectFunction) } }
+            }
+
+            requestedJsonSubjects.keys shouldNotContain "/SUBJECT/1"
+            dataProviderCaptor.onRequest("/SUBJECT/1")
+            delay(1.milliseconds)
+            requestedJsonSubjects.keys shouldContain "/SUBJECT/1"
+
+            val sharedFlow = requestedJsonSubjects.getValue("/SUBJECT/1")
+
+            sharedFlow.subscriptionCount.value shouldBeEqual 1
+
+            val a = object {}
+            sharedFlow.emitUpdate(a)
+
+            verify { cachedMessageFactory.createJsonMessage("/SUBJECT/1", a) }
+            jsonMessages.size shouldBeEqual 1
+            jsonMessages.last().also { jsonMessage ->
+                verifyOrder { cachingPublisher.publish(jsonMessage) }
+            }
+
+            val b = object {}
+            sharedFlow.emitUpdate(b)
+
+            verify { cachedMessageFactory.createJsonMessage("/SUBJECT/1", b) }
+            jsonMessages.size shouldBeEqual 2
+            jsonMessages.last().also { jsonMessage ->
+                verifyOrder { cachingPublisher.publish(jsonMessage) }
+            }
+
+            sharedFlow.emit(Completion())
+
+            verify {
+                cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound)
+                cachingPublisher.publishSubjectErrorEvent(subjectErrorEvents.first())
+            }
+
+            sharedFlow.subscriptionCount.value shouldBeEqual 0
+        }
+
+        test("Json - receiver supplier receives decoded path variables and query parameters") {
+            var captured: Request? = null
+            dataSource.bind(scope = backgroundScope) {
+                active {
+                    json {
+                        namespace(AntPatternNamespace("/QUERY/{productPair}")) {
+                            captured = this
+                            MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
+                        }
+                    }
+                }
+            }
+
+            dataProviderCaptor.onRequest("/QUERY/EUR%2FUSD?location=ONSHORE&tenor=SPOT")
+            delay(1.milliseconds)
+
+            captured!!.also { request ->
+                request.path shouldBeEqual "/QUERY/EUR%2FUSD?location=ONSHORE&tenor=SPOT"
+                request.pathVariables shouldBeEqual mapOf("productPair" to "EUR/USD")
+                request.pathParameters shouldBeEqual listOf("QUERY", "EUR/USD")
+                request.queryParameters shouldBeEqual
+                    mapOf("location" to "ONSHORE", "tenor" to "SPOT")
+            }
+        }
+
+        test("decodeUsernameObjectMappings defaults to false") {
+            DataSourceSettings.decodeUsernameObjectMappings shouldBeEqual false
+        }
+
+        suspend fun withUsernameDecoding(enabled: Boolean, block: suspend () -> Unit) {
+            val original = DataSourceSettings.decodeUsernameObjectMappings
+            DataSourceSettings.decodeUsernameObjectMappings = enabled
+            try {
+                block()
+            } finally {
+                DataSourceSettings.decodeUsernameObjectMappings = original
+            }
+        }
+
+        test(
+            "Json - username object-mapping variables are left un-decoded when decoding is disabled",
+        ) {
+            withUsernameDecoding(enabled = false) {
+                var captured: Request? = null
+                dataSource.bind(scope = backgroundScope) {
+                    active {
+                        json {
+                            namespace(
+                                AntPatternNamespace("/PRIVATE/{username}/{productPair}"),
+                                { objectMappings = mapOf("username" to "%u") },
+                            ) {
+                                captured = this
+                                MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
+                            }
+                        }
+                    }
+                }
+
+                dataProviderCaptor.onRequest("/PRIVATE/john%2Fdoe/EUR%2FUSD")
+                delay(1.milliseconds)
+
+                // The username (mapped from %u) is injected raw by Liberator, so it is not decoded,
+                // while
+                // the ordinary path variable still is.
+                captured!!.pathVariables shouldBeEqual
+                    mapOf("username" to "john%2Fdoe", "productPair" to "EUR/USD")
+                // pathParameters holds every path segment, URL-decoded, regardless of the pattern.
+                captured!!.pathParameters shouldBeEqual listOf("PRIVATE", "john/doe", "EUR/USD")
+            }
+        }
+
+        test("Json - username object-mapping variables are decoded when decoding is enabled") {
+            withUsernameDecoding(enabled = true) {
+                var captured: Request? = null
+                dataSource.bind(scope = backgroundScope) {
+                    active {
+                        json {
+                            namespace(
+                                AntPatternNamespace("/PRIVATE/{username}/{productPair}"),
+                                { objectMappings = mapOf("username" to "%u") },
+                            ) {
+                                captured = this
+                                MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
+                            }
+                        }
+                    }
+                }
+
+                dataProviderCaptor.onRequest("/PRIVATE/john%2Fdoe/EUR%2FUSD")
+                delay(1.milliseconds)
+
+                // With decoding enabled the username is URL-decoded like any other path variable.
+                captured!!.pathVariables shouldBeEqual
+                    mapOf("username" to "john/doe", "productPair" to "EUR/USD")
+            }
+        }
+
+        // Liberator substitutes an empty segment when the session's mapping data has no such key.
+        context("a %{application} object mapping beside %u") {
+            suspend fun bindSettings(): () -> Request? {
+                var captured: Request? = null
+                dataSource.bind(scope = backgroundScope) {
+                    active {
+                        json {
+                            namespace(
+                                AntPatternNamespace(
+                                    "/PRIVATE/{username}/{application}/USER/SETTINGS",
+                                    setOf("username", "application"),
+                                ),
+                                {
+                                    objectMappings =
+                                        mapOf("username" to "%u", "application" to "%{application}")
+                                },
+                            ) {
+                                captured = this
+                                MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
+                            }
+                        }
+                    }
+                }
+                return { captured }
+            }
+
+            test("is exposed raw when named raw") {
+                val captured = bindSettings()
+
+                dataProviderCaptor.onRequest("/PRIVATE/user1/app%2F1/USER/SETTINGS")
+                delay(1.milliseconds)
+
+                captured()!!.pathVariables shouldBeEqual
+                    mapOf("username" to "user1", "application" to "app%2F1")
+            }
+
+            test("binds with an empty application segment") {
+                val captured = bindSettings()
+
+                dataProviderCaptor.onRequest("/PRIVATE/user1//USER/SETTINGS")
+                delay(1.milliseconds)
+
+                captured()!!.pathVariables shouldBeEqual
+                    mapOf("username" to "user1", "application" to "")
+            }
+        }
     })

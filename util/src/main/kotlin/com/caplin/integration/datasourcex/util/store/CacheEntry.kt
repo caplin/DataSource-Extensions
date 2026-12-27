@@ -5,7 +5,7 @@ package com.caplin.integration.datasourcex.util.store
  * stale, older read-through is rejected by version instead of silently repopulating the value.
  */
 internal sealed interface CacheEntry<out V> {
-  val version: Long
+    val version: Long
 }
 
 internal data class Live<out V>(val value: V, override val version: Long) : CacheEntry<V>

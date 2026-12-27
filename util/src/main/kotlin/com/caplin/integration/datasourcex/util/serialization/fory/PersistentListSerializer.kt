@@ -16,26 +16,27 @@ internal class PersistentListSerializer(
     type: Class<PersistentList<*>>,
 ) : CollectionSerializer<PersistentList<*>>(typeResolver, type, true) {
 
-  override fun newCollection(
-      readContext: ReadContext,
-      elementReadAlwaysAdvances: Boolean,
-  ): MutableCollection<*> {
-    val numElements = readCollectionSize(readContext, readContext.buffer, elementReadAlwaysAdvances)
-    setNumElements(numElements)
-    val list = ArrayList<Any?>(numElements)
-    readContext.reference(list)
-    return list
-  }
+    override fun newCollection(
+        readContext: ReadContext,
+        elementReadAlwaysAdvances: Boolean,
+    ): MutableCollection<*> {
+        val numElements =
+            readCollectionSize(readContext, readContext.buffer, elementReadAlwaysAdvances)
+        setNumElements(numElements)
+        val list = ArrayList<Any?>(numElements)
+        readContext.reference(list)
+        return list
+    }
 
-  override fun newCollection(
-      copyContext: CopyContext,
-      collection: Collection<*>,
-  ): MutableCollection<*> {
-    return ArrayList<Any?>(collection.size)
-  }
+    override fun newCollection(
+        copyContext: CopyContext,
+        collection: Collection<*>,
+    ): MutableCollection<*> {
+        return ArrayList<Any?>(collection.size)
+    }
 
-  @Suppress("UNCHECKED_CAST")
-  override fun onCollectionRead(collection: Collection<*>): PersistentList<*> {
-    return (collection as Collection<Any>).toPersistentList()
-  }
+    @Suppress("UNCHECKED_CAST")
+    override fun onCollectionRead(collection: Collection<*>): PersistentList<*> {
+        return (collection as Collection<Any>).toPersistentList()
+    }
 }

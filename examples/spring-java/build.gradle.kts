@@ -18,5 +18,5 @@ java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
 dependencies {
   implementation(project(":spring-boot-starter-datasource"))
   implementation("org.springframework.boot:spring-boot-starter")
-  implementation("org.jspecify:jspecify:1.0.0")
+  implementation("org.jspecify:jspecify")
 }

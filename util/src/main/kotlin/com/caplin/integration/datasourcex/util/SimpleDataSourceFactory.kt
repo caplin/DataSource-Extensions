@@ -23,97 +23,99 @@ import tools.jackson.module.kotlin.jacksonMapperBuilder
  */
 object SimpleDataSourceFactory {
 
-  private const val MAX_PATH_LENGTH = 32
+    private const val MAX_PATH_LENGTH = 32
 
-  private val logger = getLogger<SimpleDataSourceFactory>()
+    private val logger = getLogger<SimpleDataSourceFactory>()
 
-  /**
-   * The default Jackson 2 [ObjectMapper] used for serializing and deserializing JSON payloads.
-   * Pre-configured with the JavaTime module and DataSource serialization extensions.
-   */
-  val defaultJackson2ObjectMapper: ObjectMapper
-    get() = Jackson2.objectMapper
+    /**
+     * The default Jackson 2 [ObjectMapper] used for serializing and deserializing JSON payloads.
+     * Pre-configured with the JavaTime module and DataSource serialization extensions.
+     */
+    val defaultJackson2ObjectMapper: ObjectMapper
+        get() = Jackson2.objectMapper
 
-  @JvmStatic
-  fun createJackson2JsonHandler(objectMapper: ObjectMapper): Jackson2JsonHandler =
-      Jackson2JsonHandler(objectMapper)
+    @JvmStatic
+    fun createJackson2JsonHandler(objectMapper: ObjectMapper): Jackson2JsonHandler =
+        Jackson2JsonHandler(objectMapper)
 
-  val defaultJackson2JsonHandler: Jackson2JsonHandler
-    get() = Jackson2.jsonHandler
+    val defaultJackson2JsonHandler: Jackson2JsonHandler
+        get() = Jackson2.jsonHandler
 
-  /**
-   * The default Jackson 3 [Jackson3ObjectMapper], pre-configured with the DataSource serialization
-   * extensions. Requires Jackson 3 on the runtime classpath.
-   */
-  val defaultJackson3ObjectMapper: Jackson3ObjectMapper
-    get() = Jackson3.objectMapper
+    /**
+     * The default Jackson 3 [Jackson3ObjectMapper], pre-configured with the DataSource
+     * serialization extensions. Requires Jackson 3 on the runtime classpath.
+     */
+    val defaultJackson3ObjectMapper: Jackson3ObjectMapper
+        get() = Jackson3.objectMapper
 
-  @JvmStatic
-  fun createJackson3JsonHandler(objectMapper: Jackson3ObjectMapper): Jackson3JsonHandler =
-      Jackson3JsonHandler(objectMapper)
+    @JvmStatic
+    fun createJackson3JsonHandler(objectMapper: Jackson3ObjectMapper): Jackson3JsonHandler =
+        Jackson3JsonHandler(objectMapper)
 
-  val defaultJackson3JsonHandler: Jackson3JsonHandler
-    get() = Jackson3.jsonHandler
+    val defaultJackson3JsonHandler: Jackson3JsonHandler
+        get() = Jackson3.jsonHandler
 
-  // Each Jackson generation's defaults live in their own holder so that loading
-  // SimpleDataSourceFactory (or using one generation) never triggers class-loading of the other.
-  // This keeps the Jackson 2 path usable when Jackson 3 is absent from the runtime, and vice versa.
-  private object Jackson2 {
-    val objectMapper: ObjectMapper =
-        jacksonObjectMapper()
-            .configure(WRITE_DATES_AS_TIMESTAMPS, false)
-            .registerModule(JavaTimeModule())
-            .registerDataSourceModule()
-    val jsonHandler: Jackson2JsonHandler = createJackson2JsonHandler(objectMapper)
-  }
+    // Each Jackson generation's defaults live in their own holder so that loading
+    // SimpleDataSourceFactory (or using one generation) never triggers class-loading of the other.
+    // This keeps the Jackson 2 path usable when Jackson 3 is absent from the runtime, and vice
+    // versa.
+    private object Jackson2 {
+        val objectMapper: ObjectMapper =
+            jacksonObjectMapper()
+                .configure(WRITE_DATES_AS_TIMESTAMPS, false)
+                .registerModule(JavaTimeModule())
+                .registerDataSourceModule()
+        val jsonHandler: Jackson2JsonHandler = createJackson2JsonHandler(objectMapper)
+    }
 
-  private object Jackson3 {
-    val objectMapper: Jackson3ObjectMapper = jacksonMapperBuilder().addDataSourceModule().build()
-    val jsonHandler: Jackson3JsonHandler = createJackson3JsonHandler(objectMapper)
-  }
+    private object Jackson3 {
+        val objectMapper: Jackson3ObjectMapper =
+            jacksonMapperBuilder().addDataSourceModule().build()
+        val jsonHandler: Jackson3JsonHandler = createJackson3JsonHandler(objectMapper)
+    }
 
-  /**
-   * Creates a data source based on the given simple configuration.
-   *
-   * @param simpleConfig The simple configuration for the data source.
-   * @param jsonHandler The [JsonHandler] to use for serializing and deserializing JSON payloads.
-   *   This defaults to the Jackson 3 [defaultJackson3JsonHandler] backed by
-   *   [defaultJackson3ObjectMapper].
-   * @return The created data source.
-   */
-  @JvmStatic
-  fun createDataSource(
-      simpleConfig: SimpleDataSourceConfig,
-      jsonHandler: JsonHandler<*> = defaultJackson3JsonHandler,
-  ): LifecycleDataSource {
-    val logPath =
-        simpleConfig.logDirectory
-            ?: run {
-              val tmpLogPath =
-                  Files.createTempDirectory(
-                      simpleConfig.name.replace("\\s".toRegex(), "").take(MAX_PATH_LENGTH),
-                  )
-              logger.warn {
-                "log file path is not specified, writing datasource logs to $tmpLogPath"
-              }
-              tmpLogPath
-            }
-    val logDirectory = logPath.toFile()
-    check(!logDirectory.exists() || logDirectory.isDirectory) { "$logPath is not a directory" }
-    logDirectory.mkdirs()
+    /**
+     * Creates a data source based on the given simple configuration.
+     *
+     * @param simpleConfig The simple configuration for the data source.
+     * @param jsonHandler The [JsonHandler] to use for serializing and deserializing JSON payloads.
+     *   This defaults to the Jackson 3 [defaultJackson3JsonHandler] backed by
+     *   [defaultJackson3ObjectMapper].
+     * @return The created data source.
+     */
+    @JvmStatic
+    fun createDataSource(
+        simpleConfig: SimpleDataSourceConfig,
+        jsonHandler: JsonHandler<*> = defaultJackson3JsonHandler,
+    ): LifecycleDataSource {
+        val logPath =
+            simpleConfig.logDirectory
+                ?: run {
+                    val tmpLogPath =
+                        Files.createTempDirectory(
+                            simpleConfig.name.replace("\\s".toRegex(), "").take(MAX_PATH_LENGTH),
+                        )
+                    logger.warn {
+                        "log file path is not specified, writing datasource logs to $tmpLogPath"
+                    }
+                    tmpLogPath
+                }
+        val logDirectory = logPath.toFile()
+        check(!logDirectory.exists() || logDirectory.isDirectory) { "$logPath is not a directory" }
+        logDirectory.mkdirs()
 
-    val peerConfiguration =
-        when (simpleConfig) {
-          is SimpleDataSourceConfig.Discovery ->
-              """
+        val peerConfiguration =
+            when (simpleConfig) {
+                is SimpleDataSourceConfig.Discovery ->
+                    """
                 |discovery-addr         ${simpleConfig.hostname}
                 |discovery-cluster-name ${simpleConfig.clusterName}
                 |datasrc-name           ${simpleConfig.name}
                 |datasrc-local-label    ${simpleConfig.localLabel}
                 """
 
-          is SimpleDataSourceConfig.Peer ->
-              """
+                is SimpleDataSourceConfig.Peer ->
+                    """
                 |datasrc-name         ${simpleConfig.name}
                 |datasrc-local-label  ${simpleConfig.localLabel}
                 |datasrc-dev-override ${simpleConfig.devOverride}
@@ -138,11 +140,11 @@ object SimpleDataSourceFactory {
               }
             }
                 """
-        }
+            }
 
-    // Limit packet log to a max size of 500MB, keep 10 of them -> 5 gb (ish) in total
-    val logConfig =
-        """
+        // Limit packet log to a max size of 500MB, keep 10 of them -> 5 gb (ish) in total
+        val logConfig =
+            """
             |datasrc-pkt-log packet-%a.log
             |event-log event-%a.log
             |log-level INFO
@@ -157,19 +159,19 @@ object SimpleDataSourceFactory {
             |end-log
             """
 
-    val config =
-        """
+        val config =
+            """
             $logConfig
             
             $peerConfiguration
             
             ${simpleConfig.extraConfig.orEmpty()}
             """
-            .trimMargin()
+                .trimMargin()
 
-    return LifecycleDataSource(
-        DataSource.fromConfigString(config, Logger.getLogger(DataSource::class.qualifiedName))
-            .apply { extraConfiguration.jsonHandler = jsonHandler },
-    )
-  }
+        return LifecycleDataSource(
+            DataSource.fromConfigString(config, Logger.getLogger(DataSource::class.qualifiedName))
+                .apply { extraConfiguration.jsonHandler = jsonHandler },
+        )
+    }
 }

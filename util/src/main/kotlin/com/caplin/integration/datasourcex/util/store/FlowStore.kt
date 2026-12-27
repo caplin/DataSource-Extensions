@@ -19,37 +19,39 @@ import kotlinx.coroutines.launch
  * sequence totally ordered.
  */
 interface FlowStore<K : Any, V : Any> {
-  /** The live, delta-only stream of versioned mutations. */
-  fun asFlow(): SharedFlow<VersionedMapEvent<K, V>>
+    /** The live, delta-only stream of versioned mutations. */
+    fun asFlow(): SharedFlow<VersionedMapEvent<K, V>>
 
-  /**
-   * A get-and-subscribe view: emits the entries [query] loads now (as [VersionedMapEvent.Upsert]),
-   * then follows the live stream, version-gated per key so the snapshot and the tail never
-   * conflict. [query] is the bulk current state (key to value+version); it runs blocking on the
-   * store's dispatcher and is not written to the cache. [predicate] scopes the live tail to the
-   * same logical set: a live upsert that matches enters or updates the view, one that stops
-   * matching leaves it as a [VersionedMapEvent.Removed], and removals forward only for keys in the
-   * view. [query] and [predicate] must agree (query = current rows matching predicate).
-   */
-  fun asFlow(
-      query: () -> Map<K, Versioned<V>>,
-      predicate: (K, V) -> Boolean = { _, _ -> true },
-  ): Flow<VersionedMapEvent<K, V>>
+    /**
+     * A get-and-subscribe view: emits the entries [query] loads now (as
+     * [VersionedMapEvent.Upsert]), then follows the live stream, version-gated per key so the
+     * snapshot and the tail never conflict. [query] is the bulk current state (key to
+     * value+version); it runs blocking on the store's dispatcher and is not written to the cache.
+     * [predicate] scopes the live tail to the same logical set: a live upsert that matches enters
+     * or updates the view, one that stops matching leaves it as a [VersionedMapEvent.Removed], and
+     * removals forward only for keys in the view. [query] and [predicate] must agree (query =
+     * current rows matching predicate).
+     */
+    fun asFlow(
+        query: () -> Map<K, Versioned<V>>,
+        predicate: (K, V) -> Boolean = { _, _ -> true },
+    ): Flow<VersionedMapEvent<K, V>>
 
-  /** The latest value for [key], starting from a read-through load then following the stream. */
-  fun valueFlow(key: K): Flow<V?>
+    /** The latest value for [key], starting from a read-through load then following the stream. */
+    fun valueFlow(key: K): Flow<V?>
 
-  /**
-   * A suspending view of this store whose [AsyncFlowStore.get] dispatches the read-through itself.
-   */
-  val async: AsyncFlowStore<K, V>
+    /**
+     * A suspending view of this store whose [AsyncFlowStore.get] dispatches the read-through
+     * itself.
+     */
+    val async: AsyncFlowStore<K, V>
 
-  /**
-   * The latest value for [key]: cache-first, reading through to the store on a miss. The
-   * read-through is blocking — call it within an IO context, as with the store's writes. Not
-   * ordered against [asFlow]: a value just published as a delta may not be visible here yet.
-   */
-  fun get(key: K): V?
+    /**
+     * The latest value for [key]: cache-first, reading through to the store on a miss. The
+     * read-through is blocking — call it within an IO context, as with the store's writes. Not
+     * ordered against [asFlow]: a value just published as a delta may not be visible here yet.
+     */
+    fun get(key: K): V?
 }
 
 /**
@@ -108,12 +110,12 @@ internal class FlowStoreImpl<K : Any, V : Any>(
     bufferCapacity: Int = DEFAULT_SIGNAL_BUFFER,
 ) : AbstractFlowStore<K, V>(reader, cache, dispatcher, bufferCapacity) {
 
-  init {
-    scope.launch {
-      inbound.collect { event ->
-        cache.reflectIfNewer(event)
-        signal.emit(event)
-      }
+    init {
+        scope.launch {
+            inbound.collect { event ->
+                cache.reflectIfNewer(event)
+                signal.emit(event)
+            }
+        }
     }
-  }
 }
