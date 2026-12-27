@@ -49,7 +49,18 @@ java {
     withSourcesJar()
 }
 
-kotlin { compilerOptions { freeCompilerArgs.add("-opt-in=kotlin.RequiresOptIn") } }
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.addAll(
+            "-opt-in=kotlin.RequiresOptIn",
+            // Marks every published function as must-use, so that consumers with the checker see an
+            // ignored result. @IgnorableReturnValue exempts a function.
+            "-Xreturn-value-checker=full",
+            "-Xwarning-level=RETURN_VALUE_NOT_USED:error",
+            "-Xwarning-level=RETURN_VALUE_NOT_USED_COERCION:error",
+        )
+    }
+}
 
 tasks.jar { duplicatesStrategy = WARN }
 

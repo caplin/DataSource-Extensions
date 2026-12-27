@@ -46,9 +46,9 @@ interface MutableFlowMap<K : Any, V : Any> : FlowMap<K, V> {
      * @return the previous value associated with the key, or `null` if the key was not present in
      *   the map.
      */
-    fun put(key: K, value: V): V?
+    @IgnorableReturnValue fun put(key: K, value: V): V?
 
-    operator fun set(key: K, value: V): V? = put(key, value)
+    @IgnorableReturnValue operator fun set(key: K, value: V): V? = put(key, value)
 
     /**
      * Removes the specified key and its corresponding value from this map.
@@ -56,7 +56,7 @@ interface MutableFlowMap<K : Any, V : Any> : FlowMap<K, V> {
      * @return the previous value associated with the key, or `null` if the key was not present in
      *   the map.
      */
-    fun remove(key: K): V?
+    @IgnorableReturnValue fun remove(key: K): V?
 
     operator fun minusAssign(key: K) {
         remove(key)

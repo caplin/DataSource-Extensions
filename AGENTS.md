@@ -93,6 +93,8 @@ These libraries follow [Semantic Versioning](https://semver.org/). The `.api` sn
 
 When you intentionally change public API: run `./gradlew apiDump`, review the diff carefully (it tells you what version bump is required), and commit the updated `.api` files alongside the source change. Don't hand-edit them.
 
+The build runs Kotlin's return-value checker in `full` mode, and an ignored result fails the build. The compiler also marks each function as must-use for consumers. caplin-one fails its build on these marks. Add `@IgnorableReturnValue` to a function whose result a caller can fairly ignore, such as `put` or a `register…` function that returns its receiver.
+
 ## Conventions
 
 - Formatting: `ktfmt` via Spotless, in its Kotlin coding conventions style (`kotlinlangStyle()`, 4-space indent), with trailing commas on every list that breaks across lines and none on a list that fits on one. Always run `./gradlew spotlessApply` before committing — CI doesn't auto-format.

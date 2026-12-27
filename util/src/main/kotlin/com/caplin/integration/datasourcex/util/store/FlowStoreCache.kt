@@ -37,6 +37,7 @@ internal class FlowStoreCache<K : Any, V : Any>(private val cache: Cache<K, Cach
         cache.get(key) { load(it)?.let { v -> Live(v.value, v.version) } }
 
     /** Caches [candidate] unless a newer entry is already resident; returns the resident entry. */
+    @IgnorableReturnValue
     fun putIfNewer(key: K, candidate: CacheEntry<V>): CacheEntry<V> =
         cache.asMap().merge(key, candidate) { old, new ->
             if (old.version >= candidate.version) old else new

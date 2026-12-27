@@ -151,7 +151,9 @@ internal constructor(
         onBufferOverflow: BufferOverflow = BufferOverflow.SUSPEND,
     ) : this(MutableSharedFlow(replay, extraBufferCapacity, onBufferOverflow))
 
-    @Suppress("unused") fun tryEmit(value: T): Boolean = mutableSharedFlow.tryEmit(value)
+    @IgnorableReturnValue
+    @Suppress("unused")
+    fun tryEmit(value: T): Boolean = mutableSharedFlow.tryEmit(value)
 
     @Suppress("unused") val subscriptionCount: StateFlow<Int> = mutableSharedFlow.subscriptionCount
 

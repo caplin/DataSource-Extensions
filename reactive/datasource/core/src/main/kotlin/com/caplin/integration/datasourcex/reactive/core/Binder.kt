@@ -314,6 +314,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         )
                     }
 
+                    @IgnorableReturnValue
                     private fun getOrInitChannel(
                         channel: com.caplin.datasource.channel.Channel,
                     ): ChannelInfo<Map<String, String>> {
@@ -417,6 +418,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         channelInfo.fromClientChannel.trySendBlocking(message.decode(receiveType))
                     }
 
+                    @IgnorableReturnValue
                     private fun getOrInitChannel(channel: JsonChannel): ChannelInfo<R> {
                         var channelInfo = channelInfos[channel.subject]
 
