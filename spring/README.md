@@ -23,6 +23,29 @@ a DataSource.
 
 Additional configuration options and their defaults can be seen in [com.caplin.integration.datasourcex.spring.DataSourceConfigurationProperties].
 
+### Data that a database holds
+
+By default, the starter keeps the latest value of each requested subject, and the latest value of every row of a container.
+When a database holds the same data, return a `Fetched` or a `FetchedContainer`. The starter then keeps only the version of
+each value. It calls the method for the first request, and calls `fetch` again for each peer that requests the subject later.
+
+```kotlin
+@DataMessageMapping("/trade/{id}")
+fun trade(@DestinationVariable id: String): Fetched<Trade> =
+    Fetched(changes = { repository.changes(id) }, fetch = { repository.load(id) })
+
+@DataMessageMapping("/trades/{book}")
+fun trades(@DestinationVariable book: String): FetchedContainer<Trade> =
+    FetchedContainer(
+        keys = { repository.versions(book) },
+        changes = { repository.bookChanges(book) },
+        fetch = { id -> repository.load(id) },
+    )
+```
+
+In Java, `FetchedSources.fetched` and `FetchedSources.fetchedContainer` create these values from publishers. The rules for
+versions, failures and timeouts are in the documentation of `datasourcex-kotlin`.
+
 ### Usernames in subjects
 
 When a parameter has the annotation `@IngressDestinationVariable(IngressToken.USER_ID)`, it receives the username exactly

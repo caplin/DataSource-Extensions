@@ -3,13 +3,18 @@ package com.caplin.integration.datasourcex.spring.internal
 import com.caplin.datasource.DataSource
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
+import com.caplin.integration.datasourcex.reactive.api.Fetched
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
 import com.caplin.integration.datasourcex.spring.annotations.DataService
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
 import com.caplin.integration.datasourcex.spring.annotations.IngressToken.USER_ID
+import com.caplin.integration.datasourcex.spring.fetched
 import com.caplin.integration.datasourcex.util.Subject
+import com.caplin.integration.datasourcex.util.store.Version
+import com.caplin.integration.datasourcex.util.store.Versioned
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -18,6 +23,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain as shouldContainText
 import io.mockk.verify
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +43,8 @@ import org.springframework.messaging.handler.annotation.DestinationVariable
 import org.springframework.messaging.handler.annotation.MessageExceptionHandler
 import org.springframework.messaging.handler.annotation.Payload
 import org.springframework.test.context.TestPropertySource
+import reactor.core.publisher.Flux
+import reactor.core.publisher.Mono
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.jacksonMapperBuilder
 
@@ -127,6 +135,36 @@ class DataSourceEndToEndTest : FunSpec() {
             fake.request("/book/X-items/1")
             eventually(TIMEOUT) {
                 fake.publishedRecords shouldContain ("/book/X-items/1" to mapOf("px" to "100"))
+            }
+        }
+
+        test("a method that returns a Fetched is called once and fetches for each request") {
+            val controller = context.getBean(TestController::class.java)
+            fake.request("/trade/1")
+            eventually(TIMEOUT) {
+                fake.publishedJsonImages shouldContain ("/trade/1" to """{"id":"1"}""")
+            }
+            fake.request("/trade/1")
+            eventually(TIMEOUT) { controller.tradeFetches.get() shouldBe 2 }
+            controller.tradeCalls.get() shouldBe 1
+        }
+
+        test("a method that returns a FetchedContainer serves the keys and fetches each row") {
+            fake.request("/trades/X")
+            eventually(TIMEOUT) {
+                fake.publishedContainers shouldContain ("/trades/X" to listOf("/trades/X-items/1"))
+            }
+            fake.request("/trades/X-items/1")
+            eventually(TIMEOUT) {
+                fake.publishedRecords shouldContain
+                    ("/trades/X-items/1" to mapOf("book" to "X", "key" to "1"))
+            }
+        }
+
+        test("a method can return a Fetched that reads with publishers") {
+            fake.request("/trade-flux/1")
+            eventually(TIMEOUT) {
+                fake.publishedJsonImages shouldContain ("/trade-flux/1" to """{"id":"1"}""")
             }
         }
 
@@ -256,6 +294,38 @@ class DataSourceEndToEndTest : FunSpec() {
             emit(Upsert("1", mapOf("px" to "100")))
             awaitCancellation()
         }
+
+        val tradeCalls = AtomicInteger()
+        val tradeFetches = AtomicInteger()
+
+        @DataMessageMapping("/trade/{id}")
+        fun trade(@DestinationVariable("id") id: String): Fetched<Map<String, String>> {
+            val _ = tradeCalls.incrementAndGet()
+            return Fetched(
+                changes = { flow { awaitCancellation() } },
+                fetch = {
+                    val _ = tradeFetches.incrementAndGet()
+                    Versioned(mapOf("id" to id), 1)
+                },
+            )
+        }
+
+        @DataMessageMapping("/trades/{book}", type = RECORD_GENERIC)
+        fun trades(
+            @DestinationVariable("book") book: String,
+        ): FetchedContainer<Map<String, String>> =
+            FetchedContainer(
+                keys = { mapOf("1" to Version(1)) },
+                changes = { flow { awaitCancellation() } },
+                fetch = { key -> Versioned(mapOf("book" to book, "key" to key), 1) },
+            )
+
+        @DataMessageMapping("/trade-flux/{id}")
+        fun tradeFlux(@DestinationVariable("id") id: String): Fetched<Map<String, String>> =
+            fetched(
+                changes = { Flux.never() },
+                fetch = { Mono.just(Versioned(mapOf("id" to id), 1)) },
+            )
 
         @DataMessageMapping("/echo/{id}")
         fun echo(

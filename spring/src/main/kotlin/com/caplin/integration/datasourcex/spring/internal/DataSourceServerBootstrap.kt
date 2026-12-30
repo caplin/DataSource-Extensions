@@ -4,6 +4,7 @@ import com.caplin.datasource.Service
 import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig.Companion.ITEMS_SUFFIX_DEFAULT
 import com.caplin.integration.datasourcex.reactive.api.DataSourceSettings
 import com.caplin.integration.datasourcex.reactive.api.RecordType
+import com.caplin.integration.datasourcex.reactive.api.Request
 import com.caplin.integration.datasourcex.reactive.kotlin.Bind
 import com.caplin.integration.datasourcex.reactive.kotlin.bind
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
@@ -24,6 +25,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
@@ -172,6 +174,15 @@ internal class DataSourceServerBootstrap(
         }
             .onStart { logger.info { "$path matching $pattern started" } }
             .onCompletion { logger.info { "$path matching $pattern completed" } }
+
+        /** Calls the method for the subject of [request] and returns the source of its values. */
+        @Suppress("UNCHECKED_CAST")
+        suspend fun <S : Any> source(request: Request): S {
+            logger.info { "${request.path} matching $pattern requested" }
+            return dataSourceMessageHandler
+                .invoke(mapping, method, request.path, request.pathVariables)
+                .first() as S
+        }
     }
 
     /**
@@ -251,7 +262,13 @@ internal class DataSourceServerBootstrap(
         when (val requestType = endpoint.requestType) {
             is RequestType.Channel -> bindChannel(endpoint, requestType)
             is RequestType.Stream ->
-                if (requestType.isContainer) bindContainer(endpoint) else bindStream(endpoint)
+                when {
+                    requestType.isFetched && requestType.isContainer ->
+                        bindFetchedContainer(endpoint)
+                    requestType.isFetched -> bindFetched(endpoint)
+                    requestType.isContainer -> bindContainer(endpoint)
+                    else -> bindStream(endpoint)
+                }
         }
     }
 
@@ -338,6 +355,50 @@ internal class DataSourceServerBootstrap(
                     },
                 ) {
                     endpoint.respond(path, pathVariables).cast()
+                }
+            }
+    }
+
+    private fun Bind.bindFetched(endpoint: Endpoint) = active {
+        val type = endpoint.requestType.type
+        if (type == JSON)
+            json {
+                fetchedPattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
+                    endpoint.source(this)
+                }
+            }
+        else
+            record {
+                fetchedPattern(
+                    endpoint.pattern,
+                    {
+                        objectMappings = endpoint.objectMappings
+                        recordType = getRecordType(type)
+                    },
+                ) {
+                    endpoint.source(this)
+                }
+            }
+    }
+
+    private fun Bind.bindFetchedContainer(endpoint: Endpoint) = activeContainer {
+        val type = endpoint.requestType.type
+        if (type == JSON)
+            json {
+                fetchedPattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
+                    endpoint.source(this)
+                }
+            }
+        else
+            record {
+                fetchedPattern(
+                    endpoint.pattern,
+                    {
+                        objectMappings = endpoint.objectMappings
+                        rowRecordType = getRecordType(type)
+                    },
+                ) {
+                    endpoint.source(this)
                 }
             }
     }

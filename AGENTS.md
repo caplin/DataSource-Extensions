@@ -104,7 +104,7 @@ The build runs the return-value checker of Kotlin in `full` mode. An ignored res
   - Run them locally before each release tag.
   - Run them locally after a change to the starter, the `Binder` or the StreamLink client.
   - The command is `./gradlew :reactive:datasourcex-kotlin:integrationTest :spring-boot-starter-datasource:integrationTest :datasourcex-kotest:integrationTest :examples:spring-kotlin:integrationTest`.
-  - Log in to `docker-release.caplin.com` first. The Liberator image comes from that registry. The suite of `datasourcex-kotlin` uses the image that `LIBERATOR_BASE_IMAGE` names, when it is set.
+  - Log in to `docker-release.caplin.com` first. The Liberator image comes from that registry. When `LIBERATOR_BASE_IMAGE` is set, the suites of `datasourcex-kotlin` and the Spring starter use the image that it names.
 - `samples` source set: each library module has a `src/samples/kotlin/` directory whose contents are pulled into Dokka output. The `samples` package is excluded from coverage (see root `build.gradle.kts`).
 - Kover aggregates coverage across all published modules at the root project; per-module reports also exist.
 

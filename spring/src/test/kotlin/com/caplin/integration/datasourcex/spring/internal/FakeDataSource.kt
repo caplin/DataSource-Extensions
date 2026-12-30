@@ -14,6 +14,7 @@ import com.caplin.datasource.publisher.CachingPublisher
 import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
+import com.caplin.integration.datasourcex.util.SimpleDataSourceFactory
 import io.mockk.every
 import io.mockk.mockk
 import java.util.concurrent.CopyOnWriteArrayList
@@ -63,8 +64,18 @@ class FakeDataSource {
                 }
         }
 
+    /** Each `subject to json` published as a JSON image of a Fetched binding, in order. */
+    val publishedJsonImages = CopyOnWriteArrayList<Pair<String, String>>()
+
+    @Suppress("DEPRECATION")
     private val messageFactory =
         mockk<MessageFactory>(relaxed = true) {
+            every { createJsonImageMessage(any(), any()) } answers
+                {
+                    publishedJsonImages += firstArg<String>() to secondArg<String>()
+                    mockk(relaxed = true)
+                }
+            every { createGenericMessage(any()) } answers { genericMessage(firstArg()) }
             every { createMappingMessage(any(), any()) } answers
                 {
                     publishedMappings += firstArg<String>() to secondArg<String>()
@@ -89,6 +100,8 @@ class FakeDataSource {
 
     val dataSource: DataSource =
         mockk(relaxed = true) {
+            every { extraConfiguration.jsonHandler } returns
+                SimpleDataSourceFactory.defaultJackson3JsonHandler
             every { createCachingPublisher(any(), any()) } answers
                 {
                     val provider = secondArg<CachingDataProvider>()
