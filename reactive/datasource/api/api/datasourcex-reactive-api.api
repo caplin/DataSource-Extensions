@@ -181,13 +181,13 @@ public final class com/caplin/integration/datasourcex/reactive/api/DataSourceSet
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/Fetched {
-	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
 	public final fun getChanges ()Lkotlin/jvm/functions/Function0;
 	public final fun getFetch ()Lkotlin/jvm/functions/Function1;
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/FetchedContainer {
-	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)V
+	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
 	public final fun getChanges ()Lkotlin/jvm/functions/Function0;
 	public final fun getFetch ()Lkotlin/jvm/functions/Function2;
 	public final fun getKeys ()Lkotlin/jvm/functions/Function1;

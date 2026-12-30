@@ -32,14 +32,14 @@ each value. It calls the method for the first request, and calls `fetch` again f
 ```kotlin
 @DataMessageMapping("/trade/{id}")
 fun trade(@DestinationVariable id: String): Fetched<Trade> =
-    Fetched(changes = { repository.changes(id) }, fetch = { repository.load(id) })
+    Fetched(fetch = { repository.load(id) }, changes = { repository.changes(id) })
 
 @DataMessageMapping("/trades/{book}")
 fun trades(@DestinationVariable book: String): FetchedContainer<Trade> =
     FetchedContainer(
         keys = { repository.versions(book) },
-        changes = { repository.bookChanges(book) },
         fetch = { id -> repository.load(id) },
+        changes = { repository.bookChanges(book) },
     )
 ```
 

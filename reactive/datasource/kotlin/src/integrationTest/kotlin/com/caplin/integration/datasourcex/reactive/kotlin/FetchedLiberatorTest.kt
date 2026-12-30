@@ -126,27 +126,37 @@ class FetchedLiberatorTest :
                     json {
                         fetchedPattern(
                             "/JSON/{id}",
-                            changes = { source(pathVariables.getValue("id")).changes },
                             fetch = { source(pathVariables.getValue("id")).fetch() },
+                            changes = { source(pathVariables.getValue("id")).changes },
                         )
                     }
                     record {
                         fetchedPattern(
                             "/RECORD/{id}",
-                            changes = { source(pathVariables.getValue("id")).changes },
                             fetch = { source(pathVariables.getValue("id")).fetch() },
+                            changes = { source(pathVariables.getValue("id")).changes },
                         )
                     }
                 }
                 activeContainer {
+                    json {
+                        fetchedPattern(
+                            "/JSONBOOK/{id}",
+                            keys = { table(pathVariables.getValue("id")).keys() },
+                            fetch = { key ->
+                                table(pathVariables.getValue("id")).rows[key]?.fetch()
+                            },
+                            changes = { table(pathVariables.getValue("id")).changes },
+                        )
+                    }
                     record {
                         fetchedPattern(
                             "/BOOK/{id}",
                             keys = { table(pathVariables.getValue("id")).keys() },
-                            changes = { table(pathVariables.getValue("id")).changes },
                             fetch = { key ->
                                 table(pathVariables.getValue("id")).rows[key]?.fetch()
                             },
+                            changes = { table(pathVariables.getValue("id")).changes },
                         )
                     }
                 }
@@ -367,6 +377,41 @@ class FetchedLiberatorTest :
             }
         }
 
+        test(
+            "a JSON container fetches its rows again for a late Liberator, and sends each change",
+        ) {
+            val table = table("json").apply { put("1", mapOf("price" to "10", "note" to "x"), 1) }
+            val source = table.rows.getValue("1")
+            turbineScope(TIMEOUT) {
+                val rowsA = early.rows("json", "JSONBOOK").testIn(this)
+                rowsA.awaitItem() shouldBe "+1"
+                val a = early.json("JSONBOOK", "json-items", "1").testIn(this)
+                a.awaitItem() shouldBe mapOf("price" to "10", "note" to "x")
+                val fetches = source.fetchCount.get()
+
+                val rowsB = late.rows("json", "JSONBOOK").testIn(this)
+                rowsB.awaitItem() shouldBe "+1"
+                val b = late.json("JSONBOOK", "json-items", "1").testIn(this)
+                b.awaitItem() shouldBe mapOf("price" to "10", "note" to "x")
+                source.fetchCount.get() shouldBe fetches + 1
+
+                table.changes.emit(Versioned(RowEvent.Upsert("1", price("11")), 2))
+                a.awaitItem() shouldBe price("11")
+                b.awaitItem() shouldBe price("11")
+
+                table.put("2", price("20"), 1)
+                table.changes.emit(Versioned(RowEvent.Upsert("2", price("20")), 1))
+                rowsA.awaitItem() shouldBe "+2"
+                rowsB.awaitItem() shouldBe "+2"
+                late.json("JSONBOOK", "json-items", "2").first() shouldBe price("20")
+
+                table.changes.emit(Versioned(RowEvent.Remove("1"), 3))
+                rowsA.awaitItem() shouldBe "-1"
+                rowsB.awaitItem() shouldBe "-1"
+                listOf(a, b, rowsA, rowsB).forEach { it.cancelAndIgnoreRemainingEvents() }
+            }
+        }
+
         // This test stays last, because the proxy drops the second Liberator.
         test("a Liberator that connects again causes a new fetch of its rows") {
             val table = table("reconnect").apply { put("1", price("10"), 1) }
@@ -395,16 +440,18 @@ class FetchedLiberatorTest :
         }
     })
 
-private fun StreamLinkConnection.json(id: String): Flow<Fields> =
-    getSubject<Fields>(Subject("JSON", id)).filterIsUpdate()
+private fun StreamLinkConnection.json(id: String): Flow<Fields> = json("JSON", id)
+
+private fun StreamLinkConnection.json(first: String, vararg rest: String): Flow<Fields> =
+    getSubject<Fields>(Subject(first, *rest)).filterIsUpdate()
 
 private fun StreamLinkConnection.record(vararg path: String): Flow<Fields> =
     getSubject(Subject(*path)).filterIsUpdate()
 
 /** The Rows that the Container inserts (`+key`) and removes (`-key`). */
-private fun StreamLinkConnection.rows(id: String): Flow<String> =
+private fun StreamLinkConnection.rows(id: String, container: String = "BOOK"): Flow<String> =
     kotlinx.coroutines.flow.flow {
-        getContainer(Subject("BOOK", id)).filterIsUpdate().collect { change ->
+        getContainer(Subject(container, id)).filterIsUpdate().collect { change ->
             when (change) {
                 is Added -> emit("+${change.path.substringAfterLast('/')}")
                 is Removed -> emit("-${change.path.substringAfterLast('/')}")

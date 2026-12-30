@@ -102,11 +102,6 @@ internal fun fetchedFunctions(
                             flowFirst,
                         )
             }
-            .add(
-                "changes = { %N.asFlow(with(%N) { request.invoke() }) },\n",
-                adapterProperty,
-                changesParameter,
-            )
             .apply {
                 val arrow = if (isContainer) "key -> " else ""
                 if (isSuspending)
@@ -123,11 +118,16 @@ internal fun fetchedFunctions(
                         flowFirstOrNull,
                     )
             }
+            .add(
+                "changes = { %N.asFlow(with(%N) { request.invoke() }) },\n",
+                adapterProperty,
+                changesParameter,
+            )
             .add("⇤)")
             .build()
 
     val sourceParameters =
-        listOfNotNull(keysParameter.takeIf { isContainer }, changesParameter, fetchParameter)
+        listOfNotNull(keysParameter.takeIf { isContainer }, fetchParameter, changesParameter)
 
     fun FunSpec.Builder.addKdocOfSource() = apply {
         addKdoc(
@@ -150,14 +150,14 @@ internal fun fetchedFunctions(
         if (isContainer)
             addKdoc("\n@param %N reads the keys of the Container, with their versions.", keysParameter)
         addKdoc(
-            "\n@param %N provides the changes. Each change holds the full value and its version.",
-            changesParameter,
-        )
-        addKdoc(
             if (isSuspending)
                 "\n@param %N reads the current value, or returns `null` when it does not exist."
             else "\n@param %N reads the current value. An empty publisher means that it does not exist.",
             fetchParameter,
+        )
+        addKdoc(
+            "\n@param %N provides the changes. Each change holds the full value and its version.",
+            changesParameter,
         )
         addKdoc("\n@see %T", sourceClassName)
     }

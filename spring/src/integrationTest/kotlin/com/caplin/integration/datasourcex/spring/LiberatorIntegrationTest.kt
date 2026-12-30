@@ -258,10 +258,10 @@ class LiberatorIntegrationTest :
             val _ = fetchedCalls.incrementAndGet()
             val fetches = AtomicInteger()
             return Fetched(
-                changes = { sendAndHold() },
                 fetch = {
                     Versioned(mapOf("id" to id, "fetch" to "${fetches.incrementAndGet()}"), 1)
                 },
+                changes = { sendAndHold() },
             )
         }
 
@@ -269,8 +269,8 @@ class LiberatorIntegrationTest :
         fun fetchedBook(@DestinationVariable id: String): FetchedContainer<Map<String, String>> =
             FetchedContainer(
                 keys = { mapOf("1" to Version(1)) },
-                changes = { sendAndHold() },
                 fetch = { Versioned(mapOf("px" to "100", "book" to id), 1) },
+                changes = { sendAndHold() },
             )
 
         @DataMessageMapping("/echo/{id}")

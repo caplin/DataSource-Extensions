@@ -60,11 +60,11 @@ class FetchedPublisherTest :
                     record {
                         fetchedPattern(
                             "/TRADE/{id}",
+                            fetch = { fetch.asPublisher() },
                             changes = {
                                 flow<Versioned<Map<String, String>>> { awaitCancellation() }
                                     .asPublisher()
                             },
-                            fetch = { fetch.asPublisher() },
                         )
                     }
                 }

@@ -93,8 +93,8 @@ class FetchedMeasurement :
                             fetchedPattern(
                                 "/FETCHED/{id}",
                                 keys = { (0 until ROWS).associate { "$it" to Version(1) } },
-                                changes = { flow { awaitCancellation() } },
                                 fetch = { key -> fetchRow(key) },
+                                changes = { flow { awaitCancellation() } },
                             )
                         }
                     }

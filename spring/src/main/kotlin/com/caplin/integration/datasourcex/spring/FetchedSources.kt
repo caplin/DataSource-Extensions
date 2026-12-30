@@ -17,34 +17,34 @@ import org.reactivestreams.Publisher
 /**
  * A [Fetched] that reads with publishers, for a handler method in Java.
  *
- * @param changes provides the changes. Each change holds the full value and its version.
  * @param fetch reads the current value. An empty publisher means that the value does not exist.
+ * @param changes provides the changes. Each change holds the full value and its version.
  */
 fun <T : Any> fetched(
-    changes: Supplier<out Publisher<Versioned<T>>>,
     fetch: Supplier<out Publisher<Versioned<T>>>,
+    changes: Supplier<out Publisher<Versioned<T>>>,
 ): Fetched<T> =
     Fetched(
-        changes = { changes.get().asFlow() },
         fetch = { fetch.get().awaitFirstOrNull() },
+        changes = { changes.get().asFlow() },
     )
 
 /**
  * A [FetchedContainer] that reads with publishers, for a handler method in Java.
  *
  * @param keys reads the keys of the Container, with their versions.
- * @param changes provides the changes of the Rows, with their versions. Each upsert holds the full
- *   value of the Row.
  * @param fetch reads the current value of the Row with the given key. An empty publisher means that
  *   the Row does not exist.
+ * @param changes provides the changes of the Rows, with their versions. Each upsert holds the full
+ *   value of the Row.
  */
 fun <T : Any> fetchedContainer(
     keys: Supplier<out Publisher<Map<String, Version>>>,
-    changes: Supplier<out Publisher<Versioned<RowEvent<T>>>>,
     fetch: Function<String, out Publisher<Versioned<T>>>,
+    changes: Supplier<out Publisher<Versioned<RowEvent<T>>>>,
 ): FetchedContainer<T> =
     FetchedContainer(
         keys = { keys.get().awaitFirst() },
-        changes = { changes.get().asFlow() },
         fetch = { key -> fetch.apply(key).awaitFirstOrNull() },
+        changes = { changes.get().asFlow() },
     )

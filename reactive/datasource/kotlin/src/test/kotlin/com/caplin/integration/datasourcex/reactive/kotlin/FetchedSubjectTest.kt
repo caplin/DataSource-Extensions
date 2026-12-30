@@ -61,8 +61,8 @@ class FetchedSubjectTest :
                     record {
                         fetchedPattern(
                             "/TRADE/{id}",
-                            changes = { changes },
                             fetch = { fetch() },
+                            changes = { changes },
                         )
                     }
                 }
@@ -284,10 +284,10 @@ class FetchedSubjectTest :
                     json {
                         fetchedPattern(
                             "/TRADE/{id}",
-                            changes = { flow { awaitCancellation() } },
                             fetch = {
                                 Versioned(mapOf("id" to pathVariables.getValue("id")), 1)
                             },
+                            changes = { flow { awaitCancellation() } },
                         )
                     }
                 }

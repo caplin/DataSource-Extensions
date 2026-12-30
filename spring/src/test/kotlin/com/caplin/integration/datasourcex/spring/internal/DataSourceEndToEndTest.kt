@@ -302,11 +302,11 @@ class DataSourceEndToEndTest : FunSpec() {
         fun trade(@DestinationVariable("id") id: String): Fetched<Map<String, String>> {
             val _ = tradeCalls.incrementAndGet()
             return Fetched(
-                changes = { flow { awaitCancellation() } },
                 fetch = {
                     val _ = tradeFetches.incrementAndGet()
                     Versioned(mapOf("id" to id), 1)
                 },
+                changes = { flow { awaitCancellation() } },
             )
         }
 
@@ -316,15 +316,15 @@ class DataSourceEndToEndTest : FunSpec() {
         ): FetchedContainer<Map<String, String>> =
             FetchedContainer(
                 keys = { mapOf("1" to Version(1)) },
-                changes = { flow { awaitCancellation() } },
                 fetch = { key -> Versioned(mapOf("book" to book, "key" to key), 1) },
+                changes = { flow { awaitCancellation() } },
             )
 
         @DataMessageMapping("/trade-flux/{id}")
         fun tradeFlux(@DestinationVariable("id") id: String): Fetched<Map<String, String>> =
             fetched(
-                changes = { Flux.never() },
                 fetch = { Mono.just(Versioned(mapOf("id" to id), 1)) },
+                changes = { Flux.never() },
             )
 
         @DataMessageMapping("/echo/{id}")

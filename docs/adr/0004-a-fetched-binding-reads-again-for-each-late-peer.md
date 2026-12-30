@@ -13,10 +13,10 @@ binding. **Cached** stays the default, because a source such as a live price can
 
 The adapter supplies these functions:
 
+- `keys` reads the keys of a Container, with their Versions. Only a Container has this function.
 - `fetch` reads the current value of one Subject or Row, with its Version.
 - `changes` is a stream of changes. Each change carries the full value and its Version. The changes of a Container are
   `RowEvent`s with their Versions, because a Cached Container also uses `RowEvent`.
-- `keys` reads the keys of a Container, with their Versions. Only a Container has this function.
 
 The library subscribes to `changes` before it calls `keys` or `fetch`. The library therefore receives a change that
 arrives during a read. The library keeps the keys of a Container in memory, because it calculates insertions and removals from them. While a
@@ -88,7 +88,8 @@ selects a Container. Spring calls the method for the first request. A late peer 
 ## Consequences
 
 - `FetchedMeasurement` serves 50,000 JSON Rows of 60 fields to two Liberators, each with a window of 500 Rows. The adapter
-  used 463 MiB of heap in Cached mode and 19 MiB in Fetched mode. The second Liberator caused three queries.
+  used 463 MiB of heap in Cached mode and 19 MiB in Fetched mode. The second Liberator caused two
+  or three queries.
 - The library sends each JSON update whole. The SDK calculates a JSON patch from a cached value, and a Fetched binding keeps only the Version.
 - After a failed fetch, a late peer waits for the request timeout of its Liberator. In a test Liberator, this timeout was
   10 seconds.

@@ -33,8 +33,8 @@ class Samples {
                         fetchedPattern(
                             pattern = "/trades/{book}",
                             keys = { trades.versions(pathVariables.getValue("book")) },
-                            changes = { trades.changes(pathVariables.getValue("book")) },
                             fetch = { id -> trade(id) },
+                            changes = { trades.changes(pathVariables.getValue("book")) },
                         )
                     }
                 }

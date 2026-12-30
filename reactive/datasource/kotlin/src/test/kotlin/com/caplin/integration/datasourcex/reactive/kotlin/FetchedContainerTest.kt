@@ -54,11 +54,11 @@ class FetchedContainerTest :
                         fetchedPattern(
                             "/TRADES/{book}",
                             keys = { keys() },
-                            changes = { changes },
                             fetch = { key ->
                                 fetched += key
                                 fetch(key)
                             },
+                            changes = { changes },
                         )
                     }
                 }
