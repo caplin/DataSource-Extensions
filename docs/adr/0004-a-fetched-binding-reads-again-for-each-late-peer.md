@@ -1,0 +1,86 @@
+# A Fetched binding reads the source again for each late peer
+
+An Active binding uses the caching publisher of the DataSource SDK. The publisher keeps the latest value of each
+requested Subject, and sends that value to a peer that requests the Subject later. An Active container also keeps the
+latest value of every Row, requested or not. In production, a Container can hold about 50,000 Rows. When a database holds
+the same data, these copies use heap without need.
+
+We add a second mode, **Fetched**. A Fetched binding keeps the Version of each requested Subject and discards the value.
+When a late peer requests the Subject, the library fetches the value again. A binding opts in. **Cached** stays the default,
+because a source such as a live price has no earlier value to read.
+
+## The source
+
+The adapter supplies these functions:
+
+- `fetch` reads the current value of one Subject or Row, with its Version.
+- `changes` is a stream of changes. Each change carries the full value and its Version.
+- `keys` reads the keys of a Container, with their Versions. Only a Container has this function.
+
+The library subscribes to `changes` before it calls `keys` or `fetch`. A change that arrives during a read is therefore
+kept. The library keeps the keys of a Container in memory, because it calculates insertions and removals from them. While a
+fetch of a removed Row is in progress, the library keeps the Version of the removal. A late result then leaves the Row
+removed.
+
+## Versions
+
+A **Version** holds one or more `Long` values, one for each source that contributes to the published value. The library
+compares a new Version with the last published Version:
+
+| New Version | Action |
+|---|---|
+| All parts are equal or higher, and at least one is higher | Publish to all peers |
+| Identical | Publish only to the peers that wait for a first value |
+| All parts are equal or lower, and at least one is lower | Discard the value. Fetch again if a peer waits. |
+| Some parts are higher and some are lower | Discard the value. Fetch again if a peer waits. |
+
+The adapter must obey these rules:
+
+- Each part strictly increases with each write. A timestamp in milliseconds is unsafe, because two writes can share a
+  millisecond.
+- The parts cover all the data in the value that can change it.
+- Each part tracks the same source for the lifetime of the key.
+- `changes` later emits a value that contains every change. The library can then discard a mixed Version safely.
+
+A value that breaks a rule stays in a Cached binding.
+
+## Publication and failure
+
+- The library uses the active publisher of the SDK, which reports each new peer.
+- Every message is an Image. The SDK sends an Image to the peers that wait and to the peers that already have a value. A
+  change that arrives before the result of a fetch therefore serves the late peer.
+- The adapter owns retries. When `fetch` throws or finds no value, the library publishes NotFound for that Subject.
+- Each request has a timeout, which is 10 seconds by default. Repeated fetches of an out-of-date value count towards it. At
+  the timeout, the library cancels the fetch and publishes NotFound.
+- When the last peer discards the Subject, the library cancels the fetch.
+
+## Batches
+
+`fetch` takes one key, and the library starts it for each request. A helper in `datasourcex-util` collects the keys that
+arrive in a window and reads them together. By default, the window is 10 ms and a batch holds at most 500 keys. The adapter
+chooses whether to use the helper, and owns any limit on concurrent queries.
+
+## Spring
+
+A handler method returns `Fetched<T>` or `FetchedContainer<T>`. The return type selects the mode, as `ContainerEvent`
+selects a Container. Spring calls the method for the first request. A late peer causes only a new `fetch`.
+
+## Considered options
+
+- **Run the supplier again for each late peer.** The library would restart a stream for all peers, and an adapter could not
+  combine the queries.
+- **Batch in the library.** One failed query would publish NotFound for up to 500 Subjects, and the timeout would need a
+  deadline for each key in a shared job.
+- **Send a key in `changes` and fetch its value.** Each update would cost a query.
+- **Order a composite Version part by part.** `(2,1)` would replace `(1,2)`, and the second source would go back in time.
+
+## Consequences
+
+- JSON updates are sent whole. The SDK calculates a JSON patch from the cached value, which a Fetched binding does not have.
+- The SDK sends NotFound to all the peers of a Subject. A failed fetch for a late peer therefore also ends the Subject for the
+  peers that already have a value.
+- Cancellation stops the coroutine or the `Publisher`. A blocking JDBC query can continue, so the documentation recommends a
+  query timeout that is shorter than the fetch timeout.
+- `Versioned` and `VersionedMapEvent` have a `version` of type `Long` today. A change of its type to `Version` breaks the public
+  API and requires a major release.
+- Containers that hold the same Rows can share a Subject through a Mapping. A Fetched binding adds no other way to share.
