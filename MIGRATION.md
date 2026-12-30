@@ -1,6 +1,6 @@
 # Migration guide
 
-## 3.x → 4.x
+## 3.5 → 3.6
 
 A version holds one number for each source of a value. `Versioned.version`, `VersionedMapEvent.version` and the
 results of `StoreWriter` change from `Long` to `Version`.
@@ -9,7 +9,7 @@ results of `StoreWriter` change from `Long` to `Version`.
 - In a `StoreWriter`, return `Version(number)` from `write`, `writeAll` and `delete`.
 - In place of `a.version > b.version`, use `a.version.isNewerThan(b.version)`.
 - In JSON, a version with one number is a number. A version with several numbers is an array.
-- Version 4 changes the Fory form of `VersionedMapEvent`. Upgrade the applications that exchange it at the same time.
+- Version 3.6 changes the Fory form of `VersionedMapEvent`. Upgrade the applications that exchange it at the same time.
 
 ## 2.x (Spring Boot 3.5) → 3.x (Spring Boot 4.0)
 

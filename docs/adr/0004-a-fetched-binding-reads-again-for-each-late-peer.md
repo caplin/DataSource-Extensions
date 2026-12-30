@@ -93,5 +93,6 @@ selects a Container. Spring calls the method for the first request. A late peer 
   recommends a query timeout that is shorter than the request timeout of the Liberator. A fetch for a Row that missed a
   change depends on the query timeout, because the peers of the Row already have a value.
 - The `version` of `Versioned` and `VersionedMapEvent` changes from `Long` to `Version`. This change breaks the public
-  API, and the release is a major release.
+  API. The release is a minor release, 3.6.0, because a search of the Caplin projects found no use of these types outside
+  this repository.
 - Containers that hold the same Rows can share a Subject through a Mapping. A Mapping is the only way to share these Rows.
