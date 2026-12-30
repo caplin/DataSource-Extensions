@@ -14,7 +14,8 @@ binding. **Cached** stays the default, because a source such as a live price can
 The adapter supplies these functions:
 
 - `fetch` reads the current value of one Subject or Row, with its Version.
-- `changes` is a stream of changes. Each change carries the full value and its Version.
+- `changes` is a stream of changes. Each change carries the full value and its Version. The changes of a Container are
+  `RowEvent`s with their Versions, because a Cached Container also uses `RowEvent`.
 - `keys` reads the keys of a Container, with their Versions. Only a Container has this function.
 
 The library subscribes to `changes` before it calls `keys` or `fetch`. The library therefore receives a change that
@@ -80,6 +81,8 @@ selects a Container. Spring calls the method for the first request. A late peer 
 - **A fetch timeout in the library.** The Liberator already has a request timeout. A timeout in the library would publish
   NotFound to the peers that have a value, because the SDK sends NotFound to all the peers of a Subject.
 - **Send a key in `changes` and fetch its value.** Each update would cost a query.
+- **Use `VersionedMapEvent` for the changes of a Container.** The stores emit this type. An adapter that changes a Container
+  from Cached to Fetched would then replace each `RowEvent`.
 - **Order a composite Version part by part.** `(2,1)` would replace `(1,2)`, and the second source would go back in time.
 
 ## Consequences

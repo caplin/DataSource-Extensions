@@ -2,9 +2,9 @@
 
 package com.caplin.integration.datasourcex.spring
 
+import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
-import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import java.util.function.Function
@@ -33,13 +33,14 @@ fun <T : Any> fetched(
  * A [FetchedContainer] that reads with publishers, for a handler method in Java.
  *
  * @param keys reads the keys of the Container, with their versions.
- * @param changes provides the changes of the Rows. Each upsert holds the full value of the Row.
+ * @param changes provides the changes of the Rows, with their versions. Each upsert holds the full
+ *   value of the Row.
  * @param fetch reads the current value of the Row with the given key. An empty publisher means that
  *   the Row does not exist.
  */
 fun <T : Any> fetchedContainer(
     keys: Supplier<out Publisher<Map<String, Version>>>,
-    changes: Supplier<out Publisher<VersionedMapEvent<String, T>>>,
+    changes: Supplier<out Publisher<Versioned<RowEvent<T>>>>,
     fetch: Function<String, out Publisher<Versioned<T>>>,
 ): FetchedContainer<T> =
     FetchedContainer(

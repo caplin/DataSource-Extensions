@@ -4,11 +4,11 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import app.cash.turbine.testIn
 import app.cash.turbine.turbineScope
+import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer.Outgoing
 import com.caplin.integration.datasourcex.util.SimpleDataSourceFactory
 import com.caplin.integration.datasourcex.util.Subject
-import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import com.caplin.integration.kotest.LiberatorContainerExtension
@@ -69,7 +69,7 @@ private class Source {
 /** The database rows behind one Container. */
 private class Table {
     val rows = ConcurrentHashMap<String, Source>()
-    val changes = MutableSharedFlow<VersionedMapEvent<String, Fields>>(extraBufferCapacity = 64)
+    val changes = MutableSharedFlow<Versioned<RowEvent<Fields>>>(extraBufferCapacity = 64)
 
     fun put(key: String, value: Fields, version: Long) {
         rows.getOrPut(key, ::Source).current = Versioned(value, version)
@@ -354,7 +354,7 @@ class FetchedLiberatorTest :
 
                 val value = early.record("BOOK", "removed-items", "1").testIn(this)
                 val fetch = row.fetches.receive()
-                table.changes.emit(VersionedMapEvent.Removed("1", 2))
+                table.changes.emit(Versioned(RowEvent.Remove("1"), 2))
                 a.awaitItem() shouldBe "-1"
                 b.awaitItem() shouldBe "-1"
 
@@ -383,7 +383,7 @@ class FetchedLiberatorTest :
                 proxy.drop()
                 delay(1.seconds)
                 table.put("1", price("11"), 2)
-                table.changes.emit(VersionedMapEvent.Upsert("1", price("11"), 2))
+                table.changes.emit(Versioned(RowEvent.Upsert("1", price("11")), 2))
                 a.awaitItem()["price"] shouldBe "11"
                 val fetches = table.rows.getValue("1").fetchCount.get()
 

@@ -82,7 +82,6 @@ val fetchedContainerClassName = ClassName(apiPackageName, "FetchedContainer")
 val rowRequestSupplierClassName = ClassName(apiPackageName, "RowRequestSupplier")
 val versionClassName = ClassName("com.caplin.integration.datasourcex.util.store", "Version")
 val versionedClassName = ClassName("com.caplin.integration.datasourcex.util.store", "Versioned")
-val versionedMapEventClassName =
-    ClassName("com.caplin.integration.datasourcex.util.flow", "VersionedMapEvent")
+val containerEventRowEventClassName = ClassName(apiPackageName, "ContainerEvent.RowEvent")
 val flowFirst = MemberName("kotlinx.coroutines.flow", "first", isExtension = true)
 val flowFirstOrNull = MemberName("kotlinx.coroutines.flow", "firstOrNull", isExtension = true)

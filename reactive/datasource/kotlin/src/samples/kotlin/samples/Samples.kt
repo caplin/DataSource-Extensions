@@ -1,9 +1,9 @@
 package samples
 
 import com.caplin.datasource.DataSource
+import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
 import com.caplin.integration.datasourcex.reactive.kotlin.bind
 import com.caplin.integration.datasourcex.util.batching
-import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import kotlin.time.Duration.Companion.seconds
@@ -21,7 +21,7 @@ class Samples {
         /** The trades with the given identifiers, from one query. */
         suspend fun load(ids: Set<String>): Map<String, Versioned<Map<String, String>>>
 
-        fun changes(book: String): Flow<VersionedMapEvent<String, Map<String, String>>>
+        fun changes(book: String): Flow<Versioned<RowEvent<Map<String, String>>>>
     }
 
     fun fetched(dataSource: DataSource, scope: CoroutineScope, trades: TradeRepository) {

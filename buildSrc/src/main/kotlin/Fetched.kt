@@ -54,7 +54,10 @@ internal fun fetchedFunctions(
         ParameterSpec.builder(
                 "changes",
                 requestSupplierOf(
-                    if (isContainer) versionedMapEventClassName.parameterizedBy(STRING, valueTypeName)
+                    if (isContainer)
+                        versionedClassName.parameterizedBy(
+                            containerEventRowEventClassName.parameterizedBy(valueTypeName),
+                        )
                     else versioned,
                 ),
             )

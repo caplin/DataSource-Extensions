@@ -2,11 +2,9 @@
 
 package com.caplin.integration.datasourcex.reactive.kotlin
 
+import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.Image
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.NotFound
-import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent
-import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent.Removed
-import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent.Upsert
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import io.kotest.core.spec.IsolationMode
@@ -36,7 +34,7 @@ class FetchedContainerTest :
 
         val liberators = FakeLiberators()
         val changes =
-            MutableSharedFlow<VersionedMapEvent<String, Map<String, String>>>(
+            MutableSharedFlow<Versioned<RowEvent<Map<String, String>>>>(
                 extraBufferCapacity = 16,
             )
         val fetched = mutableListOf<String>()
@@ -109,10 +107,10 @@ class FetchedContainerTest :
             liberators.request("A", row("1"))
             settle()
 
-            changes.emit(Upsert("1", trade("11"), 2))
-            changes.emit(Upsert("2", trade("20"), 1))
+            changes.emit(Versioned(RowEvent.Upsert("1", trade("11")), 2))
+            changes.emit(Versioned(RowEvent.Upsert("2", trade("20")), 1))
             settle()
-            changes.emit(Removed("1", 3))
+            changes.emit(Versioned(RowEvent.Remove("1"), 3))
             settle()
 
             liberators.containerChanges shouldContainExactly
@@ -137,7 +135,7 @@ class FetchedContainerTest :
             bind(keys = { keys.await() })
             liberators.request("A", CONTAINER)
             settle()
-            changes.emit(Removed("1", 2))
+            changes.emit(Versioned(RowEvent.Remove("1"), 2))
             keys.complete(mapOf("1" to Version(1), "2" to Version(1)))
             settle()
             liberators.containerChanges shouldContainExactly
@@ -149,7 +147,7 @@ class FetchedContainerTest :
             bind()
             liberators.request("A", CONTAINER)
             settle()
-            changes.emit(Removed("1", 4))
+            changes.emit(Versioned(RowEvent.Remove("1"), 4))
             settle()
             liberators.containerChanges shouldContainExactly listOf(listOf("+${row("1")}"))
         }
@@ -161,10 +159,10 @@ class FetchedContainerTest :
             liberators.request("A", CONTAINER)
             liberators.request("A", row("1"))
             settle()
-            changes.emit(Removed("1", 2))
+            changes.emit(Versioned(RowEvent.Remove("1"), 2))
             settle()
             result.complete(Versioned(trade("10"), 1))
-            changes.emit(Upsert("1", trade("10"), 1))
+            changes.emit(Versioned(RowEvent.Upsert("1", trade("10")), 1))
             delay(1.seconds)
             liberators.containerChanges shouldContainExactly
                 listOf(listOf("+${row("1")}"), listOf("-${row("1")}"))
@@ -177,7 +175,7 @@ class FetchedContainerTest :
             bind(fetch = { results.removeFirst().let { (value, v) -> Versioned(value, v) } })
             liberators.request("A", CONTAINER)
             settle()
-            changes.emit(Upsert("1", trade("11"), 2))
+            changes.emit(Versioned(RowEvent.Upsert("1", trade("11")), 2))
             settle()
             liberators.request("A", row("1"))
             settle()
@@ -202,7 +200,7 @@ class FetchedContainerTest :
             delay(60.seconds)
             liberators.received("A", row("9")).shouldBeEmpty()
             table["9"] = Versioned(trade("90"), 1)
-            changes.emit(Upsert("9", trade("90"), 1))
+            changes.emit(Versioned(RowEvent.Upsert("9", trade("90")), 1))
             settle()
             liberators.received("A", row("9")) shouldContainExactly listOf(Image(trade("90")))
         }

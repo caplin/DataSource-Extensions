@@ -9,8 +9,8 @@ import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
+import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
-import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
 import com.caplin.integration.datasourcex.util.getLogger
 import com.caplin.integration.datasourcex.util.store.Version
@@ -79,26 +79,27 @@ internal class FetchedContainers<T : Any>(
         /** Applies [change]. Returns the change of the structure, if there is one. */
         fun onChange(
             source: FetchedContainer<T>,
-            change: VersionedMapEvent<String, T>,
+            change: Versioned<RowEvent<T>>,
         ): InternalContainerEvent? {
             val versions = checkNotNull(versions)
-            val key = change.key
+            val event = change.value
+            val key = event.key
             val rowPath = rowPath(path, key)
             val row = rowsByContainer[path]?.get(rowPath)
             val known = versions[key]
-            when (change) {
-                is VersionedMapEvent.Upsert -> {
+            when (event) {
+                is RowEvent.Upsert -> {
                     // The Row keeps the version of its removal for as long as a peer requests it.
                     val latest = known ?: row?.latest
                     val isNewer = latest == null || change.version.isNewerThan(latest)
-                    row?.onChange(Versioned(change.value, change.version))
+                    row?.onChange(Versioned(event.value, change.version))
                     if (!isNewer) return null
                     versions[key] = change.version
                     if (known != null) return null
                     row?.attach(change.version) { source.fetch(key) }
                     return InternalContainerEvent.Inserted(rowPath)
                 }
-                is VersionedMapEvent.Removed -> {
+                is RowEvent.Remove -> {
                     if (known == null || !change.version.isNewerThan(known)) return null
                     val _ = versions.remove(key)
                     row?.onRemoved(change.version)
@@ -191,7 +192,7 @@ internal class FetchedContainers<T : Any>(
         coroutineScope {
             val path = container.path
             val source = supplier(path)
-            val changes = Channel<VersionedMapEvent<String, T>>(Channel.UNLIMITED)
+            val changes = Channel<Versioned<RowEvent<T>>>(Channel.UNLIMITED)
             // The start is undispatched, because the changes must have a subscriber before the keys
             // are read.
             launch(start = CoroutineStart.UNDISPATCHED) {
