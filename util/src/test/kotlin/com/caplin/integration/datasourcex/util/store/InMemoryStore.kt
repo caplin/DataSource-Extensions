@@ -56,15 +56,15 @@ class InMemoryStore<K : Any, V : Any> : Store<K, V, InMemoryTx> {
 
     override fun load(key: K, tx: TxContext<InMemoryTx>): Versioned<V>? = backing[key]
 
-    override fun write(key: K, value: V, tx: TxContext<InMemoryTx>): Long {
+    override fun write(key: K, value: V, tx: TxContext<InMemoryTx>): Version {
         val version = sequence.incrementAndGet()
         backing[key] = Versioned(value, version)
-        return version
+        return Version(version)
     }
 
-    override fun delete(key: K, tx: TxContext<InMemoryTx>): Long {
+    override fun delete(key: K, tx: TxContext<InMemoryTx>): Version {
         val version = sequence.incrementAndGet()
         backing.remove(key)
-        return version
+        return Version(version)
     }
 }

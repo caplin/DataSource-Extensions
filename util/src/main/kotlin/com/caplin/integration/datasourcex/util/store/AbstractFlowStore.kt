@@ -54,7 +54,7 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
         query: () -> Map<K, Versioned<V>>,
         predicate: (K, V) -> Boolean,
     ): Flow<VersionedMapEvent<K, V>> = flow {
-        val highest = HashMap<K, Long>() // keys in view -> last version emitted
+        val highest = HashMap<K, Version>() // keys in view -> last version emitted
         signal
             .onSubscription {
                 val snapshot = withContext(dispatcher) { query() }
@@ -65,7 +65,7 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
             }
             .collect { event ->
                 val baseline = highest[event.key]
-                if (baseline != null && event.version <= baseline) return@collect
+                if (baseline != null && !event.version.isNewerThan(baseline)) return@collect
                 when (event) {
                     is VersionedMapEvent.Upsert ->
                         if (predicate(event.key, event.value)) {
@@ -85,15 +85,16 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
     }
 
     override fun valueFlow(key: K): Flow<V?> = flow {
-        var highest = Long.MIN_VALUE
+        var highest: Version? = null
         signal
             .onSubscription {
                 val initial = withContext(dispatcher) { readThrough(key) }
-                highest = initial?.version ?: Long.MIN_VALUE
+                highest = initial?.version
                 this@flow.emit(initial?.valueOrNull())
             }
             .collect { event ->
-                if (event.key == key && event.version > highest) {
+                val baseline = highest
+                if (event.key == key && (baseline == null || event.version.isNewerThan(baseline))) {
                     highest = event.version
                     this@flow.emit(event.toEntry().valueOrNull())
                 }

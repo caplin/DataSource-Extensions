@@ -20,13 +20,15 @@ internal class VersionedMapEventSerializer :
                 provider.writeValue(gen, value.key)
                 gen.writeName("value")
                 provider.writeValue(gen, value.value)
-                gen.writeNumberProperty("version", value.version)
+                gen.writeName("version")
+                gen.writeVersion(value.version)
             }
             is VersionedMapEvent.Removed -> {
                 gen.writeStringProperty("type", "removed")
                 gen.writeName("key")
                 provider.writeValue(gen, value.key)
-                gen.writeNumberProperty("version", value.version)
+                gen.writeName("version")
+                gen.writeVersion(value.version)
             }
         }
         gen.writeEndObject()

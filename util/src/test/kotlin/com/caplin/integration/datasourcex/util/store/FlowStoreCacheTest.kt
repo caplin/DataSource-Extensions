@@ -20,8 +20,8 @@ class FlowStoreCacheTest :
                 Versioned("v:$k", 1L)
             }
 
-            cache.getOrLoad("k", load) shouldBe Live("v:k", 1L)
-            cache.getOrLoad("k", load) shouldBe Live("v:k", 1L)
+            cache.getOrLoad("k", load) shouldBe Live("v:k", Version(1))
+            cache.getOrLoad("k", load) shouldBe Live("v:k", Version(1))
             calls.get() shouldBe 1
         }
 
@@ -35,28 +35,31 @@ class FlowStoreCacheTest :
         test("putIfNewer keeps the strictly-newer resident entry") {
             val cache = newCache()
 
-            cache.putIfNewer("k", Live("v5", 5L)) shouldBe Live("v5", 5L)
-            cache.putIfNewer("k", Live("v3", 3L)) shouldBe Live("v5", 5L) // older rejected
-            cache.putIfNewer("k", Live("v5b", 5L)) shouldBe Live("v5", 5L) // equal rejected
-            cache.putIfNewer("k", Live("v9", 9L)) shouldBe Live("v9", 9L)
+            cache.putIfNewer("k", Live("v5", Version(5))) shouldBe Live("v5", Version(5))
+            cache.putIfNewer("k", Live("v3", Version(3))) shouldBe
+                Live("v5", Version(5)) // older rejected
+            cache.putIfNewer("k", Live("v5b", Version(5))) shouldBe
+                Live("v5", Version(5)) // equal rejected
+            cache.putIfNewer("k", Live("v9", Version(9))) shouldBe Live("v9", Version(9))
         }
 
         test("reflectIfNewer seeds an absent key and updates a resident entry, version-gated") {
             val cache = newCache()
 
             cache.reflectIfNewer(VersionedMapEvent.Upsert("k", "v1", 1L)) // absent -> seeded
-            cache.getIfPresent("k") shouldBe Live("v1", 1L)
+            cache.getIfPresent("k") shouldBe Live("v1", Version(1))
 
             cache.reflectIfNewer(VersionedMapEvent.Upsert("k", "v3", 3L)) // newer -> applied
-            cache.getIfPresent("k") shouldBe Live("v3", 3L)
+            cache.getIfPresent("k") shouldBe Live("v3", Version(3))
             cache.reflectIfNewer(VersionedMapEvent.Upsert("k", "stale", 2L)) // older -> ignored
-            cache.getIfPresent("k") shouldBe Live("v3", 3L)
+            cache.getIfPresent("k") shouldBe Live("v3", Version(3))
             cache.reflectIfNewer(VersionedMapEvent.Removed("k", 6L)) // newer -> tombstone
-            cache.getIfPresent("k") shouldBe Tombstone(6L)
+            cache.getIfPresent("k") shouldBe Tombstone(Version(6))
         }
 
         test("rejects a LoadingCache, whose own loader would bypass version gating") {
-            val loading = Caffeine.newBuilder().build<String, CacheEntry<String>?> { Live("v", 1L) }
+            val loading =
+                Caffeine.newBuilder().build<String, CacheEntry<String>?> { Live("v", Version(1)) }
 
             shouldThrow<IllegalArgumentException> { FlowStoreCache(loading) }
         }

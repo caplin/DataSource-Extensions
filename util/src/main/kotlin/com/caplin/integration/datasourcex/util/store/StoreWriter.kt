@@ -15,13 +15,13 @@ interface StoreWriter<K : Any, V : Any, T> {
     fun load(key: K, tx: TxContext<T>): Versioned<V>?
 
     /** Writes [value] for [key] and returns the version the store assigned it. */
-    fun write(key: K, value: V, tx: TxContext<T>): Long
+    fun write(key: K, value: V, tx: TxContext<T>): Version
 
     /** Writes many entries, returning the version assigned to each. */
-    fun writeAll(values: Map<K, V>, tx: TxContext<T>): Map<K, Long> = buildMap {
+    fun writeAll(values: Map<K, V>, tx: TxContext<T>): Map<K, Version> = buildMap {
         for ((key, value) in values) put(key, write(key, value, tx))
     }
 
     /** Deletes [key] and returns the version the store assigned the removal. */
-    fun delete(key: K, tx: TxContext<T>): Long
+    fun delete(key: K, tx: TxContext<T>): Version
 }

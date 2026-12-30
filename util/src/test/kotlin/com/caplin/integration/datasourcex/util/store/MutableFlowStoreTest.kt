@@ -35,7 +35,7 @@ class MutableFlowStoreTest :
 
                 tx.commit()
                 awaitItem() shouldBe VersionedMapEvent.Upsert("k", "v", 1L)
-                cache.getIfPresent("k") shouldBe Live("v", 1L)
+                cache.getIfPresent("k") shouldBe Live("v", Version(1))
             }
         }
 
@@ -65,7 +65,7 @@ class MutableFlowStoreTest :
                 it.commit()
             }
 
-            cacheAtEmit.await() shouldBe Live("v", 1L)
+            cacheAtEmit.await() shouldBe Live("v", Version(1))
             collector.cancel()
         }
 
@@ -124,7 +124,7 @@ class MutableFlowStoreTest :
             backing.seed("k", "fresh-in-db", 9L)
             val cache = Caffeine.newBuilder().build<String, CacheEntry<String>?>()
             // A stale, lower-versioned entry sits in the cache.
-            cache.put("k", Live("stale-in-cache", 1L))
+            cache.put("k", Live("stale-in-cache", Version(1)))
             val store = newStore(backing, cache)
 
             store.get("k") shouldBe "stale-in-cache" // cache-first
@@ -149,7 +149,7 @@ class MutableFlowStoreTest :
                     it.commit()
                 }
                 awaitItem() shouldBe VersionedMapEvent.Removed("k", 2L)
-                cache.getIfPresent("k") shouldBe Tombstone(2L)
+                cache.getIfPresent("k") shouldBe Tombstone(Version(2))
                 store.get("k").shouldBeNull()
             }
         }
@@ -175,7 +175,7 @@ class MutableFlowStoreTest :
 
         test("putAll fails before commit when the writer omits a version, publishing nothing") {
             val backing = mockk<Store<String, String, InMemoryTx>>()
-            every { backing.writeAll(any(), any()) } returns mapOf("a" to 1L) // "b" missing
+            every { backing.writeAll(any(), any()) } returns mapOf("a" to Version(1)) // "b" missing
             val cache = Caffeine.newBuilder().build<String, CacheEntry<String>?>()
             val store = newStore(backing, cache)
 
