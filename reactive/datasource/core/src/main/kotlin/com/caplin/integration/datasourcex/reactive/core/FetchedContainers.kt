@@ -126,13 +126,17 @@ internal class FetchedContainers<T : Any>(
                 synchronized(lock) {
                     val rows = rowsByContainer.getOrPut(containerPath) { HashMap() }
                     val row = rows[path] ?: open(containerPath, path).also { rows[path] = it }
-                    row.onRequest()
+                    row.onRequest(requestEvent.peer)
                 }
             }
 
             override fun onDiscard(discardEvent: DiscardEvent) {
                 val path = discardEvent.subject
-                synchronized(lock) { removeRow(containerPath(path), path)?.close() }
+                val containerPath = containerPath(path)
+                synchronized(lock) {
+                    val row = rowsByContainer[containerPath]?.get(path) ?: return
+                    if (row.onDiscard(discardEvent.peer)) removeRow(containerPath, path)?.close()
+                }
             }
 
             private fun open(containerPath: String, path: String): FetchedSubject<T> {
@@ -140,7 +144,7 @@ internal class FetchedContainers<T : Any>(
                     PublisherOutlet(publisher, path, createImage) {
                         val _ = removeRow(containerPath, path)
                     }
-                return FetchedSubject(scope, config.rowRequestTimeout, lock, outlet).also {
+                return FetchedSubject(scope, lock, outlet).also {
                     containers[containerPath]?.attach(path, it)
                 }
             }

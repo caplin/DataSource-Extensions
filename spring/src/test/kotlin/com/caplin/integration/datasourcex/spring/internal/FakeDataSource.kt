@@ -11,6 +11,7 @@ import com.caplin.datasource.messaging.record.GenericMessage
 import com.caplin.datasource.publisher.ActivePublisher
 import com.caplin.datasource.publisher.CachingDataProvider
 import com.caplin.datasource.publisher.CachingPublisher
+import com.caplin.datasource.publisher.CompatibilityPublisher
 import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
@@ -98,6 +99,11 @@ class FakeDataSource {
             every { messageFactory } returns this@FakeDataSource.messageFactory
         }
 
+    private val compatibilityPublisher =
+        mockk<CompatibilityPublisher>(relaxed = true) {
+            every { messageFactory } returns this@FakeDataSource.messageFactory
+        }
+
     val dataSource: DataSource =
         mockk(relaxed = true) {
             every { extraConfiguration.jsonHandler } returns
@@ -115,6 +121,13 @@ class FakeDataSource {
                     provider.setPublisher(activePublisher)
                     mappingProviders += firstArg<AntPatternNamespace>() to provider
                     activePublisher
+                }
+            every { createCompatibilityPublisher(any(), any()) } answers
+                {
+                    val provider = secondArg<DataProvider>()
+                    provider.setPublisher(compatibilityPublisher)
+                    mappingProviders += firstArg<AntPatternNamespace>() to provider
+                    compatibilityPublisher
                 }
             every { addJsonChannelListener(any(), any()) } answers
                 {

@@ -46,7 +46,6 @@ import com.caplin.integration.datasourcex.util.AntPatternNamespace.ObjectMap
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.datasourcex.util.getLogger
-import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -244,7 +243,6 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 "fetched JSON",
                 namespace,
                 config,
-                config.fetchTimeout,
                 supplier,
             ) { path, value ->
                 createImage(path, value)
@@ -263,7 +261,6 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 "fetched record",
                 namespace,
                 config,
-                config.fetchTimeout,
                 supplier,
             ) { path, value ->
                 createMessage(path, value)
@@ -275,18 +272,17 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         description: String,
         namespace: AntPatternNamespace,
         config: ActiveConfig,
-        fetchTimeout: Duration,
         supplier: suspend (Request) -> Fetched<T>,
         createImage: MessageFactory.(path: String, value: T) -> Message,
     ) {
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
         logBind(description, namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
-        dataSource.createActivePublisher(
+        // This publisher reports the discard of each peer. ActivePublisher reports only the last.
+        dataSource.createCompatibilityPublisher(
             namespace,
             FetchedDataProvider(
                 dataSource,
-                fetchTimeout,
                 { supplier(namespace.request(it)) },
                 createImage,
             ),
@@ -371,7 +367,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 { supplier(namespace.request(it)) },
                 createImage,
             )
-        dataSource.createActivePublisher(rowNamespace, containers.rowProvider)
+        dataSource.createCompatibilityPublisher(rowNamespace, containers.rowProvider)
         dataSource.createCachingPublisher(namespace, containers.containerProvider)
     }
 

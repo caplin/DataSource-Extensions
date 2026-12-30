@@ -13,7 +13,6 @@ import io.kotest.engine.coroutines.backgroundScope
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import java.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,7 +61,6 @@ class FetchedSubjectTest :
                     record {
                         fetchedPattern(
                             "/TRADE/{id}",
-                            configure = { fetchTimeout = Duration.ofSeconds(10) },
                             changes = { changes },
                             fetch = { fetch() },
                         )
@@ -172,33 +170,91 @@ class FetchedSubjectTest :
             liberators.received("A", SUBJECT) shouldContainExactly listOf(NotFound)
         }
 
-        test("a fetch that passes the timeout is cancelled, and publishes NotFound") {
+        test("the discard of a late peer cancels its fetch, and the first peer keeps its value") {
             bindOnDemand()
             liberators.request("A", SUBJECT)
-            delay(9.seconds)
-            liberators.received("A", SUBJECT).shouldBeEmpty()
-            delay(2.seconds)
+            fetches.receive().complete(Versioned(trade("10"), 1))
+            settle()
+            liberators.request("B", SUBJECT)
+            val _ = fetches.receive()
+            liberators.discard("B", SUBJECT)
+            settle()
             fetchesCancelled shouldBe 1
-            liberators.received("A", SUBJECT) shouldContainExactly listOf(NotFound)
+
+            changes.emit(Versioned(trade("11"), 2))
+            settle()
+            liberators.received("A", SUBJECT) shouldContainExactly
+                listOf(Image(trade("10")), Image(trade("11")))
+            liberators.received("B", SUBJECT).shouldBeEmpty()
         }
 
-        test("repeated fetches of an older version count towards the timeout") {
-            var isStale = false
-            bind(changes) { Versioned(trade("10"), if (isStale) 1 else 2) }
+        test("a late peer that requests the subject again after a discard causes a new fetch") {
+            bindOnDemand()
+            liberators.request("A", SUBJECT)
+            fetches.receive().complete(Versioned(trade("10"), 1))
+            settle()
+            liberators.request("B", SUBJECT)
+            val _ = fetches.receive()
+            liberators.discard("B", SUBJECT)
+            liberators.request("B", SUBJECT)
+            fetches.receive().complete(Versioned(trade("10"), 1))
+            settle()
+            liberators.received("B", SUBJECT) shouldContainExactly listOf(Image(trade("10")))
+        }
+
+        test("the discard of one peer that waits leaves the fetch for the other") {
+            bindOnDemand()
+            liberators.request("A", SUBJECT)
+            liberators.request("B", SUBJECT)
+            liberators.discard("A", SUBJECT)
+            fetches.receive().complete(Versioned(trade("10"), 1))
+            settle()
+            fetchesCancelled shouldBe 0
+            liberators.received("B", SUBJECT) shouldContainExactly listOf(Image(trade("10")))
+        }
+
+        test("the discard of a late peer stops the repeated fetches of an older version") {
+            var count = 0
+            var version = 2L
+            bind(changes) { Versioned(trade("10"), version).also { count++ } }
             liberators.request("A", SUBJECT)
             settle()
-            isStale = true
+            version = 1
             liberators.request("B", SUBJECT)
-            delay(11.seconds)
-            liberators.received("B", SUBJECT) shouldContainExactly listOf(NotFound)
-        }
-
-        test("the timeout covers only the time that a peer waits") {
-            bind(changes) { Versioned(trade("10"), 1) }
-            liberators.request("A", SUBJECT)
-            delay(60.seconds)
+            delay(1.seconds)
+            liberators.discard("B", SUBJECT)
+            val countAtDiscard = count
+            delay(1.seconds)
+            count shouldBe countAtDiscard
             liberators.received("A", SUBJECT) shouldContainExactly listOf(Image(trade("10")))
         }
+
+        listOf<Pair<String, (CompletableDeferred<Versioned<Fields>?>) -> Boolean>>(
+                "throws" to { it.completeExceptionally(IllegalStateException("No connection")) },
+                "finds no value" to { it.complete(null) },
+            )
+            .forEach { (what, end) ->
+                test("a fetch for a late peer that $what leaves the value of the first peer") {
+                    bindOnDemand()
+                    liberators.request("A", SUBJECT)
+                    fetches.receive().complete(Versioned(trade("10"), 1))
+                    settle()
+                    liberators.request("B", SUBJECT)
+                    end(fetches.receive())
+                    settle()
+                    liberators.received("A", SUBJECT) shouldContainExactly
+                        listOf(Image(trade("10")))
+                    liberators.received("B", SUBJECT).shouldBeEmpty()
+
+                    liberators.request("C", SUBJECT)
+                    fetches.receive().complete(Versioned(trade("10"), 1))
+                    settle()
+                    liberators.received("B", SUBJECT) shouldContainExactly
+                        listOf(Image(trade("10")))
+                    liberators.received("C", SUBJECT) shouldContainExactly
+                        listOf(Image(trade("10")))
+                }
+            }
 
         test("the last discard cancels the fetch and the changes") {
             bindOnDemand()

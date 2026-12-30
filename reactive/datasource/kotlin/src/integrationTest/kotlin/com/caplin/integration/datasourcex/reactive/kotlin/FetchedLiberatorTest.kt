@@ -19,6 +19,7 @@ import com.caplin.integration.streamlinkx.ErrorEvent
 import com.caplin.integration.streamlinkx.Event
 import com.caplin.integration.streamlinkx.StreamLinkConnection
 import com.caplin.integration.streamlinkx.StreamLinkConnection.Companion.getSubject
+import com.caplin.integration.streamlinkx.UpdateEvent
 import com.caplin.integration.streamlinkx.filterIsUpdate
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.extensions.install
@@ -41,7 +42,6 @@ private typealias Fields = Map<String, String>
 
 private const val SERVICE = "fetched-test"
 private val TIMEOUT = 30.seconds
-private const val FETCH_TIMEOUT_SECONDS = 3L
 
 /** The database row behind one Subject. A test completes each fetch when [isManual] is set. */
 private class Source {
@@ -126,7 +126,6 @@ class FetchedLiberatorTest :
                     json {
                         fetchedPattern(
                             "/JSON/{id}",
-                            { fetchTimeout = Duration.ofSeconds(FETCH_TIMEOUT_SECONDS) },
                             changes = { source(pathVariables.getValue("id")).changes },
                             fetch = { source(pathVariables.getValue("id")).fetch() },
                         )
@@ -143,7 +142,6 @@ class FetchedLiberatorTest :
                     record {
                         fetchedPattern(
                             "/BOOK/{id}",
-                            { rowRequestTimeout = Duration.ofSeconds(FETCH_TIMEOUT_SECONDS) },
                             keys = { table(pathVariables.getValue("id")).keys() },
                             changes = { table(pathVariables.getValue("id")).changes },
                             fetch = { key ->
@@ -287,13 +285,47 @@ class FetchedLiberatorTest :
             }
         }
 
-        test("a fetch that passes the timeout is cancelled and sends NotFound") {
-            source("timeout").isManual = true
-            early.getSubject<Fields>(Subject("JSON", "timeout")).test(TIMEOUT) {
-                awaitNotFound()
-                cancelAndIgnoreRemainingEvents()
+        test("a fetch that hangs for a late Liberator ends at the timeout of that Liberator") {
+            val source = source("hangs").apply { current = Versioned(price("10"), 1) }
+            turbineScope(TIMEOUT) {
+                val a = early.getSubject<Fields>(Subject("JSON", "hangs")).testIn(this)
+                a.awaitUpdate() shouldBe price("10")
+
+                source.isManual = true
+                late.getSubject<Fields>(Subject("JSON", "hangs")).test(TIMEOUT) {
+                    val _ = source.fetches.receive()
+                    awaitNotFound()
+                    cancelAndIgnoreRemainingEvents()
+                }
+                eventually(5.seconds) { source.cancelledCount.get() shouldBe 1 }
+
+                source.isManual = false
+                late.json("hangs").first() shouldBe price("10")
+                source.changes.emit(Versioned(price("11"), 2))
+                a.awaitUpdate() shouldBe price("11")
+                a.cancelAndIgnoreRemainingEvents()
             }
-            eventually(TIMEOUT) { source("timeout").cancelledCount.get() shouldBe 1 }
+        }
+
+        test("a fetch that throws for a late Liberator leaves the value of the first Liberator") {
+            val source = source("late-throws").apply { current = Versioned(price("10"), 1) }
+            turbineScope(TIMEOUT) {
+                val a = early.getSubject<Fields>(Subject("JSON", "late-throws")).testIn(this)
+                a.awaitUpdate() shouldBe price("10")
+
+                source.isManual = true
+                late.getSubject<Fields>(Subject("JSON", "late-throws")).test(TIMEOUT) {
+                    val _ =
+                        source.fetches
+                            .receive()
+                            .completeExceptionally(IllegalStateException("No connection"))
+                    awaitNotFound()
+                    cancelAndIgnoreRemainingEvents()
+                }
+                source.changes.emit(Versioned(price("11"), 2))
+                a.awaitUpdate() shouldBe price("11")
+                a.cancelAndIgnoreRemainingEvents()
+            }
         }
 
         test("the last discard cancels a fetch") {
@@ -304,11 +336,10 @@ class FetchedLiberatorTest :
                     val _ = source.fetches.receive()
                     a.cancelAndIgnoreRemainingEvents()
                 }
-            // The timeout of a JSON fetch also cancels the fetch. The fetch must end before the
-            // timeout.
-            eventually((FETCH_TIMEOUT_SECONDS - 1).seconds) {
-                source.cancelledCount.get() shouldBe 1
-            }
+            // The Liberator also discards at its request timeout, which is 10 seconds. The fetch
+            // must
+            // end before that time.
+            eventually(5.seconds) { source.cancelledCount.get() shouldBe 1 }
         }
 
         test("a row that is removed during a fetch stays removed on both Liberators") {
@@ -384,4 +415,13 @@ private fun StreamLinkConnection.rows(id: String): Flow<String> =
 
 private suspend fun ReceiveTurbine<Event<Fields>>.awaitNotFound() {
     while (true) if (awaitItem() is ErrorEvent) return
+}
+
+/** Returns the next value. Fails when the peer receives NotFound first. */
+private suspend fun ReceiveTurbine<Event<Fields>>.awaitUpdate(): Fields {
+    while (true) {
+        val event = awaitItem()
+        if (event is UpdateEvent) return event.payload
+        check(event !is ErrorEvent) { "Received $event" }
+    }
 }

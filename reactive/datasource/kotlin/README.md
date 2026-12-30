@@ -24,9 +24,15 @@ The adapter obeys these rules:
 - The flow that `changes` returns subscribes to its source before it first suspends. A flow that subscribes in another
   coroutine, for example after `flowOn`, can lose a change.
 
-When `fetch` throws, returns `null` or passes the timeout, the binding publishes NotFound to all the peers of the
-subject. The adapter makes any retry. A JDBC query can continue after cancellation. Give the query a timeout that is
-shorter than the timeout of the binding.
+When `fetch` throws or returns `null`, the result depends on the peers of the subject:
+
+- When every peer waits for a value, the binding publishes NotFound.
+- When a peer already has a value, that peer keeps the value. The Liberator of each peer that waits sends NotFound to its
+  clients at its request timeout.
+
+The binding sets no time limit on `fetch`. When a Liberator reaches its request timeout, it discards the subject. The
+binding cancels the fetch when no other peer waits for it. The adapter makes any retry. A JDBC query can continue after
+cancellation. Give each query a timeout that is shorter than the request timeout of the Liberator.
 
 [batching][com.caplin.integration.datasourcex.util.batching] reads the rows that several peers or clients request at about
 the same time in one query.

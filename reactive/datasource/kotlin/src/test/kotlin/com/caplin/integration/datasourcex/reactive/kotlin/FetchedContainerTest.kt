@@ -165,10 +165,10 @@ class FetchedContainerTest :
             settle()
             result.complete(Versioned(trade("10"), 1))
             changes.emit(Upsert("1", trade("10"), 1))
-            delay(11.seconds)
+            delay(1.seconds)
             liberators.containerChanges shouldContainExactly
                 listOf(listOf("+${row("1")}"), listOf("-${row("1")}"))
-            liberators.received("A", row("1")) shouldContainExactly listOf(NotFound)
+            liberators.received("A", row("1")).shouldBeEmpty()
         }
 
         test("a fetch that is older than a change before the request runs again") {
@@ -195,14 +195,16 @@ class FetchedContainerTest :
             liberators.received("A", row("1")) shouldContainExactly listOf(Image(trade("10")))
         }
 
-        test("a row that the container does not hold publishes NotFound at the timeout") {
+        test("a row that the container does not hold waits for an insertion") {
             bind()
             liberators.request("A", CONTAINER)
             liberators.request("A", row("9"))
-            delay(9.seconds)
+            delay(60.seconds)
             liberators.received("A", row("9")).shouldBeEmpty()
-            delay(2.seconds)
-            liberators.received("A", row("9")) shouldContainExactly listOf(NotFound)
+            table["9"] = Versioned(trade("90"), 1)
+            changes.emit(Upsert("9", trade("90"), 1))
+            settle()
+            liberators.received("A", row("9")) shouldContainExactly listOf(Image(trade("90")))
         }
 
         test("a failed fetch publishes NotFound for that row only") {
@@ -265,5 +267,22 @@ class FetchedContainerTest :
             settle()
             liberators.received("A", row("1")) shouldContainExactly
                 listOf(Image(trade("10")), Image(trade("11")))
+        }
+
+        test("a row that missed a change publishes NotFound when the fetch of the change fails") {
+            table["1"] = Versioned(trade("10"), 1)
+            var hasConnection = true
+            bind(fetch = { key -> if (hasConnection) table[key] else error("No connection") })
+            liberators.request("A", CONTAINER)
+            liberators.request("A", row("1"))
+            settle()
+            liberators.discard("A", CONTAINER)
+            table["1"] = Versioned(trade("11"), 2)
+            hasConnection = false
+
+            liberators.request("A", CONTAINER)
+            settle()
+            liberators.received("A", row("1")) shouldContainExactly
+                listOf(Image(trade("10")), NotFound)
         }
     })

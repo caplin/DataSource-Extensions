@@ -46,13 +46,20 @@ A value that breaks a rule stays in a Cached binding.
 
 ## Publication and failure
 
-- The library uses the active publisher of the SDK. This publisher reports each new peer.
+- The library uses the `CompatibilityPublisher` of the SDK. This publisher reports each new peer and the discard of each
+  peer. `ActivePublisher` reports only the last discard. The SDK documentation recommends `ActivePublisher` for general
+  use.
 - Every message is an Image. The SDK sends an Image to the peers that wait and to the peers that already have a value. A
   change that arrives before the result of a fetch therefore serves the late peer.
-- The adapter makes any retry. When `fetch` throws or returns `null`, the library publishes NotFound for that Subject.
-- Each request has a timeout. The default is 10 seconds. Repeated fetches of an out-of-date value count towards the timeout. The timeout starts when the first peer waits. A peer that starts to wait later shares it, because NotFound goes to all the peers. At
-  the timeout, the library cancels the fetch and publishes NotFound.
-- When the last peer discards the Subject, the library cancels the fetch.
+- The adapter makes any retry. When `fetch` throws or returns `null` and every peer waits for a value, the library
+  publishes NotFound.
+- When a fetch for a late peer throws or returns `null`, the peers that have a value keep it. The late peer waits for a
+  change or a later fetch. At its request timeout, the Liberator of the late peer sends NotFound to its clients and
+  discards the Subject.
+- A peer can miss a change while a Container is closed. When the Container opens again, the library fetches each such Row.
+  When that fetch throws or returns `null`, the library publishes NotFound to all the peers, because their value is out of
+  date.
+- The library sets no time limit on `fetch`. It cancels the fetch when the last peer that waits discards the Subject.
 
 ## Batches
 
@@ -69,8 +76,9 @@ selects a Container. Spring calls the method for the first request. A late peer 
 
 - **Run the supplier again for each late peer.** The library would restart a stream for all peers, and an adapter could not
   combine the queries.
-- **Batch in the library.** One failed query would publish NotFound for up to 500 Subjects, and the timeout would need a
-  deadline for each key in a shared job.
+- **Batch in the library.** One failed query would publish NotFound for up to 500 Subjects.
+- **A fetch timeout in the library.** The Liberator already has a request timeout. A timeout in the library would publish
+  NotFound to the peers that have a value, because the SDK sends NotFound to all the peers of a Subject.
 - **Send a key in `changes` and fetch its value.** Each update would cost a query.
 - **Order a composite Version part by part.** `(2,1)` would replace `(1,2)`, and the second source would go back in time.
 
@@ -79,10 +87,11 @@ selects a Container. Spring calls the method for the first request. A late peer 
 - `FetchedMeasurement` serves 50,000 JSON Rows of 60 fields to two Liberators, each with a window of 500 Rows. The adapter
   used 463 MiB of heap in Cached mode and 19 MiB in Fetched mode. The second Liberator caused three queries.
 - The library sends each JSON update whole. The SDK calculates a JSON patch from a cached value, and a Fetched binding keeps only the Version.
-- The SDK sends NotFound to all the peers of a Subject. A failed fetch for a late peer therefore also ends the Subject for the
-  peers that already have a value.
+- After a failed fetch, a late peer waits for the request timeout of its Liberator. In a test Liberator, this timeout was
+  10 seconds.
 - Cancellation stops the coroutine or the `Publisher`. A blocking JDBC query can continue. The documentation therefore
-  recommends a query timeout that is shorter than the fetch timeout.
+  recommends a query timeout that is shorter than the request timeout of the Liberator. A fetch for a Row that missed a
+  change depends on the query timeout, because the peers of the Row already have a value.
 - The `version` of `Versioned` and `VersionedMapEvent` changes from `Long` to `Version`. This change breaks the public
   API, and the release is a major release.
 - Containers that hold the same Rows can share a Subject through a Mapping. A Mapping is the only way to share these Rows.

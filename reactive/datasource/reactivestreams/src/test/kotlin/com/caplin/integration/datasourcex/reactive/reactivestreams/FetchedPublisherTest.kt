@@ -1,11 +1,12 @@
 package com.caplin.integration.datasourcex.reactive.reactivestreams
 
 import com.caplin.datasource.DataSource
+import com.caplin.datasource.Peer
 import com.caplin.datasource.SubjectErrorEvent
 import com.caplin.datasource.messaging.Message
 import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.record.GenericMessage
-import com.caplin.datasource.publisher.ActivePublisher
+import com.caplin.datasource.publisher.CompatibilityPublisher
 import com.caplin.datasource.publisher.DataProvider
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.store.Versioned
@@ -34,7 +35,7 @@ class FetchedPublisherTest :
         val message = mockk<GenericMessage>(relaxed = true)
         val error = mockk<SubjectErrorEvent>()
         val publisher =
-            mockk<ActivePublisher> {
+            mockk<CompatibilityPublisher> {
                 every { messageFactory } returns
                     mockk<MessageFactory> {
                         every { createGenericMessage(any()) } returns message
@@ -47,9 +48,11 @@ class FetchedPublisherTest :
         val dataSource =
             mockk<DataSource> {
                 every {
-                    createActivePublisher(any<AntPatternNamespace>(), capture(provider))
+                    createCompatibilityPublisher(any<AntPatternNamespace>(), capture(provider))
                 } answers { publisher.also(provider.captured::setPublisher) }
             }
+
+        val thePeer = mockk<Peer>()
 
         fun request(fetch: Flow<Versioned<Map<String, String>>>) {
             Bind.using(dataSource) {
@@ -66,7 +69,12 @@ class FetchedPublisherTest :
                     }
                 }
             }
-            provider.captured.onRequest(mockk { every { subject } returns "/TRADE/1" })
+            provider.captured.onRequest(
+                mockk {
+                    every { subject } returns "/TRADE/1"
+                    every { peer } returns thePeer
+                },
+            )
         }
 
         test("the first element of the fetch publisher is published") {
@@ -94,7 +102,12 @@ class FetchedPublisherTest :
                 },
             )
             started.await(5, TimeUnit.SECONDS) shouldBe true
-            provider.captured.onDiscard(mockk { every { subject } returns "/TRADE/1" })
+            provider.captured.onDiscard(
+                mockk {
+                    every { subject } returns "/TRADE/1"
+                    every { peer } returns thePeer
+                },
+            )
             cancelled.await(5, TimeUnit.SECONDS) shouldBe true
         }
     })

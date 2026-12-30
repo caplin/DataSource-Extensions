@@ -1,12 +1,10 @@
 package com.caplin.integration.datasourcex.reactive.core
 
+import com.caplin.datasource.Peer
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.VersionOrder
 import com.caplin.integration.datasourcex.util.store.Versioned
-import java.time.Duration
-import java.util.concurrent.TimeoutException
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.toKotlinDuration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -26,7 +24,6 @@ import kotlinx.coroutines.launch
  */
 internal class FetchedSubject<T : Any>(
     private val scope: CoroutineScope,
-    private val timeout: Duration,
     private val lock: Any,
     private val outlet: Outlet<T>,
 ) {
@@ -36,8 +33,11 @@ internal class FetchedSubject<T : Any>(
         /** Publishes to the peers that have not received a value. */
         fun publishToWaiting(value: T)
 
-        /** Publishes NotFound. The Subject is closed. */
+        /** Publishes NotFound to all the peers. The Subject is closed. */
         fun fail(cause: Throwable?)
+
+        /** Logs that a fetch failed or found no value. */
+        fun logFailedFetch(cause: Throwable?)
     }
 
     private companion object {
@@ -51,23 +51,31 @@ internal class FetchedSubject<T : Any>(
 
     private var fetch: (suspend () -> Versioned<T>?)? = null
 
-    /** The timeout of the peers that wait. Active while a peer waits. */
-    private var waiting: Job? = null
+    /** The peers that have a value. */
+    private val served = HashSet<Peer>()
+
+    /** The peers that have not received a value. */
+    private val waiting = HashSet<Peer>()
+
+    /** Whether the served peers missed a change. */
+    private var isBehind = false
 
     private var fetching: Job? = null
 
     private var isClosed = false
 
-    fun onRequest() {
-        if (isClosed || waiting != null) return
-        waiting = scope.launch {
-            delay(timeout.toKotlinDuration())
-            val self = coroutineContext.job
-            synchronized(lock) {
-                if (waiting === self) fail(TimeoutException("Found no value in $timeout"))
-            }
-        }
+    fun onRequest(peer: Peer) {
+        if (isClosed) return
+        waiting += peer
         startFetch()
+    }
+
+    /** Cancels the fetch when it serves no other peer. Returns whether this was the last peer. */
+    fun onDiscard(peer: Peer): Boolean {
+        served -= peer
+        waiting -= peer
+        if (!needsFetch()) stopFetch()
+        return served.isEmpty() && waiting.isEmpty()
     }
 
     /**
@@ -79,14 +87,11 @@ internal class FetchedSubject<T : Any>(
         val current = latest
         this.fetch = fetch
         if (current == null) latest = known
-        val isBehind =
-            current != null &&
-                known != null &&
-                known.compareWith(current).let {
-                    it == VersionOrder.NEWER || it == VersionOrder.MIXED
-                }
-        if (isBehind) onRequest()
-        if (waiting != null) startFetch()
+        if (current != null && known != null) {
+            val order = known.compareWith(current)
+            if (order == VersionOrder.NEWER || order == VersionOrder.MIXED) isBehind = true
+        }
+        startFetch()
     }
 
     fun onChange(change: Versioned<T>) {
@@ -94,12 +99,12 @@ internal class FetchedSubject<T : Any>(
         val _ = accept(change)
     }
 
-    /** Stops the fetch. A peer that waits continues to wait for the timeout or a later upsert. */
+    /** Stops the fetch. A peer that waits continues to wait for a later upsert. */
     fun onRemoved(version: Version) {
         latest = version
         fetch = null
-        fetching?.cancel()
-        fetching = null
+        isBehind = false
+        stopFetch()
     }
 
     fun fail(cause: Throwable?) {
@@ -110,19 +115,29 @@ internal class FetchedSubject<T : Any>(
 
     fun close() {
         isClosed = true
-        stopWaiting()
+        stopFetch()
     }
 
-    private fun stopWaiting() {
+    /**
+     * Publishes NotFound when every peer waits, or when the served peers missed a change. Otherwise
+     * the served peers keep their value. The other peers wait for a change, a later fetch or the
+     * request timeout of their Liberator.
+     */
+    private fun onFailedFetch(cause: Throwable?) {
+        fetching = null
+        if (served.isEmpty() || isBehind) fail(cause) else outlet.logFailedFetch(cause)
+    }
+
+    private fun needsFetch() = isBehind || waiting.isNotEmpty()
+
+    private fun stopFetch() {
         fetching?.cancel()
         fetching = null
-        waiting?.cancel()
-        waiting = null
     }
 
     private fun startFetch() {
         val fetch = fetch ?: return
-        if (fetching != null) return
+        if (fetching != null || !needsFetch()) return
         val job = scope.launch(start = CoroutineStart.LAZY) { run(fetch) }
         fetching = job
         job.start()
@@ -138,7 +153,7 @@ internal class FetchedSubject<T : Any>(
                         when {
                             fetching !== self -> true
                             value == null -> {
-                                fail(null)
+                                onFailedFetch(null)
                                 true
                             }
                             else -> accept(value)
@@ -150,9 +165,9 @@ internal class FetchedSubject<T : Any>(
         } catch (e: CancellationException) {
             // Only the fetch was cancelled, for example by a timeout of the source.
             self.ensureActive()
-            synchronized(lock) { if (fetching === self) fail(e) }
+            synchronized(lock) { if (fetching === self) onFailedFetch(e) }
         } catch (e: Throwable) {
-            synchronized(lock) { if (fetching === self) fail(e) }
+            synchronized(lock) { if (fetching === self) onFailedFetch(e) }
         }
     }
 
@@ -161,12 +176,15 @@ internal class FetchedSubject<T : Any>(
         val order = latest?.let(value.version::compareWith) ?: VersionOrder.NEWER
         when (order) {
             VersionOrder.NEWER -> outlet.publishToAll(value.value)
-            VersionOrder.SAME -> if (waiting != null) outlet.publishToWaiting(value.value)
+            VersionOrder.SAME -> if (waiting.isNotEmpty()) outlet.publishToWaiting(value.value)
             VersionOrder.OLDER,
             VersionOrder.MIXED -> return false
         }
         latest = value.version
-        stopWaiting()
+        served += waiting
+        waiting.clear()
+        isBehind = false
+        stopFetch()
         return true
     }
 }

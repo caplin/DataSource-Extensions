@@ -36,8 +36,8 @@ sealed class ActiveContainerConfig {
      * This typically only matters for recovery scenarios where the rows may be re-requested before
      * the container.
      *
-     * In a Fetched binding, this is the time in which the binding must send a value to a peer that
-     * waits for a Row, and the time in which it must read the keys of the Container.
+     * In a Fetched binding, this is the time in which the binding must read the keys of the
+     * Container. The request timeout of the Liberator applies to each Row.
      */
     var rowRequestTimeout: Duration = Duration.ofMillis(ROW_REQUEST_TIMEOUT_DEFAULT)
 

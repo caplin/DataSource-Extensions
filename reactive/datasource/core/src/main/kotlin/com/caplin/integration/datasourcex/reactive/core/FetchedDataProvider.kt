@@ -9,7 +9,6 @@ import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.util.getLogger
-import java.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -23,7 +22,6 @@ import kotlinx.coroutines.launch
 /** Serves the Subjects of a Fetched binding, each from the source that [supplier] returns. */
 internal class FetchedDataProvider<T : Any>(
     private val scope: CoroutineScope,
-    private val timeout: Duration,
     private val supplier: suspend (path: String) -> Fetched<T>,
     private val createImage: MessageFactory.(path: String, value: T) -> Message,
 ) : DataProvider {
@@ -41,12 +39,19 @@ internal class FetchedDataProvider<T : Any>(
     override fun onRequest(requestEvent: RequestEvent) {
         val path = requestEvent.subject
         synchronized(lock) {
-            entries.getOrPut(path) { open(path) }.subject.onRequest()
+            entries.getOrPut(path) { open(path) }.subject.onRequest(requestEvent.peer)
         }
     }
 
     override fun onDiscard(discardEvent: DiscardEvent) {
-        synchronized(lock) { entries.remove(discardEvent.subject)?.close() }
+        val path = discardEvent.subject
+        synchronized(lock) {
+            val entry = entries[path] ?: return
+            if (entry.subject.onDiscard(discardEvent.peer)) {
+                entries.remove(path)
+                entry.close()
+            }
+        }
     }
 
     private fun open(path: String): Entry<T> {
@@ -56,7 +61,7 @@ internal class FetchedDataProvider<T : Any>(
                 entries.remove(path, entry)
                 entry.job?.cancel()
             }
-        entry = Entry(FetchedSubject(scope, timeout, lock, outlet))
+        entry = Entry(FetchedSubject(scope, lock, outlet))
         entry.job = scope.launch { collectChanges(path, entry.subject) }
         return entry
     }
@@ -111,11 +116,15 @@ internal class PublisherOutlet<T : Any>(
     }
 
     override fun fail(cause: Throwable?) {
-        if (cause != null) logger.warn(cause) { "Unhandled exception in $path" }
-        else logger.warn { "Found no value for $path" }
+        logFailedFetch(cause)
         onFail()
         publisher.publishSubjectErrorEvent(
             publisher.messageFactory.createSubjectErrorEvent(path, SubjectError.NotFound),
         )
+    }
+
+    override fun logFailedFetch(cause: Throwable?) {
+        if (cause != null) logger.warn(cause) { "Unhandled exception in $path" }
+        else logger.warn { "Found no value for $path" }
     }
 }

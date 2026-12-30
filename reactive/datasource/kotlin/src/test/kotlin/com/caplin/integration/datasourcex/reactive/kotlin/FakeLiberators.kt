@@ -10,9 +10,9 @@ import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.container.ContainerMessage
 import com.caplin.datasource.messaging.json.JsonMessage
 import com.caplin.datasource.messaging.record.GenericMessage
-import com.caplin.datasource.publisher.ActivePublisher
 import com.caplin.datasource.publisher.CachingDataProvider
 import com.caplin.datasource.publisher.CachingPublisher
+import com.caplin.datasource.publisher.CompatibilityPublisher
 import com.caplin.datasource.publisher.DataProvider
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.SimpleDataSourceFactory
@@ -30,7 +30,8 @@ sealed interface Received {
 
 /**
  * A DataSource whose peers are in memory. It follows the rules of the SDK: a peer waits until its
- * first image, an image also serves the peers that wait, and an error removes every peer.
+ * first image, an image also serves the peers that wait, and an error removes every peer. A
+ * CompatibilityPublisher reports the discard of each peer, and a CachingPublisher the last discard.
  */
 class FakeLiberators {
     private val publishers = mutableListOf<Pair<AntPatternNamespace, Subjects>>()
@@ -42,12 +43,12 @@ class FakeLiberators {
     val dataSource: DataSource = mockk {
         every { extraConfiguration.jsonHandler } returns
             SimpleDataSourceFactory.defaultJackson3JsonHandler
-        every { createActivePublisher(any<AntPatternNamespace>(), any()) } answers
+        every { createCompatibilityPublisher(any<AntPatternNamespace>(), any()) } answers
             {
                 val provider = secondArg<DataProvider>()
                 val subjects = Subjects(provider)
                 publishers += firstArg<AntPatternNamespace>() to subjects
-                activePublisher(subjects).also(provider::setPublisher)
+                compatibilityPublisher(subjects).also(provider::setPublisher)
             }
         every { createCachingPublisher(any<AntPatternNamespace>(), any()) } answers
             {
@@ -57,6 +58,10 @@ class FakeLiberators {
                 cachingPublisher(subjects).also(provider::setPublisher)
             }
     }
+
+    private val peers = mutableMapOf<String, Peer>()
+
+    private fun peer(name: String) = peers.getOrPut(name) { mockk<Peer>() }
 
     fun request(peer: String, subject: String) = subjectsOf(subject).request(peer, subject)
 
@@ -76,16 +81,22 @@ class FakeLiberators {
             provider.onRequest(
                 mockk {
                     every { this@mockk.subject } returns subject
-                    every { this@mockk.peer } returns mockk<Peer>()
+                    every { this@mockk.peer } returns peer(peer)
                 },
             )
         }
 
         fun discard(peer: String, subject: String) {
-            waiting[subject]?.remove(peer)
-            subscribed[subject]?.remove(peer)
-            if (waiting[subject].isNullOrEmpty() && subscribed[subject].isNullOrEmpty())
-                provider.onDiscard(mockk { every { this@mockk.subject } returns subject })
+            val hadPeer =
+                listOfNotNull(waiting[subject], subscribed[subject]).count { it.remove(peer) } > 0
+            val isLast = waiting[subject].isNullOrEmpty() && subscribed[subject].isNullOrEmpty()
+            if (hadPeer && (isLast || provider !is CachingAsActive))
+                provider.onDiscard(
+                    mockk {
+                        every { this@mockk.subject } returns subject
+                        every { this@mockk.peer } returns peer(peer)
+                    },
+                )
         }
 
         fun publishToSubscribed(message: Message) {
@@ -122,7 +133,7 @@ class FakeLiberators {
 
     private val contents = java.util.IdentityHashMap<Message, () -> Any>()
 
-    private fun activePublisher(subjects: Subjects): ActivePublisher = mockk {
+    private fun compatibilityPublisher(subjects: Subjects): CompatibilityPublisher = mockk {
         every { messageFactory } returns
             mockk<MessageFactory> {
                 every { createGenericMessage(any()) } answers { genericMessage(firstArg()) }

@@ -15,8 +15,8 @@ import kotlinx.coroutines.flow.Flow
  *   source before it first suspends. A Flow that subscribes in another coroutine, for example after
  *   `flowOn`, can lose a change.
  * @property fetch reads the current value of the Row with the given key. It returns `null` when the
- *   Row does not exist. The library then publishes NotFound for the Row. It also publishes NotFound
- *   when [fetch] throws or passes the timeout.
+ *   Row does not exist. A Row follows the rules of [Fetched.fetch] when [fetch] throws, returns
+ *   `null` or continues for too long.
  */
 class FetchedContainer<out T : Any>(
     val keys: suspend () -> Map<String, Version>,
