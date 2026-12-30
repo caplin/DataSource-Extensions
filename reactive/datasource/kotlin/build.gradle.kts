@@ -30,6 +30,9 @@ testing {
                 implementation(libs.turbine)
                 runtimeOnly("org.slf4j:slf4j-simple")
             }
+            // The Cached Container of FetchedMeasurement does not fit in the default heap of 512
+            // MB.
+            targets.configureEach { testTask.configure { maxHeapSize = "2g" } }
         }
     }
 }

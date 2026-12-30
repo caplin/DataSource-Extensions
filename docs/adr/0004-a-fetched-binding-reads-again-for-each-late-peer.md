@@ -76,6 +76,8 @@ selects a Container. Spring calls the method for the first request. A late peer 
 
 ## Consequences
 
+- `FetchedMeasurement` serves 50,000 JSON Rows of 60 fields to two Liberators, each with a window of 500 Rows. The adapter
+  used 463 MiB of heap in Cached mode and 19 MiB in Fetched mode. The second Liberator caused three queries.
 - JSON updates are sent whole. The SDK calculates a JSON patch from the cached value, which a Fetched binding does not have.
 - The SDK sends NotFound to all the peers of a Subject. A failed fetch for a late peer therefore also ends the Subject for the
   peers that already have a value.
