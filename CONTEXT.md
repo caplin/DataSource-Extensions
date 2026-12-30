@@ -35,24 +35,24 @@ A placeholder-to-token substitution the Liberator applies to a Subject at subscr
 To wire a source of data to a Namespace so the library serves it over DataSource. The four binding shapes below are the core vocabulary.
 
 **Active**:
-A binding that serves a Subject on demand: the peers of a Subject share one subscription to the source, which starts with the first request and ends when the last peer discards. An Active binding is Cached or Fetched.
+A binding that serves a Subject on demand. The peers of a Subject share one subscription to the source. The subscription starts with the first request and ends when the last peer discards. An Active binding is Cached or Fetched.
 _Avoid_: on-demand, pull, request-response
 
 **Active container**:
 An Active binding for a Container: it serves the structure (which Rows exist) as a stream of changes; peers request each Row separately.
 
 **Cached**:
-The default mode of an Active binding or Active container: the latest value of each Subject is kept and sent to a late peer. Separate from a cached Broadcast.
+The default mode of an Active binding or Active container. The library keeps the latest value of each Subject and sends it to a late peer. Separate from a cached Broadcast.
 
 **Fetched**:
-The mode of an Active binding or Active container in which only the Version of each Subject is kept. The value is read from the source again for each late peer.
+The mode of an Active binding or Active container in which the library keeps only the Version of each Subject. The library reads the value from the source again for each late peer.
 _Avoid_: uncached (the Liberator still caches), pass-through
 
 **Late peer**:
 A peer that requests a Subject while another peer already has it.
 
 **Version**:
-The position of a value in the history of its sources, as one number for each source. It decides whether a value is newer than the value last published. A value paired with its Version is Versioned.
+The position of a value in the history of its sources, as one number for each source. The library compares Versions to find the newer value. A value paired with its Version is Versioned.
 _Avoid_: timestamp, revision
 
 **Channel**:

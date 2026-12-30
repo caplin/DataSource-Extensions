@@ -2,12 +2,12 @@
 
 An Active binding uses the caching publisher of the DataSource SDK. The publisher keeps the latest value of each
 requested Subject, and sends that value to a peer that requests the Subject later. An Active container also keeps the
-latest value of every Row, requested or not. In production, a Container can hold about 50,000 Rows. When a database holds
-the same data, these copies use heap without need.
+latest value of every Row, requested or not. In production, a Container can hold about 50,000 Rows. When a database
+holds the same data, these copies are a second copy in the heap of the adapter.
 
 We add a second mode, **Fetched**. A Fetched binding keeps the Version of each requested Subject and discards the value.
-When a late peer requests the Subject, the library fetches the value again. A binding opts in. **Cached** stays the default,
-because a source such as a live price has no earlier value to read.
+When a late peer requests the Subject, the library fetches the value again. The adapter selects the mode for each
+binding. **Cached** stays the default, because a source such as a live price cannot supply its latest value again.
 
 ## The source
 
@@ -17,8 +17,8 @@ The adapter supplies these functions:
 - `changes` is a stream of changes. Each change carries the full value and its Version.
 - `keys` reads the keys of a Container, with their Versions. Only a Container has this function.
 
-The library subscribes to `changes` before it calls `keys` or `fetch`. A change that arrives during a read is therefore
-kept. The library keeps the keys of a Container in memory, because it calculates insertions and removals from them. While a
+The library subscribes to `changes` before it calls `keys` or `fetch`. The library therefore receives a change that
+arrives during a read. The library keeps the keys of a Container in memory, because it calculates insertions and removals from them. While a
 fetch of a removed Row is in progress, the library keeps the Version of the removal. A late result then leaves the Row
 removed.
 
@@ -46,19 +46,19 @@ A value that breaks a rule stays in a Cached binding.
 
 ## Publication and failure
 
-- The library uses the active publisher of the SDK, which reports each new peer.
+- The library uses the active publisher of the SDK. This publisher reports each new peer.
 - Every message is an Image. The SDK sends an Image to the peers that wait and to the peers that already have a value. A
   change that arrives before the result of a fetch therefore serves the late peer.
-- The adapter owns retries. When `fetch` throws or finds no value, the library publishes NotFound for that Subject.
-- Each request has a timeout, which is 10 seconds by default. Repeated fetches of an out-of-date value count towards it. At
+- The adapter makes any retry. When `fetch` throws or returns `null`, the library publishes NotFound for that Subject.
+- Each request has a timeout. The default is 10 seconds. Repeated fetches of an out-of-date value count towards the timeout. The timeout starts when the first peer waits. A peer that starts to wait later shares it, because NotFound goes to all the peers. At
   the timeout, the library cancels the fetch and publishes NotFound.
 - When the last peer discards the Subject, the library cancels the fetch.
 
 ## Batches
 
 `fetch` takes one key, and the library starts it for each request. A helper in `datasourcex-util` collects the keys that
-arrive in a window and reads them together. By default, the window is 10 ms and a batch holds at most 500 keys. The adapter
-chooses whether to use the helper, and owns any limit on concurrent queries.
+arrive in a window and reads them together. By default, the window is 10 ms and a batch holds at most 500 keys. The
+adapter chooses whether to use the helper, and sets any limit on concurrent queries.
 
 ## Spring
 
@@ -78,11 +78,11 @@ selects a Container. Spring calls the method for the first request. A late peer 
 
 - `FetchedMeasurement` serves 50,000 JSON Rows of 60 fields to two Liberators, each with a window of 500 Rows. The adapter
   used 463 MiB of heap in Cached mode and 19 MiB in Fetched mode. The second Liberator caused three queries.
-- JSON updates are sent whole. The SDK calculates a JSON patch from the cached value, which a Fetched binding does not have.
+- The library sends each JSON update whole. The SDK calculates a JSON patch from a cached value, and a Fetched binding keeps only the Version.
 - The SDK sends NotFound to all the peers of a Subject. A failed fetch for a late peer therefore also ends the Subject for the
   peers that already have a value.
-- Cancellation stops the coroutine or the `Publisher`. A blocking JDBC query can continue, so the documentation recommends a
-  query timeout that is shorter than the fetch timeout.
-- `Versioned` and `VersionedMapEvent` have a `version` of type `Long` today. A change of its type to `Version` breaks the public
-  API and requires a major release.
-- Containers that hold the same Rows can share a Subject through a Mapping. A Fetched binding adds no other way to share.
+- Cancellation stops the coroutine or the `Publisher`. A blocking JDBC query can continue. The documentation therefore
+  recommends a query timeout that is shorter than the fetch timeout.
+- The `version` of `Versioned` and `VersionedMapEvent` changes from `Long` to `Version`. This change breaks the public
+  API, and the release is a major release.
+- Containers that hold the same Rows can share a Subject through a Mapping. A Mapping is the only way to share these Rows.

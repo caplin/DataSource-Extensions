@@ -304,7 +304,8 @@ class FetchedLiberatorTest :
                     val _ = source.fetches.receive()
                     a.cancelAndIgnoreRemainingEvents()
                 }
-            // The timeout of a JSON fetch also cancels it, so the fetch must end before then.
+            // The timeout of a JSON fetch also cancels the fetch. The fetch must end before the
+            // timeout.
             eventually((FETCH_TIMEOUT_SECONDS - 1).seconds) {
                 source.cancelledCount.get() shouldBe 1
             }
@@ -335,7 +336,7 @@ class FetchedLiberatorTest :
             }
         }
 
-        // The proxy drops the second Liberator, so this test stays last.
+        // This test stays last, because the proxy drops the second Liberator.
         test("a Liberator that connects again causes a new fetch of its rows") {
             val table = table("reconnect").apply { put("1", price("10"), 1) }
             turbineScope(TIMEOUT) {

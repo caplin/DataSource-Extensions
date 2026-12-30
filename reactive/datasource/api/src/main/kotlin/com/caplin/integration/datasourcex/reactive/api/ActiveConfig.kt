@@ -25,7 +25,8 @@ sealed class ActiveConfig {
     class Json : ActiveConfig() {
         /**
          * The time in which a Fetched binding must send a value to a peer that waits. After this
-         * time, the binding cancels the fetch and publishes NotFound. Other bindings ignore it.
+         * time, the binding cancels the fetch and publishes NotFound. Cached bindings ignore this
+         * value.
          */
         var fetchTimeout: Duration = Duration.ofMillis(FETCH_TIMEOUT_DEFAULT)
     }
@@ -37,7 +38,8 @@ sealed class ActiveConfig {
 
         /**
          * The time in which a Fetched binding must send a value to a peer that waits. After this
-         * time, the binding cancels the fetch and publishes NotFound. Other bindings ignore it.
+         * time, the binding cancels the fetch and publishes NotFound. Cached bindings ignore this
+         * value.
          */
         var fetchTimeout: Duration = Duration.ofMillis(FETCH_TIMEOUT_DEFAULT)
     }

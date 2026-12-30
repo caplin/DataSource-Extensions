@@ -21,8 +21,8 @@ import kotlinx.coroutines.launch
  * One requested Subject of a Fetched binding. It decides which values to publish, and keeps only
  * the [Version] of the latest value.
  *
- * Hold [lock] to call a function of this class. The lock also covers each publication, so values
- * reach the peers in the order of their versions.
+ * Hold [lock] to call a function of this class. Each publication also holds the lock. The values
+ * then reach the peers in the order of their versions.
  */
 internal class FetchedSubject<T : Any>(
     private val scope: CoroutineScope,

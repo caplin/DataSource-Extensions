@@ -232,6 +232,24 @@ class FetchedContainerTest :
             liberators.received("A", CONTAINER) shouldContainExactly listOf(NotFound)
         }
 
+        test("a container that is requested again publishes NotFound for the rows that it lost") {
+            table["1"] = Versioned(trade("10"), 1)
+            table["2"] = Versioned(trade("20"), 1)
+            bind()
+            liberators.request("A", CONTAINER)
+            liberators.request("A", row("1"))
+            liberators.request("A", row("2"))
+            settle()
+
+            liberators.discard("A", CONTAINER)
+            table.remove("1")
+            liberators.request("A", CONTAINER)
+            settle()
+            liberators.received("A", row("1")) shouldContainExactly
+                listOf(Image(trade("10")), NotFound)
+            liberators.received("A", row("2")) shouldContainExactly listOf(Image(trade("20")))
+        }
+
         test("a container that is requested again refreshes the rows that missed a change") {
             table["1"] = Versioned(trade("10"), 1)
             bind()

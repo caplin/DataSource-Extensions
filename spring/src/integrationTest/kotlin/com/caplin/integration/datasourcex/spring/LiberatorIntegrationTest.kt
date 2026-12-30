@@ -132,7 +132,7 @@ class LiberatorIntegrationTest :
 
         test("a method that returns a Fetched is called once and fetches for each Liberator") {
             val controller = application.getBean<TestController>()
-            // The first subscription stays open, so the second Liberator is a late peer.
+            // The first subscription stays open to make the second Liberator a late peer.
             client.getSubject<Map<String, String>>(Subject("fetched", "7")).filterIsUpdate().test(
                 TIMEOUT,
             ) {

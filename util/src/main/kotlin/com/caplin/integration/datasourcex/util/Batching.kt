@@ -98,8 +98,8 @@ private class Batcher<K : Any, V : Any>(
                     batch.values.complete(loadAll(keys))
                 } catch (e: CancellationException) {
                     ensureActive()
-                    // Only the load was cancelled, for example by a timeout. Thrown as it is, the
-                    // exception would look like the cancellation of the caller.
+                    // Only the load was cancelled, for example by a timeout. Without this wrapper,
+                    // the exception looks like the cancellation of the caller.
                     batch.values.completeExceptionally(
                         IllegalStateException("The load of a batch was cancelled", e),
                     )

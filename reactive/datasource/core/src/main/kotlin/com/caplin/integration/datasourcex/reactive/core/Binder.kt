@@ -46,6 +46,7 @@ import com.caplin.integration.datasourcex.util.AntPatternNamespace.ObjectMap
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.datasourcex.util.getLogger
+import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -238,21 +239,16 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         supplier: suspend (Request) -> Fetched<Any>,
     ) {
         val config = with(configure) { ActiveConfig.Json().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
-        logBind("fetched JSON", namespace, config.objectMappings)
-        serviceInfo?.registerNamespace(namespace, config.objectMappings)
-
         with(JsonContext(dataSource)) {
-            dataSource.createActivePublisher(
+            bindFetchedActive(
+                "fetched JSON",
                 namespace,
-                FetchedDataProvider(
-                    dataSource,
-                    config.fetchTimeout,
-                    { supplier(namespace.request(it)) },
-                ) { path, value ->
-                    createImage(path, value)
-                },
-            )
+                config,
+                config.fetchTimeout,
+                supplier,
+            ) { path, value ->
+                createImage(path, value)
+            }
         }
     }
 
@@ -262,22 +258,39 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         supplier: suspend (Request) -> Fetched<Map<String, String>>,
     ) {
         val config = with(configure) { ActiveConfig.Record().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
-        logBind("fetched record", namespace, config.objectMappings)
-        serviceInfo?.registerNamespace(namespace, config.objectMappings)
-
         with(RecordContext(images = true, config.recordType)) {
-            dataSource.createActivePublisher(
+            bindFetchedActive(
+                "fetched record",
                 namespace,
-                FetchedDataProvider(
-                    dataSource,
-                    config.fetchTimeout,
-                    { supplier(namespace.request(it)) },
-                ) { path, value ->
-                    createMessage(path, value)
-                },
-            )
+                config,
+                config.fetchTimeout,
+                supplier,
+            ) { path, value ->
+                createMessage(path, value)
+            }
         }
+    }
+
+    private fun <T : Any> bindFetchedActive(
+        description: String,
+        namespace: AntPatternNamespace,
+        config: ActiveConfig,
+        fetchTimeout: Duration,
+        supplier: suspend (Request) -> Fetched<T>,
+        createImage: MessageFactory.(path: String, value: T) -> Message,
+    ) {
+        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        logBind(description, namespace, config.objectMappings)
+        serviceInfo?.registerNamespace(namespace, config.objectMappings)
+        dataSource.createActivePublisher(
+            namespace,
+            FetchedDataProvider(
+                dataSource,
+                fetchTimeout,
+                { supplier(namespace.request(it)) },
+                createImage,
+            ),
+        )
     }
 
     fun bindActiveContainerJson(

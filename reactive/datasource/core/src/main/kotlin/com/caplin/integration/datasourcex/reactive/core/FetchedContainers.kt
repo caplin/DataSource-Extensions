@@ -58,11 +58,15 @@ internal class FetchedContainers<T : Any>(
         fun onKeys(source: FetchedContainer<T>, keys: Map<String, Version>) {
             this.source = source
             versions = HashMap(keys)
-            val rows = rowsByContainer[path]
-            if (!rows.isNullOrEmpty())
-                keys.forEach { (key, version) ->
-                    rows[rowPath(path, key)]?.attach(version) { source.fetch(key) }
-                }
+            val rows = rowsByContainer[path]?.toMap().orEmpty()
+            if (rows.isEmpty()) return
+            val lost = rows.toMutableMap()
+            keys.forEach { (key, version) ->
+                lost.remove(rowPath(path, key))?.attach(version) { source.fetch(key) }
+            }
+            // The Rows with a version were removed while the Container was closed. The other Rows
+            // wait for an insertion.
+            lost.values.filter { it.latest != null }.forEach { it.fail(null) }
         }
 
         fun attach(rowPath: String, row: FetchedSubject<T>) {
@@ -184,7 +188,8 @@ internal class FetchedContainers<T : Any>(
             val path = container.path
             val source = supplier(path)
             val changes = Channel<VersionedMapEvent<String, T>>(Channel.UNLIMITED)
-            // Undispatched, so the changes have a subscriber before the keys are read.
+            // The start is undispatched, because the changes must have a subscriber before the keys
+            // are read.
             launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
                     source.changes().collect { changes.send(it) }
@@ -213,7 +218,7 @@ internal class FetchedContainers<T : Any>(
                 }
         }
 
-    /** Reads outside the caller's scope, so a read that blocks does not delay the timeout. */
+    /** Reads in a separate coroutine. A read that blocks then does not delay the timeout. */
     private suspend fun readKeys(source: FetchedContainer<T>): Map<String, Version> {
         val keys = scope.async { source.keys() }
         try {

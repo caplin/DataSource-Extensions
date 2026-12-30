@@ -34,8 +34,8 @@ internal class JsonContext(private val dataSource: DataSource) {
         createJsonMessage(path, toJsonValue(value))
 
     /**
-     * An image of [value]. Only a caching publisher formats the tree of a message, so this function
-     * formats it for the other publishers.
+     * An image of [value]. Only a caching publisher formats the tree of a message. This function
+     * formats the tree for the other publishers.
      */
     @Suppress("DEPRECATION")
     fun MessageFactory.createImage(path: String, value: Any): JsonMessage =

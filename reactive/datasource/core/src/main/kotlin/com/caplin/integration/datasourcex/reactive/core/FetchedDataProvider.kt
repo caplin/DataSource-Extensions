@@ -72,7 +72,8 @@ internal class FetchedDataProvider<T : Any>(
             try {
                 val source = supplier(path)
                 coroutineScope {
-                    // Undispatched, so the changes have a subscriber before the fetch starts.
+                    // The start is undispatched, because the changes must have a subscriber before
+                    // the fetch starts.
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         source.changes().collect { synchronized(lock) { subject.onChange(it) } }
                     }
