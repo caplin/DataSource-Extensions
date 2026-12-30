@@ -2,6 +2,7 @@ package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.datasource.DataSource
 import com.caplin.datasource.messaging.CachedMessageFactory
+import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.json.JsonChannelMessage
 import com.caplin.datasource.messaging.json.JsonHandler
 import com.caplin.datasource.messaging.json.JsonMessage
@@ -31,6 +32,16 @@ internal class JsonContext(private val dataSource: DataSource) {
 
     fun CachedMessageFactory.createMessage(path: String, value: Any): JsonMessage =
         createJsonMessage(path, toJsonValue(value))
+
+    /**
+     * An image of [value]. Only a caching publisher formats the tree of a message, so this function
+     * formats it for the other publishers.
+     */
+    @Suppress("DEPRECATION")
+    fun MessageFactory.createImage(path: String, value: Any): JsonMessage =
+        jsonHandler.let { handler ->
+            createJsonImageMessage(path, handler.format(handler.toJsonTree(toJsonValue(value))))
+        }
 
     /**
      * [value] as the DataSource sends it: [JsonText] and foreign [JsonTree]s as the handler's tree.

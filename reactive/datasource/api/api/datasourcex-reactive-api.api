@@ -1,10 +1,17 @@
 public abstract class com/caplin/integration/datasourcex/reactive/api/ActiveConfig {
+	public static final field Companion Lcom/caplin/integration/datasourcex/reactive/api/ActiveConfig$Companion;
+	public static final field FETCH_TIMEOUT_DEFAULT J
 	public final fun getObjectMappings ()Ljava/util/Map;
 	public final fun setObjectMappings (Ljava/util/Map;)V
 }
 
+public final class com/caplin/integration/datasourcex/reactive/api/ActiveConfig$Companion {
+}
+
 public final class com/caplin/integration/datasourcex/reactive/api/ActiveConfig$Json : com/caplin/integration/datasourcex/reactive/api/ActiveConfig {
 	public fun <init> ()V
+	public final fun getFetchTimeout ()Ljava/time/Duration;
+	public final fun setFetchTimeout (Ljava/time/Duration;)V
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/ActiveConfig$Mapping : com/caplin/integration/datasourcex/reactive/api/ActiveConfig {
@@ -13,8 +20,10 @@ public final class com/caplin/integration/datasourcex/reactive/api/ActiveConfig$
 
 public final class com/caplin/integration/datasourcex/reactive/api/ActiveConfig$Record : com/caplin/integration/datasourcex/reactive/api/ActiveConfig {
 	public fun <init> ()V
+	public final fun getFetchTimeout ()Ljava/time/Duration;
 	public final fun getImages ()Z
 	public final fun getRecordType ()Lcom/caplin/integration/datasourcex/reactive/api/RecordType;
+	public final fun setFetchTimeout (Ljava/time/Duration;)V
 	public final fun setImages (Z)V
 	public final fun setRecordType (Lcom/caplin/integration/datasourcex/reactive/api/RecordType;)V
 }
@@ -180,6 +189,19 @@ public final class com/caplin/integration/datasourcex/reactive/api/DataSourceSet
 	public static final fun setDecodeUsernameObjectMappings (Z)V
 }
 
+public final class com/caplin/integration/datasourcex/reactive/api/Fetched {
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public final fun getChanges ()Lkotlin/jvm/functions/Function0;
+	public final fun getFetch ()Lkotlin/jvm/functions/Function1;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/FetchedContainer {
+	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)V
+	public final fun getChanges ()Lkotlin/jvm/functions/Function0;
+	public final fun getFetch ()Lkotlin/jvm/functions/Function2;
+	public final fun getKeys ()Lkotlin/jvm/functions/Function1;
+}
+
 public final class com/caplin/integration/datasourcex/reactive/api/InsertAt : java/lang/Enum {
 	public static final field HEAD Lcom/caplin/integration/datasourcex/reactive/api/InsertAt;
 	public static final field TAIL Lcom/caplin/integration/datasourcex/reactive/api/InsertAt;
@@ -239,6 +261,10 @@ public final class com/caplin/integration/datasourcex/reactive/api/Request : com
 
 public abstract interface class com/caplin/integration/datasourcex/reactive/api/RequestSupplier {
 	public abstract fun invoke (Lcom/caplin/integration/datasourcex/reactive/api/Request;)Ljava/lang/Object;
+}
+
+public abstract interface class com/caplin/integration/datasourcex/reactive/api/RowRequestSupplier {
+	public abstract fun invoke (Lcom/caplin/integration/datasourcex/reactive/api/Request;Ljava/lang/String;)Ljava/lang/Object;
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/ServiceConfig {

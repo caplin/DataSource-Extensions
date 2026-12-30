@@ -76,3 +76,13 @@ val collectionMap = MemberName("kotlin.collections", "map")
 
 val prefixNamespaceClassName = ClassName("com.caplin.datasource.namespace", "PrefixNamespace")
 val regexNamespaceClassName = ClassName("com.caplin.datasource.namespace", "RegexNamespace")
+
+val fetchedClassName = ClassName(apiPackageName, "Fetched")
+val fetchedContainerClassName = ClassName(apiPackageName, "FetchedContainer")
+val rowRequestSupplierClassName = ClassName(apiPackageName, "RowRequestSupplier")
+val versionClassName = ClassName("com.caplin.integration.datasourcex.util.store", "Version")
+val versionedClassName = ClassName("com.caplin.integration.datasourcex.util.store", "Versioned")
+val versionedMapEventClassName =
+    ClassName("com.caplin.integration.datasourcex.util.flow", "VersionedMapEvent")
+val flowFirst = MemberName("kotlinx.coroutines.flow", "first", isExtension = true)
+val flowFirstOrNull = MemberName("kotlinx.coroutines.flow", "firstOrNull", isExtension = true)

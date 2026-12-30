@@ -1,5 +1,16 @@
 # Migration guide
 
+## 3.x → 4.x
+
+A version can now hold one number for each source of a value. `Versioned.version`, `VersionedMapEvent.version` and the
+results of `StoreWriter` change from `Long` to `Version`.
+
+- `Versioned`, `VersionedMapEvent.Upsert` and `VersionedMapEvent.Removed` keep a constructor that takes a `Long`.
+- In a `StoreWriter`, return `Version(number)` from `write`, `writeAll` and `delete`.
+- In place of `a.version > b.version`, use `a.version.isNewerThan(b.version)`.
+- In JSON, a version with one number is still a number. A version with several numbers is an array.
+- The Fory form of `VersionedMapEvent` is different. Upgrade the applications that exchange it together.
+
 ## 2.x (Spring Boot 3.5) → 3.x (Spring Boot 4.0)
 
 Version `3.x` targets **Spring Boot 4.0** and makes **Jackson 3** (`tools.jackson.*`) the default

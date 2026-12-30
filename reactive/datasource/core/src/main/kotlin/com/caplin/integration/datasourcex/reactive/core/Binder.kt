@@ -15,6 +15,7 @@ import com.caplin.datasource.channel.JsonChannelListener
 import com.caplin.datasource.internal.configuration.AttributeConfiguration.DATASRC_LOCAL_LABEL
 import com.caplin.datasource.messaging.CachedMessageFactory
 import com.caplin.datasource.messaging.Message
+import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.json.JsonChannelMessage
 import com.caplin.datasource.messaging.mapping.MappingMessage
 import com.caplin.datasource.messaging.record.RecordMessage
@@ -34,7 +35,8 @@ import com.caplin.integration.datasourcex.reactive.api.ChannelType
 import com.caplin.integration.datasourcex.reactive.api.ConfigBlock
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.DataSourceSettings
-import com.caplin.integration.datasourcex.reactive.api.InsertAt
+import com.caplin.integration.datasourcex.reactive.api.Fetched
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
 import com.caplin.integration.datasourcex.reactive.api.RecordType
 import com.caplin.integration.datasourcex.reactive.api.Request
 import com.caplin.integration.datasourcex.reactive.api.ServiceConfig
@@ -230,6 +232,54 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         }
     }
 
+    fun bindFetchedActiveJson(
+        configure: ConfigBlock<ActiveConfig.Json>,
+        namespace: AntPatternNamespace,
+        supplier: suspend (Request) -> Fetched<Any>,
+    ) {
+        val config = with(configure) { ActiveConfig.Json().apply { invoke() } }
+        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        logBind("fetched JSON", namespace, config.objectMappings)
+        serviceInfo?.registerNamespace(namespace, config.objectMappings)
+
+        with(JsonContext(dataSource)) {
+            dataSource.createActivePublisher(
+                namespace,
+                FetchedDataProvider(
+                    dataSource,
+                    config.fetchTimeout,
+                    { supplier(namespace.request(it)) },
+                ) { path, value ->
+                    createImage(path, value)
+                },
+            )
+        }
+    }
+
+    fun bindFetchedActiveRecord(
+        configure: ConfigBlock<ActiveConfig.Record>,
+        namespace: AntPatternNamespace,
+        supplier: suspend (Request) -> Fetched<Map<String, String>>,
+    ) {
+        val config = with(configure) { ActiveConfig.Record().apply { invoke() } }
+        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        logBind("fetched record", namespace, config.objectMappings)
+        serviceInfo?.registerNamespace(namespace, config.objectMappings)
+
+        with(RecordContext(images = true, config.recordType)) {
+            dataSource.createActivePublisher(
+                namespace,
+                FetchedDataProvider(
+                    dataSource,
+                    config.fetchTimeout,
+                    { supplier(namespace.request(it)) },
+                ) { path, value ->
+                    createMessage(path, value)
+                },
+            )
+        }
+    }
+
     fun bindActiveContainerJson(
         configure: ConfigBlock<ActiveContainerConfig.Json>,
         namespace: AntPatternNamespace,
@@ -264,6 +314,68 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 createMessage(path, value)
             }
         }
+    }
+
+    fun bindFetchedActiveContainerJson(
+        configure: ConfigBlock<ActiveContainerConfig.Json>,
+        namespace: AntPatternNamespace,
+        supplier: suspend (Request) -> FetchedContainer<Any>,
+    ) {
+        val config = with(configure) { ActiveContainerConfig.Json().apply { invoke() } }
+        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        with(JsonContext(dataSource)) {
+            bindFetchedContainers(namespace, config, supplier) { path, value ->
+                createImage(path, value)
+            }
+        }
+    }
+
+    fun bindFetchedActiveContainerRecord(
+        configure: ConfigBlock<ActiveContainerConfig.Record>,
+        namespace: AntPatternNamespace,
+        supplier: suspend (Request) -> FetchedContainer<Map<String, String>>,
+    ) {
+        val config = with(configure) { ActiveContainerConfig.Record().apply { invoke() } }
+        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        with(RecordContext(images = true, config.rowRecordType)) {
+            bindFetchedContainers(namespace, config, supplier) { path, value ->
+                createMessage(path, value)
+            }
+        }
+    }
+
+    private fun <T : Any> bindFetchedContainers(
+        namespace: AntPatternNamespace,
+        config: ActiveContainerConfig,
+        supplier: suspend (Request) -> FetchedContainer<T>,
+        createImage: MessageFactory.(path: String, value: T) -> Message,
+    ) {
+        val rowNamespace = registerContainer("fetched container", namespace, config)
+        val containers =
+            FetchedContainers(
+                dataSource,
+                config,
+                { supplier(namespace.request(it)) },
+                createImage,
+            )
+        dataSource.createActivePublisher(rowNamespace, containers.rowProvider)
+        dataSource.createCachingPublisher(namespace, containers.containerProvider)
+    }
+
+    /** Registers a Container and its Rows with the service. Returns the namespace of the Rows. */
+    private fun registerContainer(
+        what: String,
+        namespace: AntPatternNamespace,
+        config: ActiveContainerConfig,
+    ): AntPatternNamespace {
+        val rowNamespace =
+            AntPatternNamespace("${namespace.pattern}${config.rowPathSuffix}/{itemId}")
+        logBind(what, namespace, config.objectMappings)
+        logBind("container row", rowNamespace)
+
+        serviceInfo?.registerNamespace(namespace, config.objectMappings)
+        serviceInfo?.registerNamespace(rowNamespace, emptyMap())
+        return rowNamespace
     }
 
     fun bindChannelRecord(
@@ -609,16 +721,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         createFlow: (containerPath: String) -> Flow<ContainerEvent<T>>,
         createMessage: CachedMessageFactory.(path: String, value: T) -> Message,
     ) {
-        val rowPattern =
-            AntPatternNamespace(
-                "${containerSubjectPattern.pattern}${config.rowPathSuffix}/{itemId}",
-            )
-        logBind("active container", containerSubjectPattern, config.objectMappings)
-        logBind("container row", rowPattern)
-
-        serviceInfo?.registerNamespace(containerSubjectPattern, config.objectMappings)
-        serviceInfo?.registerNamespace(rowPattern, emptyMap())
-
+        val rowPattern = registerContainer("active container", containerSubjectPattern, config)
         val containers = ConcurrentHashMap<String, Container<T>>()
 
         dataSource.createCachingPublisher(
@@ -723,43 +826,11 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                             }
                                         }
                                         .collect { containerEvents ->
-                                            val containerMessage =
-                                                cachedMessageFactory
-                                                    .createContainerMessage(path)
-                                                    .apply {
-                                                        isDoNotAuthenticate = true
-                                                        containerEvents.forEach { containerEvent ->
-                                                            when (containerEvent) {
-                                                                is InternalContainerEvent.Inserted -> {
-                                                                    logger.debug {
-                                                                        "Inserted row ${containerEvent.path} in $path"
-                                                                    }
-                                                                    when (config.insertAt) {
-                                                                        InsertAt.HEAD ->
-                                                                            insertElement(
-                                                                                containerEvent.path,
-                                                                                0,
-                                                                            )
-
-                                                                        InsertAt.TAIL ->
-                                                                            addElement(
-                                                                                containerEvent.path,
-                                                                            )
-                                                                    }
-                                                                }
-
-                                                                is InternalContainerEvent.Removed -> {
-                                                                    logger.debug {
-                                                                        "Removed row ${containerEvent.path} in $path"
-                                                                    }
-                                                                    removeElement(
-                                                                        containerEvent.path,
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                            publish(containerMessage)
+                                            publishContainerEvents(
+                                                path,
+                                                containerEvents,
+                                                config.insertAt,
+                                            )
                                         }
                                 } finally {
                                     containers.remove(path)
@@ -817,12 +888,6 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                     subscriptions.remove(path)?.cancel()
                 }
             },
-        )
-    }
-
-    private fun CachingPublisher.publishNotFound(path: String) {
-        publishSubjectErrorEvent(
-            cachedMessageFactory.createSubjectErrorEvent(path, SubjectError.NotFound),
         )
     }
 

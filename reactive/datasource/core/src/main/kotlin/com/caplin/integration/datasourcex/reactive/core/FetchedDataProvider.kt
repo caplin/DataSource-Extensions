@@ -1,0 +1,120 @@
+package com.caplin.integration.datasourcex.reactive.core
+
+import com.caplin.datasource.SubjectError
+import com.caplin.datasource.messaging.Message
+import com.caplin.datasource.messaging.MessageFactory
+import com.caplin.datasource.publisher.DataProvider
+import com.caplin.datasource.publisher.DiscardEvent
+import com.caplin.datasource.publisher.Publisher
+import com.caplin.datasource.publisher.RequestEvent
+import com.caplin.integration.datasourcex.reactive.api.Fetched
+import com.caplin.integration.datasourcex.util.getLogger
+import java.time.Duration
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+
+/** Serves the Subjects of a Fetched binding, each from the source that [supplier] returns. */
+internal class FetchedDataProvider<T : Any>(
+    private val scope: CoroutineScope,
+    private val timeout: Duration,
+    private val supplier: suspend (path: String) -> Fetched<T>,
+    private val createImage: MessageFactory.(path: String, value: T) -> Message,
+) : DataProvider {
+
+    private class Entry<T : Any>(val subject: FetchedSubject<T>, var job: Job? = null)
+
+    private val lock = Any()
+    private val entries = HashMap<String, Entry<T>>()
+    private lateinit var publisher: Publisher
+
+    override fun setPublisher(publisher: Publisher) {
+        this.publisher = publisher
+    }
+
+    override fun onRequest(requestEvent: RequestEvent) {
+        val path = requestEvent.subject
+        synchronized(lock) {
+            entries.getOrPut(path) { open(path) }.subject.onRequest()
+        }
+    }
+
+    override fun onDiscard(discardEvent: DiscardEvent) {
+        synchronized(lock) { entries.remove(discardEvent.subject)?.close() }
+    }
+
+    private fun open(path: String): Entry<T> {
+        lateinit var entry: Entry<T>
+        val outlet =
+            PublisherOutlet(publisher, path, createImage) {
+                entries.remove(path, entry)
+                entry.job?.cancel()
+            }
+        entry = Entry(FetchedSubject(scope, timeout, lock, outlet))
+        entry.job = scope.launch { collectChanges(path, entry.subject) }
+        return entry
+    }
+
+    private fun Entry<T>.close() {
+        subject.close()
+        job?.cancel()
+    }
+
+    private suspend fun collectChanges(path: String, subject: FetchedSubject<T>) {
+        val self = currentCoroutineContext().job
+        val failure: Throwable? =
+            try {
+                val source = supplier(path)
+                coroutineScope {
+                    // Undispatched, so the changes have a subscriber before the fetch starts.
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        source.changes().collect { synchronized(lock) { subject.onChange(it) } }
+                    }
+                    synchronized(lock) { subject.attach(null, source.fetch) }
+                }
+                null
+            } catch (e: CancellationException) {
+                self.ensureActive()
+                e
+            } catch (e: Throwable) {
+                e
+            }
+        synchronized(lock) { subject.fail(failure) }
+    }
+}
+
+/** Publishes the values of the Subject [path]. */
+internal class PublisherOutlet<T : Any>(
+    private val publisher: Publisher,
+    private val path: String,
+    private val createImage: MessageFactory.(path: String, value: T) -> Message,
+    private val onFail: () -> Unit,
+) : FetchedSubject.Outlet<T> {
+
+    private companion object {
+        private val logger = getLogger<PublisherOutlet<*>>()
+    }
+
+    override fun publishToAll(value: T) {
+        publisher.publishToSubscribedPeers(publisher.messageFactory.createImage(path, value))
+    }
+
+    override fun publishToWaiting(value: T) {
+        publisher.publishInitialMessage(publisher.messageFactory.createImage(path, value))
+    }
+
+    override fun fail(cause: Throwable?) {
+        if (cause != null) logger.warn(cause) { "Unhandled exception in $path" }
+        else logger.warn { "Found no value for $path" }
+        onFail()
+        publisher.publishSubjectErrorEvent(
+            publisher.messageFactory.createSubjectErrorEvent(path, SubjectError.NotFound),
+        )
+    }
+}

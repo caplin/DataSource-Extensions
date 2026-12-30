@@ -216,7 +216,19 @@ object ActiveContainer : FunctionProvider {
                 byPatternDeprecatedFunction,
                 byPathFunction,
                 byPathValueFunction,
-            ),
+            ) +
+                fetchedFunctions(
+                    binderProperty,
+                    adapterProperty,
+                    configureParameter,
+                    MemberName(
+                        binderClassName,
+                        "bindFetchedActiveContainer${configClassName.simpleName}",
+                    ),
+                    parameterTypeName,
+                    publisherType,
+                    isContainer = true,
+                ),
         )
     }
 }

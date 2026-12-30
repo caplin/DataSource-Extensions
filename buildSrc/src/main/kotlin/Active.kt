@@ -219,7 +219,21 @@ object Active : FunctionProvider {
                 byPatternDeprecatedFunction,
                 byPathFunction,
                 byPathValueFunction,
-            ),
+            ) +
+                if (configClassName.simpleName == "Mapping") emptyList()
+                else
+                    fetchedFunctions(
+                        binderProperty,
+                        adapterProperty,
+                        configureParameter,
+                        MemberName(
+                            binderClassName,
+                            "bindFetchedActive${configClassName.simpleName}",
+                        ),
+                        parameterTypeName,
+                        publisherType,
+                        isContainer = false,
+                    ),
         )
     }
 

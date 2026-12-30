@@ -16,6 +16,28 @@ dependencies {
     testImplementation(libs.turbine)
 }
 
+// This suite runs against two real Liberators in containers. It is separate from `check`, because
+// CI lacks a container runtime. AGENTS.md says when to run it.
+testing {
+    suites {
+        register<JvmTestSuite>("integrationTest") {
+            useJUnitJupiter()
+            dependencies {
+                implementation(project())
+                implementation(project(":datasourcex-kotest"))
+                implementation(libs.kotest.runner)
+                implementation(libs.kotest.assertions)
+                implementation(libs.turbine)
+                runtimeOnly("org.slf4j:slf4j-simple")
+            }
+        }
+    }
+}
+
+// By default, the Kover report runs every Test task, and `check` depends on that report. This
+// setting keeps the container suite out of `check`.
+kover { currentProject { instrumentation { disabledForTestTasks.add("integrationTest") } } }
+
 tasks.generateApi { publisherType = "kotlin" }
 
 dokka {
