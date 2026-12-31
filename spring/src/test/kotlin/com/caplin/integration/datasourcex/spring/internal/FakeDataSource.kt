@@ -8,6 +8,7 @@ import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.container.ContainerMessage
 import com.caplin.datasource.messaging.json.JsonChannelMessage
 import com.caplin.datasource.messaging.record.GenericMessage
+import com.caplin.datasource.namespace.Namespace
 import com.caplin.datasource.publisher.ActivePublisher
 import com.caplin.datasource.publisher.CachingDataProvider
 import com.caplin.datasource.publisher.CachingPublisher
@@ -32,7 +33,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class FakeDataSource {
 
     private val cachingProviders = mutableListOf<Pair<AntPatternNamespace, CachingDataProvider>>()
-    private val mappingProviders = mutableListOf<Pair<AntPatternNamespace, DataProvider>>()
+    private val mappingProviders = mutableListOf<Pair<Namespace, DataProvider>>()
     private val channelListeners = mutableListOf<Pair<AntPatternNamespace, JsonChannelListener>>()
 
     private val channelSends = mutableMapOf<String, MutableList<Any>>()
@@ -77,6 +78,7 @@ class FakeDataSource {
                     mockk(relaxed = true)
                 }
             every { createGenericMessage(any()) } answers { genericMessage(firstArg()) }
+            every { createContainerMessage(any()) } answers { containerMessage(firstArg()) }
             every { createMappingMessage(any(), any()) } answers
                 {
                     publishedMappings += firstArg<String>() to secondArg<String>()
@@ -126,7 +128,7 @@ class FakeDataSource {
                 {
                     val provider = secondArg<DataProvider>()
                     provider.setPublisher(compatibilityPublisher)
-                    mappingProviders += firstArg<AntPatternNamespace>() to provider
+                    mappingProviders += firstArg<Namespace>() to provider
                     compatibilityPublisher
                 }
             every { addJsonChannelListener(any(), any()) } answers

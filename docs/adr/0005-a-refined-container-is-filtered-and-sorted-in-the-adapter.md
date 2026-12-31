@@ -1,0 +1,77 @@
+# A Refined container is filtered and sorted in the adapter
+
+A client can filter and sort a Container with the Refiner module, which runs in Transformer. Refiner requests every Row
+of the Container and keeps the Rows in memory. For a Fetched container, these requests cause a fetch of every Row.
+
+We add a setting, `isRefined`, to an Active container. A peer can then request the Container with a filter and an order,
+and the library calculates the structure. The setting is available for Cached and Fetched containers. The Rows keep their
+Subjects. The structures of a Container therefore share the Rows.
+
+## The request
+
+The refinement is in the query of the Subject of the Container, in the URL-encoded parameters `filter` and `sort`. The
+Subject `/TRADES/X?filter=price%3E5&sort=price:number:descending` is an example. The other parameters of the query belong
+to the Container. Each different Subject has a separate structure. The structure closes when its last peer discards it.
+
+The filter has the syntax of Refiner, which includes a JSON path such as `$.client.name`. A comma separates the keys of
+the sort. The library has no equivalent for the grouping, aggregation and mapping of Refiner.
+
+Clients of Refiner, and the `select` function of StreamLink, request `/FILTER/TRADES/X?filter=(price>5);sort=…`. This
+Subject is not URL-encoded. When `refinerPrefix` is `/FILTER`, the library maps such a Subject to the equivalent Subject
+of the Refined container. A mapping leaves one format for the parser of the Subjects. A request for a function that the
+library does not have receives NotFound.
+
+## The structure
+
+- The library checks and sorts every Row, even when the source sorted the Rows. A database can compare text and numbers
+  differently from the library, and the library finds the place of a later change with a binary search.
+- Each change is compared with the filter and the order. The Row then joins, moves or leaves. The library does not query
+  the source for a change.
+- `limit` returns the highest number of Rows of a structure when it opens. The library calls the function for each
+  structure. A change can insert more Rows. When a Row leaves, the library does not query the source for a replacement.
+- `defaultOrder` holds the keys that come after the keys of the request. These keys decide the order of equal Rows, and
+  the order of a request that has only a filter. When all the keys are equal, the order of the Container applies.
+- `fieldTypes` names the type of each field. A sort, and the operators `<`, `<=`, `>` and `>=`, compare a decimal, a date,
+  a time or a duration by value. The other operators compare text. Refiner does the same.
+- An adapter can declare a type for `fieldTypes`. `FieldType.ordered` lists the values in order, such as the states of an
+  order. `FieldType.custom` calculates a value to compare, such as the number of days in a tenor. The declared type of a
+  field replaces the type in the request. This replaces the sorting algorithms in the configuration of Refiner.
+- `FieldType.matching` gives a type a rule for `=` and `!=`. The library has no type for currency pairs, because the
+  rule depends on the product. An adapter that needs the `currency_pair` type of Refiner declares it.
+- When one search of a regular expression reads more than 1,000,000 characters, the expression matches no more values.
+  Without this limit, one request can stop the binding for all the peers.
+- The query of a Container goes after the key in the Subject of a Row. A namespace ignores the text after the `?`.
+
+## The source of a Fetched container
+
+`keys` receives a `ContainerQuery` with the filter, the sorts and the limit. The source can use it in a database query.
+The library calls `keys` once for each structure. The source returns the Version of each Row, and the values of the fields
+that the query names.
+
+The source can return Rows that do not match the filter, but must return every Row that matches. The library lists the
+first Rows that match, in the order that the source returns them, up to the limit. A source that uses the limit in its
+query must therefore apply the filter exactly, and must sort the Rows.
+
+## Publication
+
+The library keeps each structure and publishes it with the `CompatibilityPublisher`. This applies to every Container,
+including a Cached container without a refinement. The `CachingPublisher` adds an element to its cache when the element is
+inserted. When a Row moves, the cache then holds the element two times, and a late peer receives both. A Cached container
+still publishes the values of its Rows with the `CachingPublisher`, which sends a JSON patch when the patch is smaller.
+
+## Considered options
+
+- **A separate prefix or pattern for the refined Subjects.** The library would need a rule that changes a refined Subject
+  into the Subject of its Container. The object maps and the permissions of the Container would not apply.
+- **Query the source again for each change.** Each update would cost a query for each open structure.
+- **Pass the text of the filter to the source.** Each adapter would need a parser for the syntax of Refiner.
+- **Trust the order of the source.** The library would have to check that the order agrees with its comparison. A sort of
+  Rows that are already in order costs about the same as that check.
+
+## Consequences
+
+- A sort on a value that changes often publishes a change of the structure for each move, at the rate that
+  `structureDebounce` allows.
+- A structure of a Fetched container keeps the Version and the position of each Row that it read.
+- A Container that serves many different filters has a structure in memory for each open Subject.
+- An endpoint of the Spring starter has no `isRefined` setting.

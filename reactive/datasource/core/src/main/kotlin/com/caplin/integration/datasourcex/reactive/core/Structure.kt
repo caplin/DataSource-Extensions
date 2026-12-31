@@ -1,0 +1,187 @@
+package com.caplin.integration.datasourcex.reactive.core
+
+import com.caplin.datasource.Peer
+import com.caplin.datasource.SubjectError
+import com.caplin.datasource.publisher.DataProvider
+import com.caplin.datasource.publisher.DiscardEvent
+import com.caplin.datasource.publisher.Publisher
+import com.caplin.datasource.publisher.RequestEvent
+import com.caplin.integration.datasourcex.util.getLogger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+
+/** The Subject of a Row and its position in a structure. */
+internal class PlacedRow(val path: String, val position: SortKey)
+
+/**
+ * The Rows of a requested structure, in order. It publishes an image to each peer that requests the
+ * structure, and the changes to all the peers.
+ *
+ * A [CachingPublisher][com.caplin.datasource.publisher.CachingPublisher] cannot keep the structure.
+ * When an element moves, its cache holds the element two times.
+ */
+internal class Structure(
+    private val lock: Any,
+    private val publisher: Publisher,
+    private val subject: String,
+) {
+    private val rows = ArrayList<PlacedRow>()
+    private val positions = HashMap<String, SortKey>()
+    private var isOpen = false
+    private var isClosed = false
+
+    /** Publishes the first image. [initial] can have any order. */
+    fun open(initial: List<PlacedRow>) {
+        synchronized(lock) {
+            if (isClosed) return
+            rows += initial
+            rows.sortBy { it.position }
+            rows.forEach { positions[it.path] = it.position }
+            isOpen = true
+            publishImage()
+        }
+    }
+
+    /** Applies the new position of each Row in [changes]. A Row without a position is removed. */
+    fun update(changes: Map<String, SortKey?>) {
+        synchronized(lock) {
+            if (isClosed) return
+            val message by lazy { createMessage(isImage = false) }
+            var isChanged = false
+            changes.forEach { (path, position) ->
+                val previous = positions[path]
+                if (previous == position || (previous != null && previous.isSameAs(position)))
+                    return@forEach
+                val previousIndex = previous?.let(::indexOf)
+                if (previousIndex != null) {
+                    val _ = rows.removeAt(previousIndex)
+                }
+                if (position == null) {
+                    val _ = positions.remove(path)
+                    message.removeElement(path)
+                } else {
+                    val index = -(indexOf(position) + 1)
+                    rows.add(index, PlacedRow(path, position))
+                    positions[path] = position
+                    if (index == previousIndex) return@forEach
+                    // Liberator moves an element that the structure already has. The index is the
+                    // position after the move.
+                    if (previousIndex == null && index == rows.lastIndex) message.addElement(path)
+                    else message.insertElement(path, index)
+                }
+                isChanged = true
+            }
+            if (isChanged) publisher.publishToSubscribedPeers(message)
+        }
+    }
+
+    /** Stops the publication. A cancelled job can still have a change to publish. */
+    fun close() {
+        synchronized(lock) { isClosed = true }
+    }
+
+    fun onRequest() {
+        if (isOpen) publishImage()
+    }
+
+    private fun publishImage() {
+        val message = createMessage(isImage = true)
+        rows.forEach { message.addElement(it.path) }
+        publisher.publishInitialMessage(message)
+    }
+
+    private fun createMessage(isImage: Boolean) =
+        publisher.messageFactory.createContainerMessage(subject).also {
+            it.isDoNotAuthenticate = true
+            it.isImage = isImage
+        }
+
+    // The sequence makes each position different, so the search finds one Row at most.
+    private fun indexOf(position: SortKey) = rows.binarySearch { it.position.compareTo(position) }
+
+    private fun SortKey.isSameAs(other: SortKey?) = other != null && compareTo(other) == 0
+}
+
+/**
+ * Serves the structures of a binding. [serve] fills the structure of a Subject until the last peer
+ * discards the Subject. When [serve] returns or throws, the peers receive NotFound.
+ */
+internal class StructureDataProvider(
+    private val scope: CoroutineScope,
+    private val lock: Any,
+    private val serve: suspend (subject: String, structure: Structure) -> Unit,
+) : DataProvider {
+    private companion object {
+        private val logger = getLogger<StructureDataProvider>()
+    }
+
+    private class Entry(val structure: Structure) {
+        val peers = HashSet<Peer>()
+        lateinit var job: Job
+    }
+
+    private val entries = HashMap<String, Entry>()
+    private lateinit var publisher: Publisher
+
+    override fun setPublisher(publisher: Publisher) {
+        this.publisher = publisher
+    }
+
+    override fun onRequest(requestEvent: RequestEvent) {
+        val subject = requestEvent.subject
+        val opened: Entry
+        synchronized(lock) {
+            val existing = entries[subject]
+            if (existing != null) {
+                existing.peers += requestEvent.peer
+                existing.structure.onRequest()
+                return
+            }
+            opened = Entry(Structure(lock, publisher, subject))
+            opened.peers += requestEvent.peer
+            opened.job = scope.launch(start = CoroutineStart.LAZY) { run(subject, opened) }
+            entries[subject] = opened
+        }
+        val _ = opened.job.start()
+    }
+
+    override fun onDiscard(discardEvent: DiscardEvent) {
+        synchronized(lock) {
+            val entry = entries[discardEvent.subject] ?: return
+            entry.peers -= discardEvent.peer
+            if (entry.peers.isNotEmpty()) return
+            val _ = entries.remove(discardEvent.subject)
+            entry.structure.close()
+            entry.job.cancel()
+        }
+    }
+
+    private suspend fun run(subject: String, entry: Entry) {
+        val self = currentCoroutineContext().job
+        try {
+            serve(subject, entry.structure)
+        } catch (e: CancellationException) {
+            self.ensureActive()
+            logger.warn(e) { "Unhandled exception in $subject" }
+        } catch (e: InvalidRefinementException) {
+            logger.warn { "Refused $subject: ${e.message}" }
+        } catch (e: Throwable) {
+            logger.warn(e) { "Unhandled exception in $subject" }
+        }
+        synchronized(lock) {
+            if (entries.remove(subject, entry))
+                publisher.publishSubjectErrorEvent(
+                    publisher.messageFactory.createSubjectErrorEvent(
+                        subject,
+                        SubjectError.NotFound,
+                    ),
+                )
+        }
+    }
+}

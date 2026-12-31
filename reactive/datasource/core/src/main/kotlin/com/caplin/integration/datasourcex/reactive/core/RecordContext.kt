@@ -36,3 +36,6 @@ internal class RecordContext(
             isImage = images
         }
 }
+
+/** Reads the fields of the record [value]. */
+internal fun recordReader(value: Map<String, String>) = FieldReader { value[it.name] }

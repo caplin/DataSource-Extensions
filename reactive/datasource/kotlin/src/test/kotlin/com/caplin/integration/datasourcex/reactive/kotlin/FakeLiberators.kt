@@ -10,6 +10,7 @@ import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.container.ContainerMessage
 import com.caplin.datasource.messaging.json.JsonMessage
 import com.caplin.datasource.messaging.record.GenericMessage
+import com.caplin.datasource.namespace.Namespace
 import com.caplin.datasource.publisher.CachingDataProvider
 import com.caplin.datasource.publisher.CachingPublisher
 import com.caplin.datasource.publisher.CompatibilityPublisher
@@ -34,20 +35,23 @@ sealed interface Received {
  * CompatibilityPublisher reports the discard of each peer, and a CachingPublisher the last discard.
  */
 class FakeLiberators {
-    private val publishers = mutableListOf<Pair<AntPatternNamespace, Subjects>>()
+    private val publishers = mutableListOf<Pair<Namespace, Subjects>>()
     private val received = mutableMapOf<Pair<String, String>, MutableList<Received>>()
 
-    /** The elements that each published container message inserted (`+`) and removed (`-`). */
+    /**
+     * The elements that each published container message inserted (`+`) and removed (`-`). An
+     * insertion that is not at the end also has its index.
+     */
     val containerChanges = mutableListOf<List<String>>()
 
     val dataSource: DataSource = mockk {
         every { extraConfiguration.jsonHandler } returns
             SimpleDataSourceFactory.defaultJackson3JsonHandler
-        every { createCompatibilityPublisher(any<AntPatternNamespace>(), any()) } answers
+        every { createCompatibilityPublisher(any<Namespace>(), any()) } answers
             {
                 val provider = secondArg<DataProvider>()
                 val subjects = Subjects(provider)
-                publishers += firstArg<AntPatternNamespace>() to subjects
+                publishers += firstArg<Namespace>() to subjects
                 compatibilityPublisher(subjects).also(provider::setPublisher)
             }
         every { createCachingPublisher(any<AntPatternNamespace>(), any()) } answers
@@ -100,11 +104,21 @@ class FakeLiberators {
         }
 
         fun publishToSubscribed(message: Message) {
+            recordStructure(message)
             subscribed[message.subject].orEmpty().forEach { send(it, message) }
             if (message.isImage) publishInitial(message)
         }
 
+        /** The first message to a peer is an image. This fake has no cache for a late peer. */
+        fun publishCached(message: Message) {
+            subscribed[message.subject].orEmpty().forEach { send(it, message) }
+            val peers = waiting.remove(message.subject).orEmpty()
+            peers.forEach { send(it, message, isImage = true) }
+            subscribed.getOrPut(message.subject, ::mutableSetOf) += peers
+        }
+
         fun publishInitial(message: Message) {
+            recordStructure(message)
             val peers = waiting.remove(message.subject).orEmpty()
             peers.forEach { send(it, message) }
             subscribed.getOrPut(message.subject, ::mutableSetOf) += peers
@@ -116,12 +130,41 @@ class FakeLiberators {
             }
         }
 
-        private fun send(peer: String, message: Message) {
+        private fun send(peer: String, message: Message, isImage: Boolean = message.isImage) {
             val value = contents.getValue(message)()
+            if (message is ContainerMessage) return sendStructure(peer, message, value as List<*>)
             received.getOrPut(peer to message.subject, ::mutableListOf) +=
-                if (message.isImage) Received.Image(value) else Received.Update(value)
+                if (isImage) Received.Image(value) else Received.Update(value)
         }
     }
+
+    private fun recordStructure(message: Message) {
+        if (message !is ContainerMessage) return
+        containerChanges += (contents.getValue(message)() as List<*>).map { it as String }
+    }
+
+    /**
+     * The structure that each peer holds, after it applied each message in the order of Liberator.
+     */
+    private fun sendStructure(peer: String, message: ContainerMessage, changes: List<*>) {
+        val elements = structures.getOrPut(peer to message.subject, ::mutableListOf)
+        if (message.isImage) elements.clear()
+        changes.forEach { change ->
+            val (operation, subject, index) = (change as String).split(' ', limit = 3) + ""
+            val _ = elements.remove(subject)
+            when (operation) {
+                "+" ->
+                    if (index.isEmpty()) elements += subject
+                    else elements.add(index.toInt(), subject)
+            }
+        }
+    }
+
+    private val structures = mutableMapOf<Pair<String, String>, MutableList<String>>()
+
+    /** The elements that the peer sees, in order. */
+    fun structure(peer: String, subject: String): List<String> =
+        structures[peer to subject].orEmpty().toList()
 
     private class CachingAsActive(private val provider: CachingDataProvider) : DataProvider {
         override fun onRequest(requestEvent: com.caplin.datasource.publisher.RequestEvent) =
@@ -137,6 +180,7 @@ class FakeLiberators {
         every { messageFactory } returns
             mockk<MessageFactory> {
                 every { createGenericMessage(any()) } answers { genericMessage(firstArg()) }
+                every { createContainerMessage(any()) } answers { containerMessage(firstArg()) }
                 @Suppress("DEPRECATION")
                 every { createJsonImageMessage(any(), any()) } answers
                     {
@@ -161,17 +205,17 @@ class FakeLiberators {
     private fun cachingPublisher(subjects: Subjects): CachingPublisher = mockk {
         every { cachedMessageFactory } returns
             mockk<CachedMessageFactory> {
-                every { createContainerMessage(any()) } answers { containerMessage(firstArg()) }
+                every { createGenericMessage(any()) } answers { genericMessage(firstArg()) }
+                every { createJsonMessage(any(), any()) } answers
+                    {
+                        jsonMessage(firstArg(), secondArg<Any>().toString())
+                    }
                 every { createSubjectErrorEvent(any(), any()) } answers
                     {
                         errorEvent(firstArg(), secondArg())
                     }
             }
-        every { publish(any()) } answers
-            {
-                @Suppress("UNCHECKED_CAST")
-                containerChanges += contents.getValue(firstArg<Message>())() as List<String>
-            }
+        every { publish(any()) } answers { subjects.publishCached(firstArg()) }
         every { publishSubjectErrorEvent(any()) } answers
             {
                 subjects.publishError(firstArg<SubjectErrorEvent>().subject)
@@ -202,16 +246,19 @@ class FakeLiberators {
 
     private fun containerMessage(subject: String): ContainerMessage {
         val changes = mutableListOf<String>()
+        var isImage = false
         return mockk<ContainerMessage>(relaxUnitFun = true) {
                 every { this@mockk.subject } returns subject
-                every { addElement(any()) } answers { changes += "+${firstArg<String>()}" }
+                every { this@mockk.isImage } answers { isImage }
+                every { this@mockk.isImage = any() } answers { isImage = firstArg() }
+                every { addElement(any()) } answers { changes += "+ ${firstArg<String>()}" }
                 every { insertElement(any(), any()) } answers
                     {
-                        changes.add(secondArg(), "+${firstArg<String>()}")
+                        changes += "+ ${firstArg<String>()} ${secondArg<Int>()}"
                     }
                 every { removeElement(any<String>()) } answers
                     {
-                        changes += "-${firstArg<String>()}"
+                        changes += "- ${firstArg<String>()}"
                     }
             }
             .also { contents[it] = { changes.toList() } }

@@ -48,6 +48,10 @@ The default mode of an Active binding or Active container. The library keeps the
 The mode of an Active binding or Active container in which the library keeps only the Version of each Subject. The library reads the value from the source again for each late peer.
 _Avoid_: uncached (the Liberator still caches), pass-through
 
+**Refined**:
+Describes an Active container that a peer can request with a filter and an order. The library calculates each structure and keeps it in order as the Rows change.
+_Avoid_: filtered, sorted (each names only half of the function), Refiner (the Transformer module)
+
 **Late peer**:
 A peer that requests a Subject while another peer already has it.
 
@@ -82,6 +86,10 @@ _Avoid_: redirect, remap
 **Container**:
 A DataSource collection of Rows addressed by one Subject. A peer requests the container to learn its structure, then requests each Row.
 _Avoid_: table, list, grid
+
+**Structure**:
+The Rows that a requested Container lists, and their order. A Refined container has one structure for each filter and order that a peer requests.
+_Avoid_: list (a List is a separate DataSource message type)
 
 **Row**:
 A single keyed entry in a Container, served at a Subject derived from the container's path.

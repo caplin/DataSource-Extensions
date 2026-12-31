@@ -3,9 +3,9 @@
 package com.caplin.integration.datasourcex.reactive.kotlin
 
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
+import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.Image
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.NotFound
-import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.FunSpec
@@ -45,7 +45,9 @@ class FetchedContainerTest :
         suspend fun settle() = delay(200.milliseconds)
 
         fun TestScope.bind(
-            keys: suspend () -> Map<String, Version> = { table.mapValues { it.value.version } },
+            keys: suspend () -> Map<String, RowVersion> = {
+                table.mapValues { RowVersion(it.value.version) }
+            },
             fetch: suspend (String) -> Versioned<Map<String, String>>? = { table[it] },
         ) =
             liberators.dataSource.bind(backgroundScope) {
@@ -71,7 +73,7 @@ class FetchedContainerTest :
             liberators.request("A", CONTAINER)
             settle()
             liberators.containerChanges shouldContainExactly
-                listOf(listOf("+${row("1")}", "+${row("2")}"))
+                listOf(listOf("+ ${row("1")}", "+ ${row("2")}"))
             fetched.shouldBeEmpty()
 
             liberators.request("A", row("2"))
@@ -114,7 +116,7 @@ class FetchedContainerTest :
             settle()
 
             liberators.containerChanges shouldContainExactly
-                listOf(listOf("+${row("1")}"), listOf("+${row("2")}"), listOf("-${row("1")}"))
+                listOf(listOf("+ ${row("1")}"), listOf("+ ${row("2")}"), listOf("- ${row("1")}"))
             liberators.received("A", row("1")) shouldContainExactly
                 listOf(Image(trade("10")), Image(trade("11")))
         }
@@ -125,21 +127,21 @@ class FetchedContainerTest :
             liberators.request("A", CONTAINER)
             liberators.request("A", row("a%2Fb+c"))
             settle()
-            liberators.containerChanges shouldContainExactly listOf(listOf("+${row("a%2Fb+c")}"))
+            liberators.containerChanges shouldContainExactly listOf(listOf("+ ${row("a%2Fb+c")}"))
             fetched shouldContainExactly listOf("a/b c")
             liberators.received("A", row("a%2Fb+c")) shouldContainExactly listOf(Image(trade("10")))
         }
 
         test("a removal that arrives while the keys are read removes the row") {
-            val keys = CompletableDeferred<Map<String, Version>>()
+            val keys = CompletableDeferred<Map<String, RowVersion>>()
             bind(keys = { keys.await() })
             liberators.request("A", CONTAINER)
             settle()
             changes.emit(Versioned(RowEvent.Remove("1"), 2))
-            keys.complete(mapOf("1" to Version(1), "2" to Version(1)))
+            keys.complete(mapOf("1" to RowVersion(1), "2" to RowVersion(1)))
             settle()
             liberators.containerChanges shouldContainExactly
-                listOf(listOf("+${row("1")}", "+${row("2")}"), listOf("-${row("1")}"))
+                listOf(listOf("+ ${row("1")}", "+ ${row("2")}"), listOf("- ${row("1")}"))
         }
 
         test("a removal that is older than the keys is discarded") {
@@ -149,7 +151,7 @@ class FetchedContainerTest :
             settle()
             changes.emit(Versioned(RowEvent.Remove("1"), 4))
             settle()
-            liberators.containerChanges shouldContainExactly listOf(listOf("+${row("1")}"))
+            liberators.containerChanges shouldContainExactly listOf(listOf("+ ${row("1")}"))
         }
 
         test("a row that is removed during a fetch stays removed") {
@@ -165,7 +167,7 @@ class FetchedContainerTest :
             changes.emit(Versioned(RowEvent.Upsert("1", trade("10")), 1))
             delay(1.seconds)
             liberators.containerChanges shouldContainExactly
-                listOf(listOf("+${row("1")}"), listOf("-${row("1")}"))
+                listOf(listOf("+ ${row("1")}"), listOf("- ${row("1")}"))
             liberators.received("A", row("1")).shouldBeEmpty()
         }
 

@@ -57,6 +57,19 @@ internal class JsonContext(private val dataSource: DataSource) {
             else -> value
         }
 
+    /**
+     * Reads the fields of [value] from its JSON tree. The tree is read for the first field only.
+     */
+    fun readerOf(value: Any): FieldReader {
+        val root by
+            lazy(LazyThreadSafetyMode.NONE) {
+                jsonHandler.let { it.toObject(it.toJsonTree(toJsonValue(value)), Any::class.java) }
+            }
+        return FieldReader { field ->
+            field.path?.read(root) ?: (root as? Map<*, *>)?.get(field.name)
+        }
+    }
+
     fun <R : Any> JsonChannelMessage.decode(receiveType: Class<R>): R =
         when (receiveType) {
             JsonText::class.java -> receiveType.cast(JsonText(jsonHandler.format(jsonObject)))

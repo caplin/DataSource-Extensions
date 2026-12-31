@@ -4,15 +4,17 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import app.cash.turbine.testIn
 import app.cash.turbine.turbineScope
+import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
+import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer.Outgoing
 import com.caplin.integration.datasourcex.util.SimpleDataSourceFactory
 import com.caplin.integration.datasourcex.util.Subject
-import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import com.caplin.integration.kotest.LiberatorContainerExtension
 import com.caplin.integration.kotest.LiberatorContainerExtension.DefaultContainerConfig
+import com.caplin.integration.streamlinkx.ContainerChange.Clear
 import com.caplin.integration.streamlinkx.ContainerChange.RowChange.Added
 import com.caplin.integration.streamlinkx.ContainerChange.RowChange.Removed
 import com.caplin.integration.streamlinkx.ErrorEvent
@@ -32,10 +34,12 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 private typealias Fields = Map<String, String>
@@ -75,8 +79,8 @@ private class Table {
         rows.getOrPut(key, ::Source).current = Versioned(value, version)
     }
 
-    fun keys(): Map<String, Version> =
-        rows.mapNotNull { (key, row) -> row.current?.let { key to it.version } }.toMap()
+    fun keys(): Map<String, RowVersion> =
+        rows.mapNotNull { (key, row) -> row.current?.let { key to RowVersion(it.version) } }.toMap()
 }
 
 /** Serves Fetched bindings to two real Liberators. The second Liberator is the late peer. */
@@ -105,6 +109,9 @@ class FetchedLiberatorTest :
         val tables = ConcurrentHashMap<String, Table>()
         fun source(id: String) = sources.getOrPut(id, ::Source)
         fun table(id: String) = tables.getOrPut(id, ::Table)
+
+        val cachedRows =
+            MutableSharedFlow<ContainerEvent<Fields>>(replay = 16, extraBufferCapacity = 16)
 
         val dataSource =
             SimpleDataSourceFactory.createDataSource(
@@ -150,6 +157,7 @@ class FetchedLiberatorTest :
                         )
                     }
                     record {
+                        pattern("/CACHEDBOOK/{id}", { isRefined = true }) { cachedRows }
                         fetchedPattern(
                             "/BOOK/{id}",
                             keys = { table(pathVariables.getValue("id")).keys() },
@@ -179,6 +187,49 @@ class FetchedLiberatorTest :
         }
 
         fun price(value: String) = mapOf("price" to value)
+
+        test("a late Liberator receives the current order of a Cached container") {
+            suspend fun StreamLinkConnection.shows(vararg keys: String) {
+                val subject =
+                    Subject(listOf("CACHEDBOOK", "1"), mapOf("sort" to "price:number:ascending"))
+                val rows = mutableListOf<String>()
+                val _ =
+                    withTimeout(TIMEOUT) {
+                        getContainer(subject).filterIsUpdate().first { change ->
+                            when (change) {
+                                is Added ->
+                                    rows.add(change.index, change.path.substringAfterLast('/'))
+                                is Removed -> {
+                                    val _ = rows.removeAt(change.index)
+                                }
+                                Clear -> rows.clear()
+                            }
+                            rows == keys.toList()
+                        }
+                    }
+            }
+            listOf("1" to "10", "2" to "20", "3" to "30").forEach { (key, value) ->
+                cachedRows.emit(RowEvent.Upsert(key, price(value)))
+            }
+            coroutineScope {
+                // The first client keeps the structure open.
+                val open = launch {
+                    early
+                        .getContainer(
+                            Subject(
+                                listOf("CACHEDBOOK", "1"),
+                                mapOf("sort" to "price:number:ascending"),
+                            ),
+                        )
+                        .collect {}
+                }
+                early.shows("1", "2", "3")
+                cachedRows.emit(RowEvent.Upsert("1", price("25")))
+                early.shows("2", "1", "3")
+                late.shows("2", "1", "3")
+                open.cancel()
+            }
+        }
 
         test("a late Liberator causes a new fetch and receives the latest value") {
             val source = source("late").apply { current = Versioned(price("10"), 1) }

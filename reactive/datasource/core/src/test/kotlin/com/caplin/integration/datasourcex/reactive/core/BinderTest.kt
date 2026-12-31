@@ -32,6 +32,7 @@ class BinderTest :
                         }
                     every { createService(any()) } just Runs
                     every { createCachingPublisher(any(), any()) } returns publisher
+                    every { createCompatibilityPublisher(any(), any()) } returns mockk()
                 }
             val binder = Binder(mockDataSource)
 

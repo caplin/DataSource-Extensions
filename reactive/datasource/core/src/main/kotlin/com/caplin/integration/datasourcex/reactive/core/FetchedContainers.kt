@@ -2,26 +2,26 @@ package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.datasource.messaging.Message
 import com.caplin.datasource.messaging.MessageFactory
-import com.caplin.datasource.publisher.CachingDataProvider
-import com.caplin.datasource.publisher.CachingPublisher
 import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
+import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
+import com.caplin.integration.datasourcex.reactive.api.InsertAt
+import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
-import com.caplin.integration.datasourcex.util.getLogger
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
-import java.net.URLDecoder
-import java.net.URLEncoder
 import java.util.concurrent.TimeoutException
 import kotlin.time.toKotlinDuration
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -29,87 +29,213 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.consumeAsFlow
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Serves the Containers of a Fetched binding and their Rows. It keeps the key and the version of
- * each Row of a requested Container.
+ * each Row that a requested structure read.
  */
 internal class FetchedContainers<T : Any>(
     private val scope: CoroutineScope,
     private val config: ActiveContainerConfig,
     private val supplier: suspend (path: String) -> FetchedContainer<T>,
+    private val readerOf: (T) -> FieldReader,
     private val createImage: MessageFactory.(path: String, value: T) -> Message,
 ) {
-    private companion object {
-        private val logger = getLogger<FetchedContainers<*>>()
+    /** What a structure last read for a Row. */
+    private class KnownRow(var version: Version, val sequence: Long, var position: SortKey?) {
+        var isRemoved = false
     }
 
-    private inner class Container(val path: String) {
-        var job: Job? = null
-        private var source: FetchedContainer<T>? = null
+    /** One requested structure of a [Container]. */
+    private inner class OpenStructure(val containerPath: String, val view: StructureView) {
+        /** The new positions, by the Subject of the Row. */
+        val changes = Channel<Pair<String, SortKey?>>(Channel.UNLIMITED)
 
-        /** The version of each Row, or `null` until the keys are read. */
-        private var versions: HashMap<String, Version>? = null
+        /** The changes that arrive before the keys are read. */
+        private var early: MutableList<Versioned<RowEvent<T>>>? = mutableListOf()
+        private val rows = HashMap<String, KnownRow>()
+        private var inserted = 0L
 
-        fun onKeys(source: FetchedContainer<T>, keys: Map<String, Version>) {
-            this.source = source
-            versions = HashMap(keys)
-            val rows = rowsByContainer[path]?.toMap().orEmpty()
-            if (rows.isEmpty()) return
-            val lost = rows.toMutableMap()
-            keys.forEach { (key, version) ->
-                lost.remove(rowPath(path, key))?.attach(version) { source.fetch(key) }
+        val keys: Set<String>
+            get() = rows.keys
+
+        fun versionOf(key: String): Version? = rows[key]?.takeUnless { it.isRemoved }?.version
+
+        /** Returns the Rows to list. */
+        fun onKeys(keys: Map<String, RowVersion>, limit: Int?): List<PlacedRow> {
+            val listed = ArrayList<PlacedRow>()
+            var sequence = 0L
+            keys.forEach { (key, row) ->
+                val position =
+                    if (limit != null && listed.size >= limit) null
+                    else view.place({ row.fields[it.name]?.value }, sequence)
+                rows[key] = KnownRow(row.version, sequence++, position)
+                if (position != null) listed += PlacedRow(rowPath(containerPath, key), position)
             }
-            // The Rows with a version were removed while the Container was closed. The other Rows
-            // wait for an insertion.
-            lost.values.filter { it.latest != null }.forEach { it.fail(null) }
+            inserted = sequence
+            return listed
         }
 
-        fun attach(rowPath: String, row: FetchedSubject<T>) {
-            val source = source ?: return
-            val key = URLDecoder.decode(rowPath.substringAfterLast('/'), Charsets.UTF_8)
-            val version = versions?.get(key) ?: return
-            if (rowPath(path, key) == rowPath) row.attach(version) { source.fetch(key) }
+        fun replayEarlyChanges() {
+            val changes = early.orEmpty()
+            early = null
+            changes.forEach { onChange(it) }
         }
 
-        /** Applies [change]. Returns the change of the structure, if there is one. */
-        fun onChange(
-            source: FetchedContainer<T>,
-            change: Versioned<RowEvent<T>>,
-        ): InternalContainerEvent? {
-            val versions = checkNotNull(versions)
+        fun onChange(change: Versioned<RowEvent<T>>) {
+            early?.let {
+                it += change
+                return
+            }
             val event = change.value
             val key = event.key
-            val rowPath = rowPath(path, key)
-            val row = rowsByContainer[path]?.get(rowPath)
-            val known = versions[key]
-            when (event) {
+            val rowPath = rowPath(containerPath, key)
+            val known = rows[key]
+            // The Row keeps the version of its removal for as long as a peer requests it.
+            val latest = known?.version ?: rowsByContainer[containerPath]?.get(rowPath)?.removal
+            if (latest != null && !change.version.isNewerThan(latest)) return
+            val previous = known?.position
+            val position =
+                when (event) {
+                    is RowEvent.Remove -> null
+                    is RowEvent.Upsert -> {
+                        val sequence = known?.sequence ?: nextSequence()
+                        view.place(readerOf(event.value), sequence).also { position ->
+                            if (known == null)
+                                rows[key] = KnownRow(change.version, sequence, position)
+                        }
+                    }
+                }
+            if (known != null) {
+                known.version = change.version
+                known.position = position
+                known.isRemoved = event is RowEvent.Remove
+                // A Row that is inserted again before the publication keeps its position.
+                if (known.isRemoved && previous == null) forgetRemoved(key)
+            }
+            if (previous == null && position == null) return
+            if (previous != null && position != null && previous.compareTo(position) == 0) return
+            val _ = changes.trySend(rowPath to position)
+        }
+
+        fun forgetRemoved(key: String) {
+            if (rows[key]?.isRemoved == true) rows.remove(key)
+        }
+
+        private fun nextSequence() =
+            when (config.insertAt) {
+                InsertAt.HEAD -> -(++inserted)
+                InsertAt.TAIL -> inserted++
+            }
+    }
+
+    /** The source of a Container, which all its structures share. */
+    private inner class Container(val path: String) {
+        val source = CompletableDeferred<FetchedContainer<T>>()
+        lateinit var job: Job
+        var users = 0
+        private val structures = LinkedHashSet<OpenStructure>()
+        private var isEnded = false
+        private var failure: Throwable? = null
+
+        /** Whether a structure has read its keys. Before that, the Rows can have missed changes. */
+        private var isCurrent = false
+
+        suspend fun collectChanges() {
+            val self = currentCoroutineContext().job
+            val failure =
+                try {
+                    val source = supplier(path)
+                    coroutineScope {
+                        // The start is undispatched, because the changes must have a subscriber
+                        // before the keys are read.
+                        launch(start = CoroutineStart.UNDISPATCHED) {
+                            source.changes().collect { synchronized(lock) { onChange(it) } }
+                        }
+                        val _ = this@Container.source.complete(source)
+                    }
+                    null
+                } catch (e: CancellationException) {
+                    self.ensureActive()
+                    e
+                } catch (e: Throwable) {
+                    e
+                }
+            val _ = source.completeExceptionally(failure ?: IllegalStateException("No source"))
+            synchronized(lock) {
+                val _ = containers.remove(path, this)
+                isEnded = true
+                this.failure = failure
+                structures.forEach { it.changes.close(failure) }
+            }
+        }
+
+        fun add(structure: OpenStructure) {
+            structures += structure
+            if (isEnded) structure.changes.close(failure)
+        }
+
+        fun remove(structure: OpenStructure) {
+            structures -= structure
+        }
+
+        /** Gives the requested Rows the versions that [structure] read. */
+        fun onOpened(
+            structure: OpenStructure,
+            source: FetchedContainer<T>,
+            isKeySetComplete: Boolean,
+        ) {
+            val wasCurrent = isCurrent
+            isCurrent = true
+            rowsByContainer[path]?.toMap()?.forEach { (rowPath, row) ->
+                val key = keyOf(rowPath)
+                val version = structure.versionOf(key)
+                when {
+                    version != null -> attach(rowPath, row)
+                    // The Row waits for an insertion.
+                    row.latest == null || row.removal != null && wasCurrent -> {}
+                    // The Row was removed while the Container was closed.
+                    isKeySetComplete -> row.fail(null)
+                    !wasCurrent -> row.refresh { source.fetch(key) }
+                }
+            }
+        }
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        fun attach(rowPath: String, row: FetchedSubject<T>) {
+            if (!source.isCompleted || source.getCompletionExceptionOrNull() != null) return
+            val source = source.getCompleted()
+            val key = keyOf(rowPath)
+            if (rowPath(path, key) != rowPath) return
+            structures
+                .mapNotNull { it.versionOf(key) }
+                .reduceOrNull { first, second -> if (second.isNewerThan(first)) second else first }
+                ?.let { version -> row.attach(version) { source.fetch(key) } }
+        }
+
+        private fun onChange(change: Versioned<RowEvent<T>>) {
+            structures.forEach { it.onChange(change) }
+            val rowPath = rowPath(path, change.value.key)
+            val row = rowsByContainer[path]?.get(rowPath) ?: return
+            when (val event = change.value) {
                 is RowEvent.Upsert -> {
-                    // The Row keeps the version of its removal for as long as a peer requests it.
-                    val latest = known ?: row?.latest
-                    val isNewer = latest == null || change.version.isNewerThan(latest)
-                    row?.onChange(Versioned(event.value, change.version))
-                    if (!isNewer) return null
-                    versions[key] = change.version
-                    if (known != null) return null
-                    row?.attach(change.version) { source.fetch(key) }
-                    return InternalContainerEvent.Inserted(rowPath)
+                    row.onChange(Versioned(event.value, change.version))
+                    if (row.removal == null) attach(rowPath, row)
                 }
                 is RowEvent.Remove -> {
-                    if (known == null || !change.version.isNewerThan(known)) return null
-                    val _ = versions.remove(key)
-                    row?.onRemoved(change.version)
-                    return InternalContainerEvent.Removed(rowPath)
+                    val latest = row.latest
+                    if (latest == null || change.version.isNewerThan(latest))
+                        row.onRemoved(change.version)
                 }
             }
         }
     }
 
     private val lock = Any()
+    private val rowPaths = RowPaths(config.rowPathSuffix)
     private val containers = HashMap<String, Container>()
     private val rowsByContainer = HashMap<String, HashMap<String, FetchedSubject<T>>>()
 
@@ -151,81 +277,69 @@ internal class FetchedContainers<T : Any>(
             }
         }
 
-    val containerProvider: CachingDataProvider =
-        object : CachingDataProvider {
-            private lateinit var publisher: CachingPublisher
+    val structureProvider: DataProvider = StructureDataProvider(scope, lock, ::serve)
 
-            override fun setPublisher(cachingPublisher: CachingPublisher) {
-                publisher = cachingPublisher
+    private suspend fun serve(subject: String, structure: Structure) {
+        val view = config.viewOf(subject)
+        val container = acquire(view.request.path)
+        val open = OpenStructure(container.path, view)
+        try {
+            val source = container.source.await()
+            synchronized(lock) { container.add(open) }
+            val limit = config.limit()
+            val query = view.request.toQuery(limit, config.fieldTypes)
+            val keys = readKeys(source, query)
+            synchronized(lock) {
+                structure.open(open.onKeys(keys, limit))
+                open.replayEarlyChanges()
+                val isKeySetComplete = view.isComplete && (limit == null || keys.size < limit)
+                container.onOpened(open, source, isKeySetComplete)
             }
-
-            override fun onRequest(path: String) {
-                val container = Container(path)
+            open.changes.consumeAsFlow().bufferingDebounce(config.structureDebounce).collect {
                 synchronized(lock) {
-                    containers.put(path, container)?.job?.cancel()
-                    container.job = scope.launch { serve(container) }
+                    // The latest position of each Row replaces the earlier positions.
+                    val changes = it.toMap()
+                    structure.update(changes)
+                    changes.forEach { (path, position) ->
+                        if (position == null) open.forgetRemoved(keyOf(path))
+                    }
                 }
             }
-
-            override fun onDiscard(path: String) {
-                synchronized(lock) { containers.remove(path)?.job?.cancel() }
-            }
-
-            private suspend fun serve(container: Container) {
-                val self = currentCoroutineContext().job
-                val path = container.path
-                try {
-                    publishChanges(publisher, container)
-                } catch (e: CancellationException) {
-                    self.ensureActive()
-                    logger.warn(e) { "Unhandled exception in $path" }
-                } catch (e: Throwable) {
-                    logger.warn(e) { "Unhandled exception in $path" }
-                }
-                synchronized(lock) {
-                    if (containers.remove(path, container)) publisher.publishNotFound(path)
-                }
+        } finally {
+            synchronized(lock) {
+                container.remove(open)
+                release(container)
             }
         }
+    }
 
-    private suspend fun publishChanges(publisher: CachingPublisher, container: Container) =
-        coroutineScope {
-            val path = container.path
-            val source = supplier(path)
-            val changes = Channel<Versioned<RowEvent<T>>>(Channel.UNLIMITED)
-            // The start is undispatched, because the changes must have a subscriber before the keys
-            // are read.
-            launch(start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    source.changes().collect { changes.send(it) }
-                    changes.close()
-                } catch (e: Throwable) {
-                    changes.close(e)
+    private fun acquire(path: String): Container {
+        val container: Container
+        synchronized(lock) {
+            container =
+                containers.getOrPut(path) {
+                    Container(path).also {
+                        it.job = scope.launch(start = CoroutineStart.LAZY) { it.collectChanges() }
+                    }
                 }
-            }
-
-            val keys = readKeys(source)
-            synchronized(lock) { container.onKeys(source, keys) }
-            publisher.publishContainerEvents(
-                path,
-                keys.keys.map { InternalContainerEvent.Inserted(rowPath(path, it)) },
-                config.insertAt,
-            )
-
-            changes
-                .consumeAsFlow()
-                .mapNotNull { synchronized(lock) { container.onChange(source, it) } }
-                .bufferingDebounce(config.structureDebounce)
-                .collect { events ->
-                    val net = netEvents(events)
-                    if (net.isNotEmpty())
-                        publisher.publishContainerEvents(path, net, config.insertAt)
-                }
+            container.users++
         }
+        val _ = container.job.start()
+        return container
+    }
+
+    private fun release(container: Container) {
+        if (--container.users > 0) return
+        val _ = containers.remove(container.path, container)
+        container.job.cancel()
+    }
 
     /** Reads in a separate coroutine. A read that blocks then does not delay the timeout. */
-    private suspend fun readKeys(source: FetchedContainer<T>): Map<String, Version> {
-        val keys = scope.async { source.keys() }
+    private suspend fun readKeys(
+        source: FetchedContainer<T>,
+        query: ContainerQuery,
+    ): Map<String, RowVersion> {
+        val keys = scope.async { source.keys(query) }
         try {
             return withTimeoutOrNull(config.rowRequestTimeout.toKotlinDuration()) { keys.await() }
                 ?: throw TimeoutException("Found no keys in ${config.rowRequestTimeout}")
@@ -241,18 +355,9 @@ internal class FetchedContainers<T : Any>(
         return row
     }
 
-    private fun rowPath(containerPath: String, key: String) =
-        "$containerPath${config.rowPathSuffix}/${URLEncoder.encode(key, Charsets.UTF_8)}"
+    private fun rowPath(containerPath: String, key: String) = rowPaths.rowPath(containerPath, key)
 
-    private fun containerPath(rowPath: String) =
-        rowPath.substringBeforeLast('/').removeSuffix(config.rowPathSuffix)
-}
+    private fun keyOf(rowPath: String) = rowPaths.keyOf(rowPath)
 
-/**
- * Leaves out each insertion that a removal reverses, and each removal that an insertion reverses.
- */
-private fun netEvents(events: List<InternalContainerEvent>): List<InternalContainerEvent> {
-    val net = LinkedHashMap<String, InternalContainerEvent>()
-    events.forEach { if (net.remove(it.path) == null) net[it.path] = it }
-    return net.values.toList()
+    private fun containerPath(rowPath: String) = rowPaths.containerPath(rowPath)
 }

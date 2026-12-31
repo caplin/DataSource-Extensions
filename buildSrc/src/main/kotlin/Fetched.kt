@@ -30,7 +30,7 @@ internal fun fetchedFunctions(
 ): List<FunSpec> {
     val isSuspending = publisherType == PublisherType.Kotlin
     val versioned = versionedClassName.parameterizedBy(valueTypeName)
-    val keyVersions = MAP.parameterizedBy(STRING, versionClassName)
+    val keyVersions = MAP.parameterizedBy(STRING, rowVersionClassName)
 
     fun publisherOf(element: TypeName) =
         publisherType.className.parameterizedBy(
@@ -44,9 +44,16 @@ internal fun fetchedFunctions(
         ParameterSpec.builder(
                 "keys",
                 if (isSuspending)
-                    LambdaTypeName.get(receiver = requestClassName, returnType = keyVersions)
+                    LambdaTypeName.get(
+                            receiver = requestClassName,
+                            parameters =
+                                listOf(
+                                    ParameterSpec.builder("query", containerQueryClassName).build(),
+                                ),
+                            returnType = keyVersions,
+                        )
                         .copy(suspending = true)
-                else requestSupplierOf(keyVersions),
+                else containerQuerySupplierClassName.parameterizedBy(publisherOf(keyVersions)),
             )
             .build()
 
@@ -92,10 +99,10 @@ internal fun fetchedFunctions(
             .add("%T(\n⇥", sourceClassName)
             .apply {
                 if (isContainer)
-                    if (isSuspending) add("keys = { %N(request) },\n", keysParameter)
+                    if (isSuspending) add("keys = { query -> %N(request, query) },\n", keysParameter)
                     else
                         add(
-                            "keys = { %N.asFlow<%T>(with(%N) { request.invoke() }).%M() },\n",
+                            "keys = { query -> %N.asFlow<%T>(with(%N) { request.invoke(query) }).%M() },\n",
                             adapterProperty,
                             keyVersions,
                             keysParameter,
@@ -148,7 +155,7 @@ internal fun fetchedFunctions(
         )
         addKdoc("\n\n@param %N configures the binding.", configureParameter)
         if (isContainer)
-            addKdoc("\n@param %N reads the keys of the Container, with their versions.", keysParameter)
+            addKdoc("\n@param %N reads the keys that the query needs, with their versions.", keysParameter)
         addKdoc(
             if (isSuspending)
                 "\n@param %N reads the current value, or returns `null` when it does not exist."

@@ -5,6 +5,7 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
+import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
@@ -13,7 +14,6 @@ import com.caplin.integration.datasourcex.spring.annotations.DataService
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
 import com.caplin.integration.datasourcex.spring.annotations.IngressToken.USER_ID
 import com.caplin.integration.datasourcex.util.Subject
-import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import com.caplin.integration.kotest.LiberatorContainerExtension
 import com.caplin.integration.kotest.LiberatorContainerExtension.DefaultContainerConfig
@@ -268,7 +268,7 @@ class LiberatorIntegrationTest :
         @DataMessageMapping("/fetchedbook/{id}", type = RECORD_GENERIC)
         fun fetchedBook(@DestinationVariable id: String): FetchedContainer<Map<String, String>> =
             FetchedContainer(
-                keys = { mapOf("1" to Version(1)) },
+                keys = { mapOf("1" to RowVersion(1)) },
                 fetch = { Versioned(mapOf("px" to "100", "book" to id), 1) },
                 changes = { sendAndHold() },
             )

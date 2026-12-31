@@ -24,13 +24,23 @@ public abstract class com/caplin/integration/datasourcex/reactive/api/ActiveCont
 	public static final field ITEMS_SUFFIX_DEFAULT Ljava/lang/String;
 	public static final field ROW_REQUEST_TIMEOUT_DEFAULT J
 	public static final field STRUCTURE_DEBOUNCE_DEFAULT J
+	public final fun getDefaultOrder ()Ljava/util/List;
+	public final fun getFieldTypes ()Ljava/util/Map;
 	public final fun getInsertAt ()Lcom/caplin/integration/datasourcex/reactive/api/InsertAt;
+	public final fun getLimit ()Lkotlin/jvm/functions/Function0;
 	public final fun getObjectMappings ()Ljava/util/Map;
+	public final fun getRefinerPrefix ()Ljava/lang/String;
 	public final fun getRowPathSuffix ()Ljava/lang/String;
 	public final fun getRowRequestTimeout ()Ljava/time/Duration;
 	public final fun getStructureDebounce ()Ljava/time/Duration;
+	public final fun isRefined ()Z
+	public final fun setDefaultOrder (Ljava/util/List;)V
+	public final fun setFieldTypes (Ljava/util/Map;)V
 	public final fun setInsertAt (Lcom/caplin/integration/datasourcex/reactive/api/InsertAt;)V
+	public final fun setLimit (Lkotlin/jvm/functions/Function0;)V
 	public final fun setObjectMappings (Ljava/util/Map;)V
+	public final fun setRefined (Z)V
+	public final fun setRefinerPrefix (Ljava/lang/String;)V
 	public final fun setRowPathSuffix (Ljava/lang/String;)V
 	public final fun setRowRequestTimeout (Ljava/time/Duration;)V
 	public final fun setStructureDebounce (Ljava/time/Duration;)V
@@ -128,6 +138,42 @@ public final class com/caplin/integration/datasourcex/reactive/api/ChannelType :
 	public static fun values ()[Lcom/caplin/integration/datasourcex/reactive/api/ChannelType;
 }
 
+public abstract interface class com/caplin/integration/datasourcex/reactive/api/Comparison {
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/Comparison$Equal : com/caplin/integration/datasourcex/reactive/api/Comparison {
+	public fun <init> (Lcom/caplin/integration/datasourcex/reactive/api/FieldType;Ljava/lang/String;Z)V
+	public final fun getType ()Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public final fun getValue ()Ljava/lang/String;
+	public final fun isNegated ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/Comparison$Matches : com/caplin/integration/datasourcex/reactive/api/Comparison {
+	public fun <init> (Ljava/util/regex/Pattern;)V
+	public final fun getPattern ()Ljava/util/regex/Pattern;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/Comparison$Operator : java/lang/Enum {
+	public static final field GREATER Lcom/caplin/integration/datasourcex/reactive/api/Comparison$Operator;
+	public static final field GREATER_OR_EQUAL Lcom/caplin/integration/datasourcex/reactive/api/Comparison$Operator;
+	public static final field LESS Lcom/caplin/integration/datasourcex/reactive/api/Comparison$Operator;
+	public static final field LESS_OR_EQUAL Lcom/caplin/integration/datasourcex/reactive/api/Comparison$Operator;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getSymbol ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/caplin/integration/datasourcex/reactive/api/Comparison$Operator;
+	public static fun values ()[Lcom/caplin/integration/datasourcex/reactive/api/Comparison$Operator;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/Comparison$Ordered : com/caplin/integration/datasourcex/reactive/api/Comparison {
+	public fun <init> (Lcom/caplin/integration/datasourcex/reactive/api/FieldType;Lcom/caplin/integration/datasourcex/reactive/api/Comparison$Operator;Ljava/lang/String;)V
+	public final fun getOperator ()Lcom/caplin/integration/datasourcex/reactive/api/Comparison$Operator;
+	public final fun getType ()Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public final fun getValue ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/caplin/integration/datasourcex/reactive/api/ConfigBlock {
 	public abstract fun invoke (Ljava/lang/Object;)V
 }
@@ -174,6 +220,20 @@ public final class com/caplin/integration/datasourcex/reactive/api/ContainerEven
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/caplin/integration/datasourcex/reactive/api/ContainerQuery {
+	public fun <init> (Lcom/caplin/integration/datasourcex/reactive/api/Filter;Ljava/util/List;Ljava/lang/Integer;Ljava/util/Map;)V
+	public final fun getFieldTypes ()Ljava/util/Map;
+	public final fun getFields ()Ljava/util/Set;
+	public final fun getFilter ()Lcom/caplin/integration/datasourcex/reactive/api/Filter;
+	public final fun getLimit ()Ljava/lang/Integer;
+	public final fun getSorts ()Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/caplin/integration/datasourcex/reactive/api/ContainerQuerySupplier {
+	public abstract fun invoke (Lcom/caplin/integration/datasourcex/reactive/api/Request;Lcom/caplin/integration/datasourcex/reactive/api/ContainerQuery;)Ljava/lang/Object;
+}
+
 public final class com/caplin/integration/datasourcex/reactive/api/DataSourceSettings {
 	public static final field INSTANCE Lcom/caplin/integration/datasourcex/reactive/api/DataSourceSettings;
 	public static final fun getDecodeUsernameObjectMappings ()Z
@@ -187,10 +247,107 @@ public final class com/caplin/integration/datasourcex/reactive/api/Fetched {
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/FetchedContainer {
-	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
+	public fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
 	public final fun getChanges ()Lkotlin/jvm/functions/Function0;
 	public final fun getFetch ()Lkotlin/jvm/functions/Function2;
-	public final fun getKeys ()Lkotlin/jvm/functions/Function1;
+	public final fun getKeys ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/FieldType {
+	public static final field Companion Lcom/caplin/integration/datasourcex/reactive/api/FieldType$Companion;
+	public static final field DECIMAL Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public static final field DURATION Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public static final field INSTANT Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public static final field LOCAL_DATE Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public static final field LOCAL_DATE_TIME Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public static final field LOCAL_TIME Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public static final field NUMBER Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public static final field TEXT Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public static final fun custom (Ljava/lang/String;Ljava/util/function/Function;)Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public final fun getMatcher ()Ljava/util/function/BiPredicate;
+	public final fun getName ()Ljava/lang/String;
+	public final fun matching (Ljava/util/function/BiPredicate;)Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public static final fun ordered (Ljava/lang/String;[Ljava/lang/String;)Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public final fun parse (Ljava/lang/String;)Ljava/lang/Comparable;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/FieldType$Companion {
+	public final fun custom (Ljava/lang/String;Ljava/util/function/Function;)Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public final fun ordered (Ljava/lang/String;[Ljava/lang/String;)Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/FieldValue {
+	public static final field Companion Lcom/caplin/integration/datasourcex/reactive/api/FieldValue$Companion;
+	public synthetic fun <init> (Ljava/lang/Object;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public static final fun of (D)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (I)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (J)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (Ljava/lang/String;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (Ljava/math/BigDecimal;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (Ljava/time/Duration;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (Ljava/time/Instant;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (Ljava/time/LocalDate;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (Ljava/time/LocalDateTime;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (Ljava/time/LocalTime;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (Ljava/util/List;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public static final fun of (Z)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/FieldValue$Companion {
+	public final fun of (D)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (I)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (J)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (Ljava/lang/String;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (Ljava/math/BigDecimal;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (Ljava/time/Duration;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (Ljava/time/Instant;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (Ljava/time/LocalDate;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (Ljava/time/LocalDateTime;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (Ljava/time/LocalTime;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (Ljava/util/List;)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+	public final fun of (Z)Lcom/caplin/integration/datasourcex/reactive/api/FieldValue;
+}
+
+public abstract interface class com/caplin/integration/datasourcex/reactive/api/Filter {
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/Filter$All : com/caplin/integration/datasourcex/reactive/api/Filter {
+	public static final field INSTANCE Lcom/caplin/integration/datasourcex/reactive/api/Filter$All;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/Filter$And : com/caplin/integration/datasourcex/reactive/api/Filter {
+	public fun <init> (Lcom/caplin/integration/datasourcex/reactive/api/Filter;Lcom/caplin/integration/datasourcex/reactive/api/Filter;)V
+	public final fun getFirst ()Lcom/caplin/integration/datasourcex/reactive/api/Filter;
+	public final fun getSecond ()Lcom/caplin/integration/datasourcex/reactive/api/Filter;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/Filter$Missing : com/caplin/integration/datasourcex/reactive/api/Filter {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getField ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/Filter$Or : com/caplin/integration/datasourcex/reactive/api/Filter {
+	public fun <init> (Lcom/caplin/integration/datasourcex/reactive/api/Filter;Lcom/caplin/integration/datasourcex/reactive/api/Filter;)V
+	public final fun getFirst ()Lcom/caplin/integration/datasourcex/reactive/api/Filter;
+	public final fun getSecond ()Lcom/caplin/integration/datasourcex/reactive/api/Filter;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/Filter$Term : com/caplin/integration/datasourcex/reactive/api/Filter {
+	public fun <init> (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/Comparison;)V
+	public final fun getComparison ()Lcom/caplin/integration/datasourcex/reactive/api/Comparison;
+	public final fun getField ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/InsertAt : java/lang/Enum {
@@ -258,6 +415,20 @@ public abstract interface class com/caplin/integration/datasourcex/reactive/api/
 	public abstract fun invoke (Lcom/caplin/integration/datasourcex/reactive/api/Request;Ljava/lang/String;)Ljava/lang/Object;
 }
 
+public final class com/caplin/integration/datasourcex/reactive/api/RowVersion {
+	public fun <init> (J)V
+	public fun <init> (JLjava/util/Map;)V
+	public synthetic fun <init> (JLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/caplin/integration/datasourcex/util/store/Version;)V
+	public fun <init> (Lcom/caplin/integration/datasourcex/util/store/Version;Ljava/util/Map;)V
+	public synthetic fun <init> (Lcom/caplin/integration/datasourcex/util/store/Version;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFields ()Ljava/util/Map;
+	public final fun getVersion ()Lcom/caplin/integration/datasourcex/util/store/Version;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/caplin/integration/datasourcex/reactive/api/ServiceConfig {
 	public fun <init> (Ljava/lang/String;)V
 	public final fun getDiscardTimeout ()Ljava/time/Duration;
@@ -271,5 +442,17 @@ public final class com/caplin/integration/datasourcex/reactive/api/ServiceConfig
 	public final fun setRemoteLabelPattern (Ljava/lang/String;)V
 	public final fun setRequiredState (Lcom/caplin/datasource/Service$RequiredState;)V
 	public final fun setThrottleTime (Ljava/time/Duration;)V
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/Sort {
+	public fun <init> (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/FieldType;)V
+	public fun <init> (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/FieldType;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/FieldType;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getField ()Ljava/lang/String;
+	public final fun getType ()Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
+	public fun hashCode ()I
+	public final fun isDescending ()Z
+	public fun toString ()Ljava/lang/String;
 }
 

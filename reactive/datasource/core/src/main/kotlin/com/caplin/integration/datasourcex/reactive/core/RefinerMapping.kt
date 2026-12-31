@@ -1,0 +1,90 @@
+package com.caplin.integration.datasourcex.reactive.core
+
+import com.caplin.datasource.SubjectError
+import com.caplin.datasource.publisher.DataProvider
+import com.caplin.datasource.publisher.DiscardEvent
+import com.caplin.datasource.publisher.Publisher
+import com.caplin.datasource.publisher.RequestEvent
+import com.caplin.integration.datasourcex.util.getLogger
+import java.net.URLEncoder
+
+/** Maps each Subject of the Refiner module to the Subject of a Refined Container. */
+internal class RefinerMapping(private val prefix: String) : DataProvider {
+    private lateinit var publisher: Publisher
+
+    override fun setPublisher(publisher: Publisher) {
+        this.publisher = publisher
+    }
+
+    override fun onRequest(requestEvent: RequestEvent) {
+        val subject = requestEvent.subject
+        val factory = publisher.messageFactory
+        val target =
+            try {
+                toRefinedSubject(subject.removePrefix(prefix))
+            } catch (e: IllegalArgumentException) {
+                logger.warn { "Refused $subject: ${e.message}" }
+                publisher.publishSubjectErrorEvent(
+                    factory.createSubjectErrorEvent(subject, SubjectError.NotFound),
+                )
+                return
+            }
+        publisher.publishMappingMessage(factory.createMappingMessage(subject, target))
+    }
+
+    override fun onDiscard(discardEvent: DiscardEvent) {
+        // A mapping has no state.
+    }
+
+    companion object {
+        private val logger = getLogger<RefinerMapping>()
+
+        // The Refiner starts a parameter at a `;` or a `?`. Another parameter belongs to the
+        // Container.
+        private val PARAMETER =
+            Regex(
+                "[;?](mode|cache[bB]uster|filter|sort|groupby|aggregate|having|map[pP]refix|" +
+                    "map[sS]uffix)=([^;?]*)",
+            )
+        private val IGNORED = Regex("mode|cache[bB]uster")
+
+        /**
+         * Rewrites the parameters of the Refiner as a URL-encoded query. The last filter applies.
+         * When one sort does not have three parts, the Refiner ignores every sort.
+         *
+         * @throws IllegalArgumentException when the request has a parameter without an equivalent.
+         */
+        fun toRefinedSubject(subject: String): String {
+            val parameters =
+                PARAMETER.findAll(subject)
+                    .map { it.groupValues[1] to it.groupValues[2] }
+                    .filterNot { IGNORED.matches(it.first) }
+                    .groupBy({ it.first }, { it.second })
+            (parameters.keys - "filter" - "sort").firstOrNull()?.let {
+                throw IllegalArgumentException("$it is not supported")
+            }
+            val sorts =
+                parameters["sort"].orEmpty().takeIf { all ->
+                    all.all { it.count(':'::equals) == 2 }
+                }
+            // The first parameter that remains can have lost its `?` with a parameter before it.
+            val path = subject.substringBefore('?').substringBefore(';')
+            val others = subject.drop(path.length).replace(PARAMETER, "").drop(1)
+            val query =
+                listOfNotNull(
+                    others.takeIf(String::isNotEmpty),
+                    // An empty filter makes the Subject a refined Subject with the default order.
+                    "filter=${encode(parameters["filter"]?.last().orEmpty())}",
+                    sorts?.takeIf(List<String>::isNotEmpty)?.let { all ->
+                        "sort=${encode(all.joinToString(",") { it.escapeComma() })}"
+                    },
+                )
+            return path + query.joinToString("&", prefix = "?")
+        }
+
+        private fun String.escapeComma() = replace(",", "@c")
+
+        private fun encode(value: String) =
+            URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
+    }
+}

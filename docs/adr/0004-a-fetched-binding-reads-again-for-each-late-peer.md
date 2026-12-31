@@ -13,7 +13,9 @@ binding. **Cached** stays the default, because a source such as a live price can
 
 The adapter supplies these functions:
 
-- `keys` reads the keys of a Container, with their Versions. Only a Container has this function.
+- `keys` reads the keys of a Container, with their Versions. Only a Container has this function. Its `ContainerQuery`
+  parameter holds the filter, the order and the limit.
+  [ADR 0005](0005-a-refined-container-is-filtered-and-sorted-in-the-adapter.md) describes these values.
 - `fetch` reads the current value of one Subject or Row, with its Version.
 - `changes` is a stream of changes. Each change carries the full value and its Version. The changes of a Container are
   `RowEvent`s with their Versions, because a Cached Container also uses `RowEvent`.

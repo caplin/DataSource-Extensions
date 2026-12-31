@@ -301,6 +301,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 namespace,
                 config,
                 { supplier(namespace.request(it)) },
+                ::readerOf,
             ) { path, value ->
                 createMessage(path, value)
             }
@@ -319,6 +320,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 namespace,
                 config,
                 { supplier(namespace.request(it)) },
+                ::recordReader,
             ) { path, value ->
                 createMessage(path, value)
             }
@@ -333,7 +335,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         val config = with(configure) { ActiveContainerConfig.Json().apply { invoke() } }
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
         with(JsonContext(dataSource)) {
-            bindFetchedContainers(namespace, config, supplier) { path, value ->
+            bindFetchedContainers(namespace, config, supplier, ::readerOf) { path, value ->
                 createImage(path, value)
             }
         }
@@ -347,7 +349,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         val config = with(configure) { ActiveContainerConfig.Record().apply { invoke() } }
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
         with(RecordContext(images = true, config.rowRecordType)) {
-            bindFetchedContainers(namespace, config, supplier) { path, value ->
+            bindFetchedContainers(namespace, config, supplier, ::recordReader) { path, value ->
                 createMessage(path, value)
             }
         }
@@ -357,6 +359,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         namespace: AntPatternNamespace,
         config: ActiveContainerConfig,
         supplier: suspend (Request) -> FetchedContainer<T>,
+        readerOf: (T) -> FieldReader,
         createImage: MessageFactory.(path: String, value: T) -> Message,
     ) {
         val rowNamespace = registerContainer("fetched container", namespace, config)
@@ -365,10 +368,11 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 dataSource,
                 config,
                 { supplier(namespace.request(it)) },
+                readerOf,
                 createImage,
             )
         dataSource.createCompatibilityPublisher(rowNamespace, containers.rowProvider)
-        dataSource.createCachingPublisher(namespace, containers.containerProvider)
+        dataSource.createCompatibilityPublisher(namespace, containers.structureProvider)
     }
 
     /** Registers a Container and its Rows with the service. Returns the namespace of the Rows. */
@@ -384,7 +388,24 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
         serviceInfo?.registerNamespace(rowNamespace, emptyMap())
+        if (config.isRefined) {
+            serviceInfo?.registerQueries(namespace, config.objectMappings)
+            serviceInfo?.registerQueries(rowNamespace, emptyMap())
+            config.refinerPrefix?.let { bindRefinerMapping(it, namespace, config.objectMappings) }
+        }
         return rowNamespace
+    }
+
+    private fun bindRefinerMapping(
+        prefix: String,
+        container: AntPatternNamespace,
+        objectMappings: Map<String, String>?,
+    ) {
+        val namespace = AntPatternNamespace("$prefix${container.pattern}")
+        logBind("mapping of the Refiner", namespace, objectMappings)
+        serviceInfo?.registerNamespace(namespace, objectMappings)
+        serviceInfo?.registerQueries(namespace, objectMappings)
+        dataSource.createActivePublisher(namespace, RefinerMapping(prefix))
     }
 
     fun bindChannelRecord(
@@ -728,10 +749,12 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         containerSubjectPattern: AntPatternNamespace,
         config: ActiveContainerConfig,
         createFlow: (containerPath: String) -> Flow<ContainerEvent<T>>,
+        readerOf: (T) -> FieldReader,
         createMessage: CachedMessageFactory.(path: String, value: T) -> Message,
     ) {
         val rowPattern = registerContainer("active container", containerSubjectPattern, config)
-        val containers = ConcurrentHashMap<String, Container<T>>()
+        val containers = Containers(dataSource, config, createFlow, readerOf)
+        val rowPaths = RowPaths(config.rowPathSuffix)
 
         dataSource.createCachingPublisher(
             rowPattern,
@@ -746,12 +769,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
                 override fun onRequest(path: String): Unit =
                     with(publisher) {
-                        val containerPath =
-                            path
-                                .split("/")
-                                .dropLast(1)
-                                .joinToString("/")
-                                .removeSuffix(config.rowPathSuffix)
+                        val containerPath = rowPaths.containerPath(path)
 
                         val container = containers[containerPath]
                         val job =
@@ -799,61 +817,9 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
             },
         )
 
-        dataSource.createCachingPublisher(
+        dataSource.createCompatibilityPublisher(
             containerSubjectPattern,
-            object : CachingDataProvider {
-
-                private val subscriptions = ConcurrentHashMap<String, Job>()
-
-                private lateinit var publisher: CachingPublisher
-
-                override fun setPublisher(cachingPublisher: CachingPublisher) {
-                    publisher = cachingPublisher
-                }
-
-                override fun onRequest(path: String): Unit =
-                    with(publisher) {
-                        dataSource
-                            .launch {
-                                val container =
-                                    Container(
-                                        containerPath = path,
-                                        config = config,
-                                        supplier = createFlow,
-                                        scope = this,
-                                    )
-                                containers[path] = container
-                                try {
-                                    container.containerEventsFlow
-                                        .onCompletion { throwable ->
-                                            if (throwable == null) publishNotFound(path)
-                                        }
-                                        .catch { throwable ->
-                                            publishNotFound(path)
-                                            logger.warn(throwable) {
-                                                "Unhandled exception in $path"
-                                            }
-                                        }
-                                        .collect { containerEvents ->
-                                            publishContainerEvents(
-                                                path,
-                                                containerEvents,
-                                                config.insertAt,
-                                            )
-                                        }
-                                } finally {
-                                    containers.remove(path)
-                                }
-                                cancel()
-                            }
-                            .also { job -> subscriptions[path] = job }
-                            .apply { invokeOnCompletion { subscriptions.remove(path) } }
-                    }
-
-                override fun onDiscard(path: String) {
-                    subscriptions.remove(path)?.cancel()
-                }
-            },
+            StructureDataProvider(dataSource, Any(), containers::serve),
         )
     }
 
@@ -900,6 +866,12 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         )
     }
 
+    private fun CachingPublisher.publishNotFound(path: String) {
+        publishSubjectErrorEvent(
+            cachedMessageFactory.createSubjectErrorEvent(path, SubjectError.NotFound),
+        )
+    }
+
     private fun Publisher.publishNotFound(path: String) {
         publishSubjectErrorEvent(
             messageFactory.createSubjectErrorEvent(path, SubjectError.NotFound),
@@ -936,6 +908,16 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
             objectMaps += antPatternNamespace.getObjectMap(mappings)
         }
         service.addIncludeNamespace(antPatternNamespace)
+    }
+
+    private fun ServiceInfo.registerQueries(
+        namespace: AntPatternNamespace,
+        mappings: Map<String, String>?,
+    ) {
+        mappings?.takeIf(Map<String, String>::isNotEmpty)?.let {
+            objectMaps += RefinedRouting.objectMap(namespace.getObjectMap(it))
+        }
+        service.addIncludePattern(RefinedRouting.includePattern(namespace))
     }
 
     private fun ServiceInfo.finalise(dataSource: DataSource) {

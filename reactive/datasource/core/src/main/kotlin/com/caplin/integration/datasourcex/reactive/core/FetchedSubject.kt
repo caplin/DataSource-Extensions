@@ -49,6 +49,10 @@ internal class FetchedSubject<T : Any>(
     var latest: Version? = null
         private set
 
+    /** The version of the removal, until a later value arrives. */
+    var removal: Version? = null
+        private set
+
     private var fetch: (suspend () -> Versioned<T>?)? = null
 
     /** The peers that have a value. */
@@ -94,6 +98,14 @@ internal class FetchedSubject<T : Any>(
         startFetch()
     }
 
+    /** Fetches the value again, because the peers can have missed a change. */
+    fun refresh(fetch: suspend () -> Versioned<T>?) {
+        if (isClosed) return
+        this.fetch = fetch
+        isBehind = true
+        startFetch()
+    }
+
     fun onChange(change: Versioned<T>) {
         if (isClosed) return
         val _ = accept(change)
@@ -102,6 +114,7 @@ internal class FetchedSubject<T : Any>(
     /** Stops the fetch. A peer that waits continues to wait for a later upsert. */
     fun onRemoved(version: Version) {
         latest = version
+        removal = version
         fetch = null
         isBehind = false
         stopFetch()
@@ -181,6 +194,7 @@ internal class FetchedSubject<T : Any>(
             VersionOrder.MIXED -> return false
         }
         latest = value.version
+        removal = null
         served += waiting
         waiting.clear()
         isBehind = false

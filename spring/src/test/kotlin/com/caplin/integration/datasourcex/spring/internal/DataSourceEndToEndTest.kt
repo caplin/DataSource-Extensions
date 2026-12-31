@@ -5,6 +5,7 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
+import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
@@ -13,7 +14,6 @@ import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationV
 import com.caplin.integration.datasourcex.spring.annotations.IngressToken.USER_ID
 import com.caplin.integration.datasourcex.spring.fetched
 import com.caplin.integration.datasourcex.util.Subject
-import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrow
@@ -315,7 +315,7 @@ class DataSourceEndToEndTest : FunSpec() {
             @DestinationVariable("book") book: String,
         ): FetchedContainer<Map<String, String>> =
             FetchedContainer(
-                keys = { mapOf("1" to Version(1)) },
+                keys = { mapOf("1" to RowVersion(1)) },
                 fetch = { key -> Versioned(mapOf("book" to book, "key" to key), 1) },
                 changes = { flow { awaitCancellation() } },
             )

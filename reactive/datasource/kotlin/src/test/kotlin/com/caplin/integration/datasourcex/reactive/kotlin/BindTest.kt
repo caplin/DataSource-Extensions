@@ -3,14 +3,19 @@
 package com.caplin.integration.datasourcex.reactive.kotlin
 
 import com.caplin.datasource.DataSource
+import com.caplin.datasource.Peer
 import com.caplin.datasource.SubjectError.NotFound
 import com.caplin.datasource.SubjectErrorEvent
 import com.caplin.datasource.messaging.CachedMessageFactory
+import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.container.ContainerMessage
 import com.caplin.datasource.messaging.json.JsonMessage
 import com.caplin.datasource.messaging.record.GenericMessage
+import com.caplin.datasource.namespace.Namespace
 import com.caplin.datasource.publisher.CachingDataProvider
 import com.caplin.datasource.publisher.CachingPublisher
+import com.caplin.datasource.publisher.CompatibilityPublisher
+import com.caplin.datasource.publisher.DataProvider
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Remove
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
@@ -36,6 +41,7 @@ import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
 import java.time.Duration
@@ -61,9 +67,24 @@ class BindTest :
             dataProviders.first()
         }
 
-        val containerDataProviderCaptor: CachingDataProvider by ReadOnlyProperty { _, _ ->
-            dataProviders.drop(1).first()
-        }
+        val structureProvider = slot<DataProvider>()
+        val peer = mockk<Peer>()
+
+        fun requestContainer(subject: String) =
+            structureProvider.captured.onRequest(
+                mockk {
+                    every { this@mockk.subject } returns subject
+                    every { this@mockk.peer } returns peer
+                },
+            )
+
+        fun discardContainer(subject: String) =
+            structureProvider.captured.onDiscard(
+                mockk {
+                    every { this@mockk.subject } returns subject
+                    every { this@mockk.peer } returns peer
+                },
+            )
 
         val containerMessages = LoadingList<ContainerMessage> { mockk(relaxUnitFun = true) }
         val genericMessages = LoadingList<GenericMessage> { mockk(relaxUnitFun = true) }
@@ -72,7 +93,6 @@ class BindTest :
 
         val cachedMessageFactory =
             mockk<CachedMessageFactory> {
-                every { createContainerMessage(any()) } answers { containerMessages.next() }
                 every { createGenericMessage(any()) } answers { genericMessages.next() }
                 every { createJsonMessage(any(), any()) } answers { jsonMessages.next() }
                 every { createSubjectErrorEvent(any(), any()) } answers
@@ -88,8 +108,35 @@ class BindTest :
                 every { publish(any()) } just Runs
             }
 
+        val messageFactory =
+            mockk<MessageFactory> {
+                every { createContainerMessage(any()) } answers { containerMessages.next() }
+                every { createSubjectErrorEvent(any(), any()) } answers
+                    {
+                        subjectErrorEvents.next()
+                    }
+            }
+
+        val structurePublisher =
+            mockk<CompatibilityPublisher> {
+                every { this@mockk.messageFactory } returns messageFactory
+                every { publishSubjectErrorEvent(any()) } just Runs
+                every { publishInitialMessage(any()) } just Runs
+                every { publishToSubscribedPeers(any()) } just Runs
+            }
+
         val dataSource =
             mockk<DataSource> {
+                every {
+                    createCompatibilityPublisher(
+                        any<Namespace>(),
+                        capture(structureProvider),
+                    )
+                } answers
+                    {
+                        secondArg<DataProvider>().setPublisher(structurePublisher)
+                        structurePublisher
+                    }
                 every {
                     createCachingPublisher(any<AntPatternNamespace>(), capture(dataProviders))
                 } answers
@@ -140,24 +187,24 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
 
             delay(10.milliseconds)
 
-            verify(exactly = 0) { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify(exactly = 0) { messageFactory.createContainerMessage("/SUBJECT/1") }
 
             delay(1.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
 
             val message = containerMessages.single()
 
             verify(exactly = 0) { message.addElement(any()) }
             verify(exactly = 0) { message.insertElement(any(), any()) }
 
-            verify { cachingPublisher.publish(message) }
+            verify { structurePublisher.publishInitialMessage(message) }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
         }
 
         test("Generic Container - Default add and removals") {
@@ -167,7 +214,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
 
             delay(1.milliseconds)
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -179,18 +226,18 @@ class BindTest :
 
             sharedFlow.emitUpdate(Upsert(key = "2", value = mapOf("1" to "x", "2" to "y")))
 
-            verify(exactly = 0) { cachingPublisher.publish(any()) }
+            verify(exactly = 0) { structurePublisher.publishInitialMessage(any()) }
             delay(50.milliseconds)
 
-            verify(exactly = 0) { cachingPublisher.publish(any()) }
+            verify(exactly = 0) { structurePublisher.publishInitialMessage(any()) }
             delay(51.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
                     containerMessage.addElement("/SUBJECT/1-items/1")
                     containerMessage.addElement("/SUBJECT/1-items/2")
-                    cachingPublisher.publish(containerMessage)
+                    structurePublisher.publishInitialMessage(containerMessage)
                 }
             }
 
@@ -226,12 +273,12 @@ class BindTest :
 
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
-                    containerMessage.addElement("/SUBJECT/1-items/3")
                     containerMessage.removeElement("/SUBJECT/1-items/2")
-                    cachingPublisher.publish(containerMessage)
+                    containerMessage.addElement("/SUBJECT/1-items/3")
+                    structurePublisher.publishToSubscribedPeers(containerMessage)
                 }
             }
 
@@ -247,7 +294,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             dataProviderCaptor.onDiscard("/SUBJECT/1-items/1")
             dataProviderCaptor.onDiscard("/SUBJECT/1-items/2")
             dataProviderCaptor.onDiscard("/SUBJECT/1-items/3")
@@ -266,7 +313,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -280,16 +327,16 @@ class BindTest :
 
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
-                    containerMessage.insertElement("/SUBJECT/1-items/1", 0)
-                    containerMessage.insertElement("/SUBJECT/1-items/2", 0)
-                    cachingPublisher.publish(containerMessage)
+                    containerMessage.addElement("/SUBJECT/1-items/2")
+                    containerMessage.addElement("/SUBJECT/1-items/1")
+                    structurePublisher.publishInitialMessage(containerMessage)
                 }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             delay(1.milliseconds)
         }
 
@@ -306,7 +353,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -320,21 +367,21 @@ class BindTest :
 
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
-                    containerMessage.insertElement("/SUBJECT/1-items/1", 0)
-                    containerMessage.insertElement("/SUBJECT/1-items/2", 0)
-                    cachingPublisher.publish(containerMessage)
+                    containerMessage.addElement("/SUBJECT/1-items/2")
+                    containerMessage.addElement("/SUBJECT/1-items/1")
+                    structurePublisher.publishInitialMessage(containerMessage)
                 }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             // Resubscribe
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -348,17 +395,17 @@ class BindTest :
 
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
 
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
-                    containerMessage.insertElement("/SUBJECT/1-items/1", 0)
-                    containerMessage.insertElement("/SUBJECT/1-items/2", 0)
-                    cachingPublisher.publish(containerMessage)
+                    containerMessage.addElement("/SUBJECT/1-items/2")
+                    containerMessage.addElement("/SUBJECT/1-items/1")
+                    structurePublisher.publishInitialMessage(containerMessage)
                 }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             delay(1.milliseconds)
         }
 
@@ -369,7 +416,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -381,7 +428,7 @@ class BindTest :
             sharedFlow.emitUpdate(Remove(key = "1"))
             delay(100.milliseconds)
 
-            verify(exactly = 0) { cachingPublisher.publish(any()) }
+            verify(exactly = 0) { structurePublisher.publishInitialMessage(any()) }
 
             sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
             delay(50.milliseconds)
@@ -392,11 +439,11 @@ class BindTest :
             sharedFlow.emitUpdate(Remove(key = "1"))
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
                     containerMessage.addElement("/SUBJECT/1-items/2")
-                    cachingPublisher.publish(containerMessage)
+                    structurePublisher.publishToSubscribedPeers(containerMessage)
                 }
             }
 
@@ -407,11 +454,11 @@ class BindTest :
                 verify { cachingPublisher.publish(genericMessage) }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             dataProviderCaptor.onDiscard("/SUBJECT/1-items/2")
             delay(1.milliseconds)
 
-            confirmVerified(cachedMessageFactory)
+            confirmVerified(cachedMessageFactory, messageFactory)
         }
 
         test("Generic Container - Cleanup on error") {
@@ -421,7 +468,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -442,12 +489,12 @@ class BindTest :
 
             sharedFlow.subscriptionCount.value shouldBeEqual 0
 
-            verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
+            verify { messageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
             subjectErrorEvents.last().also { subjectErrorEvent ->
-                verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
+                verify { structurePublisher.publishSubjectErrorEvent(subjectErrorEvent) }
             }
 
-            confirmVerified(cachedMessageFactory)
+            confirmVerified(cachedMessageFactory, messageFactory)
         }
 
         test("Generic Container - Cleanup on complete") {
@@ -457,7 +504,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -476,17 +523,17 @@ class BindTest :
             sharedFlow.emit(Completion())
             delay(1.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/1") }
 
             sharedFlow.subscriptionCount.value shouldBeEqual 0
 
-            verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
+            verify { messageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
             subjectErrorEvents.last().also { subjectErrorEvent ->
-                verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
+                verify { structurePublisher.publishSubjectErrorEvent(subjectErrorEvent) }
             }
 
-            confirmVerified(cachedMessageFactory)
+            confirmVerified(cachedMessageFactory, messageFactory)
         }
 
         test("Generic Container - Row request without container request") {
@@ -512,7 +559,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -523,7 +570,7 @@ class BindTest :
             sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
 
             dataProviderCaptor.onRequest("/SUBJECT/1-items/2")
             delay(9000.milliseconds)
@@ -537,10 +584,10 @@ class BindTest :
                 verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
-            confirmVerified(cachedMessageFactory)
+            confirmVerified(cachedMessageFactory, messageFactory)
         }
 
         test("Generic Record - Publish and complete") {

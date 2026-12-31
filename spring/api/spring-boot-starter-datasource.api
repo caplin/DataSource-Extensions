@@ -53,7 +53,7 @@ public final class com/caplin/integration/datasourcex/spring/DataSourceConfigura
 
 public final class com/caplin/integration/datasourcex/spring/FetchedSources {
 	public static final fun fetched (Ljava/util/function/Supplier;Ljava/util/function/Supplier;)Lcom/caplin/integration/datasourcex/reactive/api/Fetched;
-	public static final fun fetchedContainer (Ljava/util/function/Supplier;Ljava/util/function/Function;Ljava/util/function/Supplier;)Lcom/caplin/integration/datasourcex/reactive/api/FetchedContainer;
+	public static final fun fetchedContainer (Ljava/util/function/Function;Ljava/util/function/Function;Ljava/util/function/Supplier;)Lcom/caplin/integration/datasourcex/reactive/api/FetchedContainer;
 }
 
 public abstract interface annotation class com/caplin/integration/datasourcex/spring/annotations/DataMessageMapping : java/lang/annotation/Annotation {
