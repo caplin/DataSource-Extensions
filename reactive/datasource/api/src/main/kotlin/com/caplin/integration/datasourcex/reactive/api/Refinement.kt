@@ -20,12 +20,6 @@ class Refinement {
     var refinerPrefix: String? = null
 
     /**
-     * The order of the Rows that the request does not decide. The library adds these keys to the
-     * keys of the request.
-     */
-    var defaultOrder: List<Sort> = emptyList()
-
-    /**
      * The types of the fields, by the name that a request uses. A sort, and the operators `<`,
      * `<=`, `>` and `>=`, compare the values of these fields by type. An adapter can declare its
      * own type with [FieldType.custom] or [FieldType.ordered].

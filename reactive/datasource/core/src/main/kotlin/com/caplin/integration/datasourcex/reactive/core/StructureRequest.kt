@@ -36,7 +36,6 @@ internal class StructureRequest(
         fun parse(
             path: PathAndQuery,
             fieldTypes: Map<String, FieldType>,
-            defaultOrder: List<Sort>,
         ): StructureRequest {
             val (refinement, others) =
                 queryOf(path).partition { nameOf(it) == FILTER || nameOf(it) == SORT }
@@ -57,7 +56,7 @@ internal class StructureRequest(
                     ),
                 ),
                 FilterParser(fieldTypes).parse(valueOf(FILTER)),
-                sorts + defaultOrder.filter { order -> sorts.none { it.field == order.field } },
+                sorts,
             )
         }
 

@@ -1,6 +1,7 @@
 package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.integration.datasourcex.reactive.api.FieldType
+import com.caplin.integration.datasourcex.reactive.api.RowOrder
 import com.caplin.integration.datasourcex.reactive.api.Sort
 import com.caplin.integration.datasourcex.util.PathAndQuery
 import io.kotest.assertions.throwables.shouldThrow
@@ -19,8 +20,7 @@ private val TYPES =
         "length" to FieldType.DURATION,
     )
 
-private fun parse(query: String, defaultOrder: List<Sort> = emptyList()) =
-    StructureRequest.parse(PathAndQuery("/TRADES/X?$query"), TYPES, defaultOrder)
+private fun parse(query: String) = StructureRequest.parse(PathAndQuery("/TRADES/X?$query"), TYPES)
 
 private fun encode(value: String) = URLEncoder.encode(value, Charsets.UTF_8)
 
@@ -173,15 +173,6 @@ class RefinementTest :
                 }
         }
 
-        test("the default order follows the sorts of the request") {
-            val byTime = Sort("at", FieldType.INSTANT, isDescending = true)
-            parse("filter=a%3D1", listOf(byTime)).sorts shouldBe listOf(byTime)
-            parse("sort=a:number:ascending", listOf(byTime)).sorts shouldBe
-                listOf(Sort("a", FieldType.NUMBER), byTime)
-            parse("sort=at:text:ascending", listOf(byTime)).sorts shouldBe
-                listOf(Sort("at", FieldType.INSTANT))
-        }
-
         test("a sort by an unknown type compares text, unless the field has a declared type") {
             parse("sort=a:tenor:descending").sorts shouldBe
                 listOf(Sort("a", FieldType.TEXT, isDescending = true))
@@ -224,8 +215,7 @@ class RefinementTest :
         test("an ordered type sorts and filters by the position in the list") {
             val state = FieldType.ordered("orderState", "New", "Working", "Filled")
             val types = mapOf("State" to state)
-            fun request(query: String) =
-                StructureRequest.parse(PathAndQuery("/X?$query"), types, emptyList())
+            fun request(query: String) = StructureRequest.parse(PathAndQuery("/X?$query"), types)
             val rows = listOf("Filled", "Unknown", "New", null, "Working")
             fun rowOf(value: String?) = FieldReader { value }
 
@@ -256,7 +246,6 @@ class RefinementTest :
                     StructureRequest.parse(
                             PathAndQuery("/X?sort=Tenor:tenor:descending"),
                             mapOf("Tenor" to tenor),
-                            emptyList(),
                         )
                         .sorts,
                 )
@@ -265,6 +254,31 @@ class RefinementTest :
                 .map { (index, value) -> SortKey(order, { value }, index.toLong()) to value }
                 .sortedBy { it.first }
                 .map { it.second } shouldBe listOf("1M", "2W", "10D", "broken")
+        }
+
+        test("the place of a row decides the order that the sorts leave open") {
+            fun keysOf(sort: String, vararg rows: Pair<String, RowOrder?>): List<String> {
+                val order = SortOrder(parse(sort).sorts)
+                return rows
+                    .mapIndexed { index, (key, place) ->
+                        SortKey(order, { "1" }, index.toLong(), place) to key
+                    }
+                    .sortedBy { it.first }
+                    .map { it.second }
+            }
+            val rows =
+                arrayOf(
+                    "arrived first" to null,
+                    "old" to RowOrder(-1, 1),
+                    "new, leg 2" to RowOrder(-5, 2),
+                    "new, leg 1" to RowOrder(-5, 1),
+                    "arrived last" to null,
+                )
+            val expected =
+                listOf("new, leg 1", "new, leg 2", "old", "arrived first", "arrived last")
+            keysOf("filter=a%3D1", *rows) shouldBe expected
+            keysOf("sort=a:number:ascending", *rows) shouldBe expected
+            keysOf("sort=a:number:descending", *rows) shouldBe expected.reversed()
         }
 
         test("a type with a matcher decides equality when the filter names the type") {
@@ -277,7 +291,6 @@ class RefinementTest :
                 StructureRequest.parse(
                         PathAndQuery("/X?filter=${encode(filter)}"),
                         mapOf("Pair" to pair),
-                        emptyList(),
                     )
                     .filter
                     .toMatcher()
@@ -291,8 +304,7 @@ class RefinementTest :
 
         test("the type for currency pairs matches a pair with or without a separator") {
             val types = mapOf("Pair" to FieldType.CURRENCY_PAIR)
-            fun request(query: String) =
-                StructureRequest.parse(PathAndQuery("/X?$query"), types, emptyList())
+            fun request(query: String) = StructureRequest.parse(PathAndQuery("/X?$query"), types)
             val pairs = listOf("USD/JPY", "EURUSD", "EUR/GBP", "GBP_USD", "E")
             mapOf(
                     "currency_pair:Pair=EUR/USD" to listOf("EURUSD"),

@@ -29,8 +29,10 @@ library does not have receives NotFound.
   the source for a change.
 - `limit` returns the highest number of Rows of a structure when it opens. The library calls the function for each
   structure. A change can insert more Rows. When a Row leaves, the library does not query the source for a replacement.
-- `defaultOrder` holds the keys that come after the keys of the request. These keys decide the order of equal Rows, and
-  the order of a request that has only a filter. When all the keys are equal, the order of the Container applies.
+- `RowOrder` states the place of a Row, as numbers. It decides the order of equal Rows, and the order of a request without a
+  sort. A descending sort reverses it, as in Refiner. A Row that starts to match the filter goes to that place. Without
+  it, a Fetched container puts such a Row at an end, because the Row is new to the structure. We removed a list of default
+  sort keys. It needed a published field, and a descending sort did not reverse it.
 - `fieldTypes` names the type of each field. A sort, and the operators `<`, `<=`, `>` and `>=`, compare a decimal, a date,
   a time or a duration by value. The other operators compare text. Refiner does the same.
 - An adapter can declare a type for `fieldTypes`. `FieldType.ordered` lists the values in order, such as the states of an

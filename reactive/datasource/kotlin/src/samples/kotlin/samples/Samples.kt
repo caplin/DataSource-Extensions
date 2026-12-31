@@ -6,7 +6,6 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
-import com.caplin.integration.datasourcex.reactive.api.Sort
 import com.caplin.integration.datasourcex.reactive.api.fetchedContainer
 import com.caplin.integration.datasourcex.reactive.kotlin.bind
 import com.caplin.integration.datasourcex.util.ObjectMappingToken
@@ -101,14 +100,6 @@ class Samples {
                                         mapOf(
                                             "price" to FieldType.DECIMAL,
                                             "executionTime" to FieldType.INSTANT,
-                                        )
-                                    defaultOrder =
-                                        listOf(
-                                            Sort(
-                                                "executionTime",
-                                                FieldType.INSTANT,
-                                                isDescending = true,
-                                            ),
                                         )
                                 }
                             },

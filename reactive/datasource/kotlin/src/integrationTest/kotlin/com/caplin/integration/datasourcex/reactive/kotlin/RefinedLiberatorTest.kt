@@ -8,8 +8,8 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.FieldValue
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
+import com.caplin.integration.datasourcex.reactive.api.RowOrder
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
-import com.caplin.integration.datasourcex.reactive.api.Sort
 import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer.Outgoing
@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -191,7 +192,6 @@ class RefinedLiberatorTest :
                         "at" to FieldType.INSTANT,
                         "tenor" to FieldType.ordered("tenor", "1W", "1M", "3M", "1Y"),
                     )
-                defaultOrder = listOf(Sort("at", FieldType.INSTANT, isDescending = true))
             }
         }
 
@@ -270,6 +270,44 @@ class RefinedLiberatorTest :
                             changes = { table(pathVariables.getValue("id")).changes },
                         )
                     }
+                    record {
+                        pattern(
+                            "/FETCHED/PLACED/{id}",
+                            { refined() },
+                            keys = { query ->
+                                ContainerKeys.Rows(
+                                    keys(pathVariables.getValue("id"), query).versions.mapValues {
+                                        (key, row) ->
+                                        RowVersion(
+                                            row.version,
+                                            row.fields,
+                                            RowOrder(key.toLong()),
+                                        )
+                                    },
+                                )
+                            },
+                            fetch = { table(pathVariables.getValue("id")).snapshot()[it] },
+                            changes = {
+                                table(pathVariables.getValue("id")).changes.map { change ->
+                                    when (val event = change.value) {
+                                        is RowEvent.Remove -> change
+                                        is RowEvent.Upsert ->
+                                            Versioned(
+                                                RowEvent.Upsert(
+                                                    event.key,
+                                                    event.value,
+                                                    // A change of row 21 does not state its place.
+                                                    event.key
+                                                        .takeIf { it != "21" }
+                                                        ?.let { RowOrder(it.toLong()) },
+                                                ),
+                                                change.version,
+                                            )
+                                    }
+                                }
+                            },
+                        )
+                    }
                     json {
                         pattern(
                             "/FETCHED/JSON/{id}",
@@ -300,6 +338,44 @@ class RefinedLiberatorTest :
         fun query(filter: String?, sort: String?) = buildMap {
             filter?.let { put("filter", it) }
             sort?.let { put("sort", it) }
+        }
+
+        test("a row that starts to match goes to the place that the adapter states") {
+            val rows = table("placed")
+            RECORDS.indices.forEach { rows.remove("$it") }
+            listOf("20", "21", "22").forEach {
+                rows.put(it, mapOf("FullName" to "ON", "Ask" to "1"))
+            }
+            rows.set(21, "FullName", "OFF")
+            suspend fun open(query: Map<String, String>, block: suspend OpenBook.() -> Unit) =
+                coroutineScope {
+                    val subject = Subject(listOf("FETCHED", "PLACED", "placed"), query)
+                    val book = OpenBook(this, client, subject)
+                    book.block()
+                    book.job.cancel()
+                }
+
+            open(mapOf("filter" to "FullName=ON")) {
+                shows(20, 22)
+                rows.set(21, "FullName", "ON")
+                shows(20, 21, 22)
+                rows.set(21, "FullName", "OFF")
+                shows(20, 22)
+                rows.set(21, "FullName", "ON")
+                shows(20, 21, 22)
+                rows.put("10", mapOf("FullName" to "ON", "Ask" to "1"))
+                shows(10, 20, 21, 22)
+            }
+            open(mapOf("sort" to "Ask:number:descending")) {
+                shows(22, 21, 20, 10)
+                rows.set(21, "Ask", "2")
+                shows(21, 22, 20, 10)
+            }
+            open(emptyMap()) {
+                shows(10, 20, 21, 22)
+                rows.put("5", mapOf("FullName" to "ON", "Ask" to "1"))
+                shows(5, 10, 20, 21, 22)
+            }
         }
 
         listOf("CACHED", "FETCHED").forEach { kind ->
@@ -558,7 +634,7 @@ class RefinedLiberatorTest :
                     status.type shouldBe SubscriptionStatusType.STATUS_OK
                 }
 
-                test("the limit, the default order and the declared type") {
+                test("the limit and the declared type") {
                     val id = "$kind-typed"
                     val rows =
                         Rows(
@@ -575,12 +651,13 @@ class RefinedLiberatorTest :
                                 },
                         )
                     tables[id] = rows
-                    open(listOf("TYPED", id), "Bid=1") {
+                    val newest = "at:text:descending"
+                    open(listOf("TYPED", id), "Bid=1", newest) {
                         shows(2, 1, 0, 3)
                         rows.put("5", mapOf("Bid" to "1", "at" to "2026-01-01T11:45:00Z"))
                         shows(2, 5, 1, 0, 3)
                     }
-                    open(listOf("TYPED", id), "at>2026-01-01T11:00:00Z") { shows(2, 5, 1) }
+                    open(listOf("TYPED", id), "at>2026-01-01T11:00:00Z", newest) { shows(2, 5, 1) }
                 }
 
                 test("a filter reads a path of a JSON value") {

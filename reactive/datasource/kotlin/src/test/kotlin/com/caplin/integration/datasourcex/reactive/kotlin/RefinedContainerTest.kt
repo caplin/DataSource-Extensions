@@ -9,6 +9,7 @@ import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.FieldValue
 import com.caplin.integration.datasourcex.reactive.api.Filter
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
+import com.caplin.integration.datasourcex.reactive.api.RowOrder
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.reactive.api.Sort
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.Companion.NotFound
@@ -41,6 +42,7 @@ class RefinedContainerTest :
             MutableSharedFlow<Versioned<RowEvent<Map<String, String>>>>(extraBufferCapacity = 64)
         val events =
             MutableSharedFlow<ContainerEvent<Map<String, String>>>(extraBufferCapacity = 64)
+        val orders = mutableMapOf<String, RowOrder>()
         val queries = mutableListOf<ContainerQuery>()
         var version = 1L
 
@@ -49,8 +51,8 @@ class RefinedContainerTest :
         suspend fun upsert(key: String, vararg fields: Pair<String, String>) {
             val row = Versioned(fields.toMap(), ++version)
             table[key] = row
-            changes.emit(Versioned(RowEvent.Upsert(key, row.value), row.version))
-            events.emit(RowEvent.Upsert(key, row.value))
+            changes.emit(Versioned(RowEvent.Upsert(key, row.value, orders[key]), row.version))
+            events.emit(RowEvent.Upsert(key, row.value, orders[key]))
         }
 
         suspend fun remove(key: String) {
@@ -76,7 +78,11 @@ class RefinedContainerTest :
                                                     emit(
                                                         ContainerEvent.Bulk(
                                                             table.map { (key, row) ->
-                                                                RowEvent.Upsert(key, row.value)
+                                                                RowEvent.Upsert(
+                                                                    key,
+                                                                    row.value,
+                                                                    orders[key],
+                                                                )
                                                             },
                                                         ),
                                                     )
@@ -99,12 +105,13 @@ class RefinedContainerTest :
                                         keys = { query ->
                                             queries += query
                                             ContainerKeys.Rows(
-                                                table.mapValues { (_, row) ->
+                                                table.mapValues { (key, row) ->
                                                     RowVersion(
                                                         row.version,
                                                         query.fields.associateWith { field ->
                                                             row.value[field]?.let(FieldValue::of)
                                                         },
+                                                        orders[key],
                                                     )
                                                 },
                                             )
@@ -228,24 +235,38 @@ class RefinedContainerTest :
                     rows("A", "$BOOK?filter=price%3E15") shouldContainExactly listOf("2")
                 }
 
-                test("the default order decides ties, and orders a request without a sort") {
-                    table["1"] = Versioned(mapOf("side" to "B", "at" to "2026-01-01T00:00:00Z"), 1)
-                    table["2"] = Versioned(mapOf("side" to "A", "at" to "2026-01-02T00:00:00Z"), 1)
-                    table["3"] = Versioned(mapOf("side" to "B", "at" to "2026-01-03T00:00:00Z"), 1)
-                    bind {
-                        refine {}
-                        refine {
-                            fieldTypes = mapOf("at" to FieldType.INSTANT)
-                            defaultOrder =
-                                listOf(Sort("at", FieldType.INSTANT, isDescending = true))
-                        }
+                test("a row goes to the place that the adapter states, and moves with it") {
+                    rowsOf("1", "9", "1")
+                    listOf("1" to 10L, "2" to 20L, "3" to 30L).forEach { (key, place) ->
+                        orders[key] = RowOrder(place)
                     }
-                    liberators.request("A", "$BOOK?filter=side%3DB")
-                    liberators.request("A", "$BOOK?sort=side:text:ascending")
+                    bind { refine {} }
+                    val filtered = "$BOOK?filter=price%3D1"
+                    val sorted = "$BOOK?sort=price:number:descending"
+                    listOf(BOOK, filtered, sorted).forEach { liberators.request("A", it) }
                     settle()
-                    rows("A", "$BOOK?filter=side%3DB") shouldContainExactly listOf("3", "1")
-                    rows("A", "$BOOK?sort=side:text:ascending") shouldContainExactly
-                        listOf("2", "3", "1")
+                    rows("A", BOOK) shouldContainExactly listOf("1", "2", "3")
+                    rows("A", filtered) shouldContainExactly listOf("1", "3")
+                    rows("A", sorted) shouldContainExactly listOf("2", "3", "1")
+
+                    upsert("2", "price" to "1")
+                    settle()
+                    rows("A", filtered) shouldContainExactly listOf("1", "2", "3")
+                    rows("A", sorted) shouldContainExactly listOf("3", "2", "1")
+
+                    orders["1"] = RowOrder(25)
+                    upsert("1", "price" to "1")
+                    orders["4"] = RowOrder(5)
+                    upsert("4", "price" to "1")
+                    settle()
+                    rows("A", BOOK) shouldContainExactly listOf("4", "2", "1", "3")
+                    rows("A", filtered) shouldContainExactly listOf("4", "2", "1", "3")
+
+                    // An update without an order keeps the place.
+                    val _ = orders.remove("1")
+                    upsert("1", "price" to "1")
+                    settle()
+                    rows("A", filtered) shouldContainExactly listOf("4", "2", "1", "3")
                 }
 
                 test("a new row goes to the head when the binding inserts at the head") {

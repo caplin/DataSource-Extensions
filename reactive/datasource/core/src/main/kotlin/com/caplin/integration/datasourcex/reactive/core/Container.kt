@@ -3,6 +3,7 @@ package com.caplin.integration.datasourcex.reactive.core
 import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
+import com.caplin.integration.datasourcex.reactive.api.RowOrder
 import com.caplin.integration.datasourcex.util.LogField
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -37,7 +38,11 @@ internal class Container<T : Any>(
         val logger = KotlinLogging.logger {}
     }
 
-    private class Row<T>(val sequence: Long, val value: MutableStateFlow<T>)
+    private class Row<T>(
+        val sequence: Long,
+        val value: MutableStateFlow<T>,
+        @Volatile var order: RowOrder?,
+    )
 
     private sealed interface ContainerState<out T> {
         data object Initialising : ContainerState<Nothing>
@@ -79,6 +84,7 @@ internal class Container<T : Any>(
                             is ContainerEvent.RowEvent.Upsert -> {
                                 val row = mutableRows[rowPath] ?: removed.remove(rowPath)
                                 if (row != null) {
+                                    event.order?.let { row.order = it }
                                     row.value.value = event.value
                                     mutableRows[rowPath] = row
                                 } else {
@@ -88,6 +94,7 @@ internal class Container<T : Any>(
                                             if (config.insertAt == InsertAt.HEAD) -position
                                             else position,
                                             MutableStateFlow(event.value),
+                                            event.order,
                                         )
                                 }
                             }
@@ -143,7 +150,7 @@ internal class Container<T : Any>(
         contents(isRow = false).collect { content ->
             fun place(path: RowPath) =
                 content.rows[path]?.let { row ->
-                    view.place(readerOf(row.value.value), row.sequence)
+                    view.place(readerOf(row.value.value), row.sequence, row.order)
                 }
             if (isLimited) {
                 structure.update(content.changed.associateWith(::place))

@@ -50,8 +50,15 @@ sealed interface ContainerEvent<out T : Any> {
 
         operator fun component1(): String = key
 
-        /** Insert or replace an existing row */
-        class Upsert<out T : Any>(override val key: String, val value: T) : RowEvent<T> {
+        /**
+         * Insert or replace an existing row
+         *
+         * @property order the place of the Row, or `null` when the event does not state it.
+         */
+        class Upsert<out T : Any>
+        @JvmOverloads
+        constructor(override val key: String, val value: T, val order: RowOrder? = null) :
+            RowEvent<T> {
 
             operator fun component2(): T = value
 
@@ -63,6 +70,7 @@ sealed interface ContainerEvent<out T : Any> {
 
                 if (key != other.key) return false
                 if (value != other.value) return false
+                if (order != other.order) return false
 
                 return true
             }
@@ -70,11 +78,12 @@ sealed interface ContainerEvent<out T : Any> {
             override fun hashCode(): Int {
                 var result = key.hashCode()
                 result = 31 * result + value.hashCode()
+                result = 31 * result + order.hashCode()
                 return result
             }
 
             override fun toString(): String {
-                return "Upsert(key='$key', value=$value)"
+                return "Upsert(key='$key', value=$value, order=$order)"
             }
         }
 

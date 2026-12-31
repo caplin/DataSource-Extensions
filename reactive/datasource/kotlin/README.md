@@ -113,6 +113,18 @@ These rules apply:
 - The binding lists the first rows that match, up to the limit. When the source applies the limit in its query, it must
   also apply the whole filter and the order.
 
+When a change makes a row match the filter, the row goes to the end that `insertAt` names. To put it in its own place, state
+a `RowOrder` for each row, in `keys` and in `changes`. The lowest value is first:
+
+```kotlin
+val order = RowOrder(-createdMicros, leg) // The newest trade first, then its legs.
+RowVersion(version, fields, order)
+RowEvent.Upsert(key, row, order)
+```
+
+It also decides the order of rows that a sort leaves equal. A descending sort reverses it. It applies to each container,
+with or without a filter and a sort. When a change states another value, the row moves.
+
 Clients of the Refiner module request `/FILTER/TRADES/X?filter=(price>5);sort=price:number:descending`. The `select`
 function of StreamLink creates the same subject. To serve these clients, set `refinerPrefix` to `/FILTER`.
 A mapping has the same setting. Use it to give several users one refined container, and add the `queryParameters` of the

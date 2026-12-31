@@ -59,7 +59,7 @@ the method. This bean lets a client request the trades with a filter and an orde
 fun tradeSettings() =
     BindingSettings<FetchedContainerConfig>("/trades/{book}") {
         limit = { 500 }
-        refine { defaultOrder = listOf(Sort("executedAt", FieldType.INSTANT, isDescending = true)) }
+        refine { fieldTypes = mapOf("executedAt" to FieldType.INSTANT) }
     }
 ```
 

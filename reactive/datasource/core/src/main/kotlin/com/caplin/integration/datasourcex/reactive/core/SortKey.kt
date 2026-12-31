@@ -1,13 +1,17 @@
 package com.caplin.integration.datasourcex.reactive.core
 
+import com.caplin.integration.datasourcex.reactive.api.RowOrder
+
 /**
- * The position of a Row in a structure. [sequence] is the position of the Row in the Container. It
- * is different for each Row, and decides the order when the sorts do not.
+ * The position of a Row in a structure. When the sorts do not decide the order, [place] does. A Row
+ * without a [place] goes after the Rows that have it. [sequence] is the position of the Row in the
+ * Container. It is different for each Row, so two Rows are never equal.
  */
 internal class SortKey(
     order: SortOrder,
     row: FieldReader,
     val sequence: Long,
+    private val place: RowOrder? = null,
 ) : Comparable<SortKey> {
     private val sorts = order.sorts
 
@@ -30,13 +34,15 @@ internal class SortKey(
                 else sort.type.parseValue(value)?.let { Value(2, it) } ?: OTHER_TYPE
             }
 
-    /** The sequence follows the direction of the last sort. */
+    /** The place and the sequence follow the direction of the last sort. */
     override fun compareTo(other: SortKey): Int {
         for (i in sorts.indices) {
             val order = compare(values[i], other.values[i])
             if (order != 0) return if (sorts[i].isDescending) -order else order
         }
-        val order = sequence.compareTo(other.sequence)
+        val order =
+            compareValuesBy(this, other, nullsLast<RowOrder>()) { it.place }
+                .let { if (it != 0) it else sequence.compareTo(other.sequence) }
         return if (sorts.lastOrNull()?.isDescending == true) -order else order
     }
 

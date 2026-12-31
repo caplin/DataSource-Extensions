@@ -12,6 +12,7 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
+import com.caplin.integration.datasourcex.reactive.api.RowOrder
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
@@ -50,7 +51,12 @@ internal class FetchedContainers<T : Any>(
     private val createImage: MessageFactory.(path: PathAndQuery, value: T) -> Message,
 ) {
     /** What a structure last read for a Row. */
-    private class KnownRow(var version: Version, val sequence: Long, var position: SortKey?) {
+    private class KnownRow(
+        var version: Version,
+        val sequence: Long,
+        var position: SortKey?,
+        var order: RowOrder?,
+    ) {
         var isRemoved = false
     }
 
@@ -76,8 +82,8 @@ internal class FetchedContainers<T : Any>(
             keys.forEach { (key, row) ->
                 val position =
                     if (limit != null && listed.size >= limit) null
-                    else view.place({ row.fields[it.name]?.value }, sequence)
-                rows[key] = KnownRow(row.version, sequence++, position)
+                    else view.place({ row.fields[it.name]?.value }, sequence, row.order)
+                rows[key] = KnownRow(row.version, sequence++, position, row.order)
                 if (position != null)
                     listed +=
                         Structure.PlacedRow(
@@ -113,9 +119,11 @@ internal class FetchedContainers<T : Any>(
                     is RowEvent.Remove -> null
                     is RowEvent.Upsert -> {
                         val sequence = known?.sequence ?: nextSequence()
-                        view.place(readerOf(event.value), sequence).also { position ->
+                        val order = event.order ?: known?.order
+                        known?.order = order
+                        view.place(readerOf(event.value), sequence, order).also { position ->
                             if (known == null)
-                                rows[key] = KnownRow(change.version, sequence, position)
+                                rows[key] = KnownRow(change.version, sequence, position, order)
                         }
                     }
                 }

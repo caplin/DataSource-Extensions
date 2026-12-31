@@ -9,7 +9,8 @@ sealed class ContainerConfig : SubjectConfig() {
      * Whether rows should be inserted at the head or the tail of the container.
      *
      * In a Fetched binding, the Rows of [FetchedContainer.keys] keep the order of the source. This
-     * setting applies to the Rows that a change inserts.
+     * setting applies to the Rows that a change inserts. It does not apply to a Row that has a
+     * [RowOrder].
      */
     var insertAt: InsertAt = InsertAt.TAIL
 

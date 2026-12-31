@@ -217,10 +217,13 @@ public final class com/caplin/integration/datasourcex/reactive/api/ContainerEven
 
 public final class com/caplin/integration/datasourcex/reactive/api/ContainerEvent$RowEvent$Upsert : com/caplin/integration/datasourcex/reactive/api/ContainerEvent$RowEvent {
 	public fun <init> (Ljava/lang/String;Ljava/lang/Object;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Object;Lcom/caplin/integration/datasourcex/reactive/api/RowOrder;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Object;Lcom/caplin/integration/datasourcex/reactive/api/RowOrder;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/Object;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getKey ()Ljava/lang/String;
+	public final fun getOrder ()Lcom/caplin/integration/datasourcex/reactive/api/RowOrder;
 	public final fun getValue ()Ljava/lang/Object;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -446,10 +449,8 @@ public final class com/caplin/integration/datasourcex/reactive/api/RecordType : 
 
 public final class com/caplin/integration/datasourcex/reactive/api/Refinement {
 	public fun <init> ()V
-	public final fun getDefaultOrder ()Ljava/util/List;
 	public final fun getFieldTypes ()Ljava/util/Map;
 	public final fun getRefinerPrefix ()Ljava/lang/String;
-	public final fun setDefaultOrder (Ljava/util/List;)V
 	public final fun setFieldTypes (Ljava/util/Map;)V
 	public final fun setRefinerPrefix (Ljava/lang/String;)V
 }
@@ -466,6 +467,15 @@ public abstract interface class com/caplin/integration/datasourcex/reactive/api/
 	public abstract fun invoke (Lcom/caplin/integration/datasourcex/reactive/api/Request;)Ljava/lang/Object;
 }
 
+public final class com/caplin/integration/datasourcex/reactive/api/RowOrder : java/lang/Comparable {
+	public fun <init> ([J)V
+	public fun compareTo (Lcom/caplin/integration/datasourcex/reactive/api/RowOrder;)I
+	public synthetic fun compareTo (Ljava/lang/Object;)I
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/caplin/integration/datasourcex/reactive/api/RowRequestSupplier {
 	public abstract fun invoke (Lcom/caplin/integration/datasourcex/reactive/api/Request;Ljava/lang/String;)Ljava/lang/Object;
 }
@@ -473,12 +483,15 @@ public abstract interface class com/caplin/integration/datasourcex/reactive/api/
 public final class com/caplin/integration/datasourcex/reactive/api/RowVersion {
 	public fun <init> (J)V
 	public fun <init> (JLjava/util/Map;)V
-	public synthetic fun <init> (JLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (JLjava/util/Map;Lcom/caplin/integration/datasourcex/reactive/api/RowOrder;)V
+	public synthetic fun <init> (JLjava/util/Map;Lcom/caplin/integration/datasourcex/reactive/api/RowOrder;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lcom/caplin/integration/datasourcex/util/store/Version;)V
 	public fun <init> (Lcom/caplin/integration/datasourcex/util/store/Version;Ljava/util/Map;)V
-	public synthetic fun <init> (Lcom/caplin/integration/datasourcex/util/store/Version;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/caplin/integration/datasourcex/util/store/Version;Ljava/util/Map;Lcom/caplin/integration/datasourcex/reactive/api/RowOrder;)V
+	public synthetic fun <init> (Lcom/caplin/integration/datasourcex/util/store/Version;Ljava/util/Map;Lcom/caplin/integration/datasourcex/reactive/api/RowOrder;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getFields ()Ljava/util/Map;
+	public final fun getOrder ()Lcom/caplin/integration/datasourcex/reactive/api/RowOrder;
 	public final fun getVersion ()Lcom/caplin/integration/datasourcex/util/store/Version;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

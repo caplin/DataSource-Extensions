@@ -79,7 +79,7 @@ internal class RefinerMapping(private val prefix: String) : DataProvider {
             val query =
                 listOfNotNull(
                     others.takeIf(String::isNotEmpty),
-                    // An empty filter makes the Subject a refined Subject with the default order.
+                    // An empty filter makes the Subject a refined Subject.
                     "filter=${encode(parameters["filter"]?.last().orEmpty())}",
                     sorts?.takeIf(List<String>::isNotEmpty)?.let { all ->
                         "sort=${encode(all.joinToString(",") { it.escapeComma() })}"
