@@ -410,6 +410,8 @@ class RefinedLiberatorTest :
                     check("currency_pair:Currency=E", null, 0, 1, 2, 3, 4, 6, 7, 8, 11, 15)
                     check("currency_pair:Currency=EUR:USDT".replace("EUR:", "EUR@b"), null, 6)
                     check("currency_pair:Currency=", null, *(0..15).minus(13).toIntArray())
+                    check("Currency=EUR/USD", null, 11)
+                    check("Currency=EUR", null)
                 }
 
                 test("a live update moves a row in a sorted structure") {

@@ -28,9 +28,11 @@ private constructor(
     private val parser: Function<String, out Comparable<*>?>,
 ) {
     /**
-     * Returns a type with the same name and order that also decides the operators `=` and `!=`. The
-     * [matcher] receives the value of the field, then the value in the request. For example, a type
-     * for currency pairs can match `EURUSD` with `EUR/USD`.
+     * Returns a type with the same name and order that also decides the operators `=` and `!=` of a
+     * filter that names the type, such as `currency_pair:Pair=EUR/USD`. Without the name, these
+     * operators compare the exact text. The [matcher] receives the value of the field, then the
+     * value in the request. For example, a type for currency pairs can match `EURUSD` with
+     * `EUR/USD`.
      *
      * The library calls the [matcher] for each Row, and it can hold a lock. The [matcher] must be
      * fast.

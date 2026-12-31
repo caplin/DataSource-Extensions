@@ -73,7 +73,8 @@ internal class FilterParser(private val fieldTypes: Map<String, FieldType>) {
             "=",
             "!=" -> {
                 val isNegated = operator == "!="
-                val declared = fieldTypes[field]?.takeIf { it.matcher != null }
+                // A term without the name of the type compares text, as in Refiner.
+                val declared = fieldTypes[field]?.takeIf { it.matcher != null && it.name == type }
                 when {
                     declared != null -> Comparison.Equal(declared, value, isNegated)
                     type == "number" ->

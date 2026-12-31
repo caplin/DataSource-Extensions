@@ -267,7 +267,7 @@ class RefinementTest :
                 .map { it.second } shouldBe listOf("1M", "2W", "10D", "broken")
         }
 
-        test("a type with a matcher decides whether a value is equal") {
+        test("a type with a matcher decides equality when the filter names the type") {
             val pair =
                 FieldType.custom("currency_pair") { it }
                     .matching { value, requested ->
@@ -283,9 +283,10 @@ class RefinementTest :
                     .toMatcher()
                     .matches { value }
             matches("currency_pair:Pair=EURUSD", "EUR/USD") shouldBe true
-            matches("Pair=EUR/USD", "EURUSD") shouldBe true
-            matches("Pair!=EUR/USD", "EURUSD") shouldBe false
-            matches("Pair=EUR/USD", "EUR/GBP") shouldBe false
+            matches("currency_pair:Pair!=EUR/USD", "EURUSD") shouldBe false
+            matches("currency_pair:Pair=EUR/USD", "EUR/GBP") shouldBe false
+            matches("Pair=EUR/USD", "EURUSD") shouldBe false
+            matches("Pair!=EUR/USD", "EURUSD") shouldBe true
         }
 
         test("the type for currency pairs matches a pair with or without a separator") {
@@ -295,10 +296,16 @@ class RefinementTest :
             val pairs = listOf("USD/JPY", "EURUSD", "EUR/GBP", "GBP_USD", "E")
             mapOf(
                     "currency_pair:Pair=EUR/USD" to listOf("EURUSD"),
-                    "Pair=EUR/" to listOf("EURUSD", "EUR/GBP"),
-                    "Pair=GBP" to listOf("EUR/GBP", "GBP_USD"),
-                    "Pair!=USD" to listOf("EUR/GBP", "E"),
-                    "Pair=EUR/U" to listOf("EURUSD"),
+                    "currency_pair:Pair=EUR/" to listOf("EURUSD", "EUR/GBP"),
+                    "currency_pair:Pair=GBP" to listOf("EUR/GBP", "GBP_USD"),
+                    "currency_pair:Pair!=USD" to listOf("EUR/GBP", "E"),
+                    "currency_pair:Pair=EUR/U" to listOf("EURUSD"),
+                    // Without the name of the type, the text must be equal.
+                    "Pair=EURUSD" to listOf("EURUSD"),
+                    "Pair=EUR/USD" to emptyList(),
+                    "Pair=USD" to emptyList(),
+                    "Pair!=EURUSD" to listOf("USD/JPY", "EUR/GBP", "GBP_USD", "E"),
+                    "text:Pair=EUR/GBP" to listOf("EUR/GBP"),
                 )
                 .forEach { (filter, expected) ->
                     withClue(filter) {
