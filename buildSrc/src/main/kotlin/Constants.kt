@@ -12,6 +12,10 @@ sealed class PublisherType(
     val packageName: String,
     val requiresProjection: Boolean,
 ) {
+    /** Whether the suppliers of this API are suspending functions. */
+    val isSuspending
+        get() = this == Kotlin
+
     object Kotlin :
         PublisherType(
             flowClassName,
@@ -44,7 +48,6 @@ val containerEventClassName = ClassName(apiPackageName, "ContainerEvent")
 val containerEventBulkClassName = ClassName(apiPackageName, "ContainerEvent.Bulk")
 val containerEventRowEventUpsertClassName =
     ClassName(apiPackageName, "ContainerEvent.RowEvent.Upsert")
-val pathSupplierClassName = ClassName(apiPackageName, "PathSupplier")
 val requestClassName = ClassName(apiPackageName, "Request")
 val requestSupplierClassName = ClassName(apiPackageName, "RequestSupplier")
 val subjectClassName = ClassName("com.caplin.integration.datasourcex.util", "Subject")
@@ -53,12 +56,6 @@ val channelRequestClassName = ClassName(apiPackageName, "ChannelRequest")
 val channelRequestSupplierClassName = ClassName(apiPackageName, "ChannelRequestSupplier")
 val channelSupplierClassName = ClassName(apiPackageName, "ChannelSupplier")
 
-@Suppress("DEPRECATION")
-val pathVariablesSupplierClassName = ClassName(apiPackageName, "PathVariablesSupplier")
-
-@Suppress("DEPRECATION")
-val pathVariablesChannelSupplierClassName =
-    ClassName(apiPackageName, "PathVariablesChannelSupplier")
 val configBlockClassName = ClassName(apiPackageName, "ConfigBlock")
 
 val pathParameter = ParameterSpec.builder("path", STRING).build()

@@ -59,7 +59,7 @@ import org.openjdk.jmh.annotations.Warmup
  * | putWithSubscribers, n=1                            |      63339.972 | ± 2133.787 |
  * | putWithSubscribers, n=10                           |      63061.449 | ± 1313.094 |
  * | putWithSubscribers, n=100                          |      63960.063 | ± 3961.219 |
- * | toFlowMapInBenchmark                               |         27.103 |    ± 2.115 |
+ * | flowMapInBenchmark                                 |         27.103 |    ± 2.115 |
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.Throughput)

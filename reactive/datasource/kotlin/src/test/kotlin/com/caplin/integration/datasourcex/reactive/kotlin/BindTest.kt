@@ -22,7 +22,6 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.U
 import com.caplin.integration.datasourcex.reactive.api.DataSourceSettings
 import com.caplin.integration.datasourcex.reactive.api.InsertAt.HEAD
 import com.caplin.integration.datasourcex.reactive.api.Request
-import com.caplin.integration.datasourcex.reactive.api.RequestSupplier
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.datasourcex.util.flow.ValueOrCompletion
@@ -151,8 +150,9 @@ class BindTest :
                 String,
                 MutableSharedFlow<ValueOrCompletion<ContainerEvent<Map<String, String>>>>,
             >()
-        val genericContainerFunction: RequestSupplier<Flow<ContainerEvent<Map<String, String>>>> =
-            RequestSupplier {
+        val genericContainerFunction:
+            suspend Request.() -> Flow<ContainerEvent<Map<String, String>>> =
+            {
                 MutableSharedFlow<ValueOrCompletion<ContainerEvent<Map<String, String>>>>()
                     .also { requestedContainerSubjects[path] = it }
                     .dematerialize()
@@ -160,7 +160,7 @@ class BindTest :
 
         val requestedGenericSubjects =
             ConcurrentHashMap<String, MutableSharedFlow<ValueOrCompletion<Map<String, String>>>>()
-        val genericSubjectFunction: RequestSupplier<Flow<Map<String, String>>> = RequestSupplier {
+        val genericSubjectFunction: suspend Request.() -> Flow<Map<String, String>> = {
             MutableSharedFlow<ValueOrCompletion<Map<String, String>>>()
                 .also { requestedGenericSubjects[path] = it }
                 .dematerialize()
@@ -168,7 +168,7 @@ class BindTest :
 
         val requestedJsonSubjects =
             mutableMapOf<String, MutableSharedFlow<ValueOrCompletion<Any>>>()
-        val jsonSubjectFunction: RequestSupplier<Flow<Any>> = RequestSupplier {
+        val jsonSubjectFunction: suspend Request.() -> Flow<Any> = {
             MutableSharedFlow<ValueOrCompletion<Any>>()
                 .also { requestedJsonSubjects[path] = it }
                 .dematerialize()

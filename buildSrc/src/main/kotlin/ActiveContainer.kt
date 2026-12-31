@@ -1,4 +1,3 @@
-import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.MemberName
@@ -56,9 +55,7 @@ object ActiveContainer : FunctionProvider {
         val publisherPatternSupplierParameter =
             ParameterSpec.builder(
                     "supplier",
-                    requestSupplierClassName.parameterizedBy(
-                        publisherType.className.parameterizedBy(projectedContainerEventTypeName),
-                    ),
+                    publisherType.requestSupplierOf(projectedContainerEventTypeName),
                 )
                 .build()
 
@@ -69,16 +66,13 @@ object ActiveContainer : FunctionProvider {
                 .addParameter(configureParameter)
                 .addParameter(publisherPatternSupplierParameter)
                 .addCode(
-                    """
-                    %N.%N(%N, %N) { request -> %N.asFlow(with(%N) { request.invoke() }) }
-                    """
-                        .trimIndent(),
-                    binderProperty,
-                    bindFunction,
-                    configureParameter,
-                    antNamespaceParameter,
-                    adapterProperty,
-                    publisherPatternSupplierParameter,
+                    publisherType.bindRequestSupplier(
+                        binderProperty,
+                        bindFunction,
+                        configureParameter,
+                        adapterProperty,
+                        publisherPatternSupplierParameter,
+                    ),
                 )
                 .build()
 
@@ -99,66 +93,6 @@ object ActiveContainer : FunctionProvider {
                     primaryFunction,
                     configureParameter,
                     publisherPatternSupplierParameter,
-                )
-                .build()
-
-        val deprecatedSupplierParameter =
-            ParameterSpec.builder(
-                    "supplier",
-                    pathVariablesSupplierClassName.parameterizedBy(
-                        publisherType.className.parameterizedBy(projectedContainerEventTypeName),
-                    ),
-                )
-                .build()
-
-        val deprecatedAnnotation =
-            AnnotationSpec.builder(Deprecated::class)
-                .addMember(
-                    "%S",
-                    "Use the supplier overload taking a Request, which also carries query parameters.",
-                )
-                .build()
-
-        val suppressDeprecationAnnotation =
-            AnnotationSpec.builder(Suppress::class).addMember("%S", "DEPRECATION").build()
-
-        val byNamespaceDeprecatedFunction =
-            FunSpec.builder("namespace")
-                .addAnnotation(deprecatedAnnotation)
-                .addAnnotation(suppressDeprecationAnnotation)
-                .addAnnotation(JvmOverloads::class)
-                .addParameter(antNamespaceParameter)
-                .addParameter(configureParameter)
-                .addParameter(deprecatedSupplierParameter)
-                .addCode(
-                    "%N(%N, %N, %T { %N(path, pathVariables) })",
-                    primaryFunction,
-                    antNamespaceParameter,
-                    configureParameter,
-                    requestSupplierClassName,
-                    deprecatedSupplierParameter,
-                )
-                .build()
-
-        val byPatternDeprecatedFunction =
-            FunSpec.builder("pattern")
-                .addAnnotation(deprecatedAnnotation)
-                .addAnnotation(suppressDeprecationAnnotation)
-                .addAnnotation(JvmOverloads::class)
-                .addParameter(patternParameter)
-                .addParameter(configureParameter)
-                .addParameter(deprecatedSupplierParameter)
-                .addCode(
-                    """
-                    val namespace = %T(%N)
-                    %N(namespace, %N, %N)
-                    """
-                        .trimIndent(),
-                    antPatternNamespaceClassName,
-                    patternParameter,
-                    byNamespaceDeprecatedFunction,
-                    configureParameter,
-                    deprecatedSupplierParameter,
                 )
                 .build()
 
@@ -211,9 +145,7 @@ object ActiveContainer : FunctionProvider {
         return Functions(
             listOf(
                 primaryFunction,
-                byNamespaceDeprecatedFunction,
                 byPatternFunction,
-                byPatternDeprecatedFunction,
                 byPathFunction,
                 byPathValueFunction,
             ) +

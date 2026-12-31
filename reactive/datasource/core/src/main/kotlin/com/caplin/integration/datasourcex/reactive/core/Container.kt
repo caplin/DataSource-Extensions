@@ -34,7 +34,7 @@ import kotlinx.coroutines.time.withTimeoutOrNull
 internal class Container<T : Any>(
     private val containerPath: String,
     private val config: ActiveContainerConfig,
-    private val supplier: (String) -> Flow<ContainerEvent<T>>,
+    private val supplier: suspend (String) -> Flow<ContainerEvent<T>>,
     private val readerOf: (T) -> FieldReader,
     internal val scope: CoroutineScope,
 ) {
@@ -62,7 +62,7 @@ internal class Container<T : Any>(
         var rows = persistentMapOf<String, Row<T>>()
         var inserted = 0L
 
-        supplier(containerPath)
+        flow { emitAll(supplier(containerPath)) }
             .onStart { emit(ContainerEvent.Bulk(emptyList())) }
             .bufferingDebounce(config.structureDebounce)
             .collect { containerEvents ->
@@ -168,7 +168,7 @@ internal class Container<T : Any>(
 internal class Containers<T : Any>(
     private val scope: CoroutineScope,
     private val config: ActiveContainerConfig,
-    private val supplier: (String) -> Flow<ContainerEvent<T>>,
+    private val supplier: suspend (String) -> Flow<ContainerEvent<T>>,
     private val readerOf: (T) -> FieldReader,
 ) {
     private class Shared<T : Any>(val container: Container<T>) {

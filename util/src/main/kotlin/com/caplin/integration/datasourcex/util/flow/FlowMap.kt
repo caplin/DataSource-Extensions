@@ -400,14 +400,3 @@ suspend fun <K : Any, V : Any> Flow<SimpleMapEvent<K, V>>.flowMapIn(
     populated.lock()
     return flowMap
 }
-
-@Deprecated("Renamed to flowMapIn", ReplaceWith("this.flowMapIn(scope)"))
-suspend fun <K : Any, V : Any> Flow<MapEvent<K, V>>.toFlowMapIn(
-    scope: CoroutineScope,
-): FlowMap<K, V> = flowMapIn(scope)
-
-@JvmName("simpleToFlowMapIn")
-@Deprecated("Renamed to flowMapIn", ReplaceWith("this.flowMapIn(scope)"))
-suspend fun <K : Any, V : Any> Flow<SimpleMapEvent<K, V>>.toFlowMapIn(
-    scope: CoroutineScope,
-): FlowMap<K, V> = flowMapIn(scope)

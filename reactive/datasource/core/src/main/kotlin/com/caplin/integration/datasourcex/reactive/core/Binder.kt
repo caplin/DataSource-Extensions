@@ -140,7 +140,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     fun bindActiveMapping(
         configure: ConfigBlock<ActiveConfig.Mapping>,
         namespace: AntPatternNamespace,
-        supplier: (Request) -> Flow<Subject>,
+        supplier: suspend (Request) -> Flow<Subject>,
     ) {
         val config = with(configure) { ActiveConfig.Mapping().apply { invoke() } }
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
@@ -204,7 +204,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     fun bindActiveJson(
         configure: ConfigBlock<ActiveConfig.Json>,
         namespace: AntPatternNamespace,
-        supplier: (Request) -> Flow<Any>,
+        supplier: suspend (Request) -> Flow<Any>,
     ) {
         val config = with(configure) { ActiveConfig.Json().apply { invoke() } }
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
@@ -221,7 +221,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     fun bindActiveRecord(
         configure: ConfigBlock<ActiveConfig.Record>,
         namespace: AntPatternNamespace,
-        supplier: (Request) -> Flow<Map<String, String>>,
+        supplier: suspend (Request) -> Flow<Map<String, String>>,
     ) {
         val config = with(configure) { ActiveConfig.Record().apply { invoke() } }
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
@@ -295,7 +295,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     fun bindActiveContainerJson(
         configure: ConfigBlock<ActiveContainerConfig.Json>,
         namespace: AntPatternNamespace,
-        supplier: (Request) -> Flow<ContainerEvent<Any>>,
+        supplier: suspend (Request) -> Flow<ContainerEvent<Any>>,
     ) {
         val config = with(configure) { ActiveContainerConfig.Json().apply { invoke() } }
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
@@ -314,7 +314,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     fun bindActiveContainerRecord(
         configure: ConfigBlock<ActiveContainerConfig.Record>,
         namespace: AntPatternNamespace,
-        supplier: (Request) -> Flow<ContainerEvent<Map<String, String>>>,
+        supplier: suspend (Request) -> Flow<ContainerEvent<Map<String, String>>>,
     ) {
         val config = with(configure) { ActiveContainerConfig.Record().apply { invoke() } }
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
@@ -414,7 +414,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     fun bindChannelRecord(
         configure: ConfigBlock<ChannelConfig.Record>,
         namespace: AntPatternNamespace,
-        supplier: (ChannelRequest<Flow<Map<String, String>>>) -> Flow<Map<String, String>>,
+        supplier: suspend (ChannelRequest<Flow<Map<String, String>>>) -> Flow<Map<String, String>>,
     ) {
         val config = with(configure) { ChannelConfig.Record().apply { invoke() } }
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
@@ -529,7 +529,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         configure: ConfigBlock<ChannelConfig.Json>,
         namespace: AntPatternNamespace,
         receiveType: Class<R>,
-        supplier: (ChannelRequest<Flow<R>>) -> Flow<Any>,
+        supplier: suspend (ChannelRequest<Flow<R>>) -> Flow<Any>,
     ) {
         val config = with(configure) { ChannelConfig.Json().apply { invoke() } }
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
@@ -753,7 +753,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     private fun <T : Any> bindContainers(
         containerSubjectPattern: AntPatternNamespace,
         config: ActiveContainerConfig,
-        createFlow: (containerPath: String) -> Flow<ContainerEvent<T>>,
+        createFlow: suspend (containerPath: String) -> Flow<ContainerEvent<T>>,
         readerOf: (T) -> FieldReader,
         createMessage: CachedMessageFactory.(path: String, value: T) -> Message,
     ) {
@@ -830,7 +830,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
     private fun <T : Any> bindActiveSubjects(
         namespace: AntPatternNamespace,
-        createFlow: (path: String) -> Flow<T>,
+        createFlow: suspend (path: String) -> Flow<T>,
         createMessage: CachedMessageFactory.(path: String, value: T) -> Message,
     ) {
         dataSource.createCachingPublisher(
