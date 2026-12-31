@@ -70,8 +70,8 @@ internal class FetchedContainers<T : Any>(
         fun versionOf(key: String): Version? = rows[key]?.takeUnless { it.isRemoved }?.version
 
         /** Returns the Rows to list. */
-        fun onKeys(keys: Map<String, RowVersion>, limit: Int?): List<PlacedRow> {
-            val listed = mutableListOf<PlacedRow>()
+        fun onKeys(keys: Map<String, RowVersion>, limit: Int?): List<Structure.PlacedRow> {
+            val listed = mutableListOf<Structure.PlacedRow>()
             var sequence = 0L
             keys.forEach { (key, row) ->
                 val position =
@@ -79,7 +79,11 @@ internal class FetchedContainers<T : Any>(
                     else view.place({ row.fields[it.name]?.value }, sequence)
                 rows[key] = KnownRow(row.version, sequence++, position)
                 if (position != null)
-                    listed += PlacedRow(containerPath.rowPath(key, config.rowPathSuffix), position)
+                    listed +=
+                        Structure.PlacedRow(
+                            containerPath.rowPath(key, config.rowPathSuffix),
+                            position,
+                        )
             }
             inserted = sequence
             return listed
@@ -307,7 +311,7 @@ internal class FetchedContainers<T : Any>(
                     is ContainerKeys.Rows -> result.versions
                     is ContainerKeys.Empty -> {
                         structure.open(emptyList())
-                        structure.show(Notice(result.message, result.status))
+                        structure.show(Structure.Notice(result.message, result.status))
                         // The changes cannot show which Rows the source left out.
                         awaitCancellation()
                     }

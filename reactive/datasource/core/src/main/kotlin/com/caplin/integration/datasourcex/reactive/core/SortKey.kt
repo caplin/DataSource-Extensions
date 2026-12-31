@@ -1,12 +1,5 @@
 package com.caplin.integration.datasourcex.reactive.core
 
-import com.caplin.integration.datasourcex.reactive.api.Sort
-
-/** The keys of an order, most significant key first. */
-internal class SortOrder(val sorts: List<Sort>) {
-    val fields = sorts.map { Field(it.field) }
-}
-
 /**
  * The position of a Row in a structure. [sequence] is the position of the Row in the Container. It
  * is different for each Row, and decides the order when the sorts do not.

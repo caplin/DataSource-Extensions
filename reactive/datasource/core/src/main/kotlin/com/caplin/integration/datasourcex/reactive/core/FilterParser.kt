@@ -2,89 +2,11 @@ package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.integration.datasourcex.reactive.api.Comparison
 import com.caplin.integration.datasourcex.reactive.api.Comparison.Operator
-import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.Filter
-import com.caplin.integration.datasourcex.reactive.api.Sort
-import com.caplin.integration.datasourcex.util.PathAndQuery
-import java.net.URLDecoder
 import java.util.regex.Pattern
 
-/** A request for the structure of the Container at [path]. */
-internal class StructureRequest(
-    val path: ContainerPath,
-    val filter: Filter,
-    val sorts: List<Sort>,
-) {
-    fun toQuery(limit: Int?, fieldTypes: Map<String, FieldType>): ContainerQuery {
-        val fields = ContainerQuery(filter, sorts, limit, emptyMap()).fields
-        return ContainerQuery(filter, sorts, limit, fieldTypes.filterKeys(fields::contains))
-    }
-
-    override fun toString() = "$path filtered by $filter and sorted by $sorts"
-
-    companion object {
-        private const val FILTER = "filter"
-        private const val SORT = "sort"
-        private val REQUEST_TYPES =
-            listOf(FieldType.TEXT, FieldType.NUMBER).associateBy(FieldType::name)
-
-        /** Returns whether [path] has a filter or a sort. */
-        fun isRefined(path: PathAndQuery): Boolean =
-            queryOf(path).any { nameOf(it) == FILTER || nameOf(it) == SORT }
-
-        /** @throws IllegalArgumentException when the filter or the sort is not valid. */
-        fun parse(
-            path: PathAndQuery,
-            fieldTypes: Map<String, FieldType>,
-            defaultOrder: List<Sort>,
-        ): StructureRequest {
-            val (refinement, others) =
-                queryOf(path).partition { nameOf(it) == FILTER || nameOf(it) == SORT }
-            fun valueOf(name: String) =
-                refinement
-                    .lastOrNull { nameOf(it) == name }
-                    ?.let { URLDecoder.decode(it.substringAfter('=', ""), Charsets.UTF_8) }
-                    .orEmpty()
-            val sorts =
-                valueOf(SORT).split(',').filter(String::isNotEmpty).map {
-                    parseSort(it, fieldTypes)
-                }
-            return StructureRequest(
-                ContainerPath(
-                    PathAndQuery(
-                        "${path.path}" +
-                            if (others.isEmpty()) "" else others.joinToString("&", prefix = "?"),
-                    ),
-                ),
-                FilterParser(fieldTypes).parse(valueOf(FILTER)),
-                sorts + defaultOrder.filter { order -> sorts.none { it.field == order.field } },
-            )
-        }
-
-        private fun queryOf(path: PathAndQuery) = path.query.split('&').filter(String::isNotEmpty)
-
-        private fun nameOf(parameter: String) =
-            URLDecoder.decode(parameter.substringBefore('='), Charsets.UTF_8)
-
-        private fun parseSort(sort: String, fieldTypes: Map<String, FieldType>): Sort {
-            val parts = sort.split(':')
-            require(parts.size == 3) { "\"$sort\" is not a sort" }
-            val field = decodeField(parts[0])
-            val type =
-                fieldTypes[field]?.takeIf { it.isDeclared }
-                    ?: requireNotNull(REQUEST_TYPES[parts[1]]) {
-                        "\"${parts[1]}\" is not a sort type, and $field has no declared type"
-                    }
-            require(parts[2] == "ascending" || parts[2] == "descending") {
-                "\"${parts[2]}\" is not a sort order"
-            }
-            return Sort(field, type, isDescending = parts[2] == "descending")
-        }
-    }
-}
-
-private class FilterParser(private val fieldTypes: Map<String, FieldType>) {
+internal class FilterParser(private val fieldTypes: Map<String, FieldType>) {
     private companion object {
         val FILTER_TYPES = setOf("text", "number")
         val TERM = Regex("([^=!><~#()&|]+)(>=|>|<=|<|!==|!=|==|=|~|#|!)([^=!><~#()&|]*)")
@@ -196,7 +118,7 @@ private fun decode(encoded: String): String =
         char.toString()
     }
 
-private fun decodeField(encoded: String): String =
+internal fun decodeField(encoded: String): String =
     decode(encoded).also {
         val _ = Field(it)
     }

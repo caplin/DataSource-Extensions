@@ -4,18 +4,13 @@ import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
 import com.caplin.integration.datasourcex.util.LogField
-import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
 import io.github.oshai.kotlinlogging.KotlinLogging
-import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.withLock
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,7 +23,6 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.transformWhile
-import kotlinx.coroutines.job
 import kotlinx.coroutines.time.withTimeoutOrNull
 
 /** The Rows of a Cached Container. All its structures share the Rows. */
@@ -52,7 +46,7 @@ internal class Container<T : Any>(
         class Content<T>(
             val rows: PersistentMap<RowPath, Row<T>>,
             val changed: Set<RowPath>,
-            val notice: Notice? = null,
+            val notice: Structure.Notice? = null,
         ) : ContainerState<T>
 
         class Completed(val failure: Throwable? = null) : ContainerState<Nothing>
@@ -66,7 +60,7 @@ internal class Container<T : Any>(
         emit(ContainerState.Initialising)
         var rows = persistentMapOf<RowPath, Row<T>>()
         var inserted = 0L
-        var notice: Notice? = null
+        var notice: Structure.Notice? = null
 
         flowWithPath(containerPath.pathAndQuery) { supplier(containerPath) }
             .onStart { emit(ContainerEvent.Bulk(emptyList())) }
@@ -108,7 +102,7 @@ internal class Container<T : Any>(
                                 changed += mutableRows.keys
                                 mutableRows.clear()
                                 removed.clear()
-                                notice = Notice(event.message, event.status)
+                                notice = Structure.Notice(event.message, event.status)
                             }
                         }
                     }
@@ -160,7 +154,9 @@ internal class Container<T : Any>(
             }
             isLimited = content.rows.isNotEmpty()
             val rows =
-                content.rows.keys.mapNotNull { path -> place(path)?.let { PlacedRow(path, it) } }
+                content.rows.keys.mapNotNull { path ->
+                    place(path)?.let { Structure.PlacedRow(path, it) }
+                }
             val limit = config.limit()
             val listed = if (limit == null) rows else rows.sortedBy { it.position }.take(limit)
             if (isOpen) structure.update(listed.associate { it.path to it.position })
@@ -191,58 +187,5 @@ internal class Container<T : Any>(
                 contents(isRow = true).mapNotNull { content -> content.rows[rowPath] }.first()
             }
         row?.let { emitAll(it.value) }
-    }
-}
-
-/** The Cached Containers that have a structure in use. */
-internal class Containers<T : Any>(
-    private val scope: CoroutineScope,
-    private val config: ActiveContainerConfig,
-    private val supplier: suspend (ContainerPath) -> Flow<ContainerEvent<T>>,
-    private val readerOf: (T) -> FieldReader,
-) {
-    private class Shared<T : Any>(val container: Container<T>) {
-        var structures = 0
-    }
-
-    private val lock = ReentrantLock()
-    private val shared = hashMapOf<ContainerPath, Shared<T>>()
-
-    operator fun get(path: ContainerPath): Container<T>? = lock.withLock { shared[path]?.container }
-
-    suspend fun serve(path: PathAndQuery, structure: Structure) {
-        val view = config.viewOf(path)
-        val containerPath = view.request.path
-        val container = acquire(containerPath)
-        try {
-            container.container.serve(view, structure)
-        } finally {
-            release(containerPath, container)
-        }
-    }
-
-    private fun acquire(path: ContainerPath): Shared<T> = lock.withLock {
-        shared
-            .getOrPut(path) {
-                val job = SupervisorJob(scope.coroutineContext.job)
-                Shared(
-                    Container(
-                        path,
-                        config,
-                        supplier,
-                        readerOf,
-                        CoroutineScope(scope.coroutineContext + job),
-                    ),
-                )
-            }
-            .also { it.structures++ }
-    }
-
-    private fun release(path: ContainerPath, container: Shared<T>) {
-        lock.withLock {
-            if (--container.structures > 0) return
-            val _ = shared.remove(path, container)
-        }
-        container.container.scope.cancel()
     }
 }

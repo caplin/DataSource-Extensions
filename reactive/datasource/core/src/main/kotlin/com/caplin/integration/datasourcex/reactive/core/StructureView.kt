@@ -17,9 +17,6 @@ internal class StructureView(val request: StructureRequest) {
         if (matcher.matches(row)) SortKey(order, row, sequence) else null
 }
 
-internal class InvalidRefinementException(cause: IllegalArgumentException) :
-    RuntimeException(cause.message, cause)
-
 /** Returns the view that [path] requests. */
 internal fun ContainerConfig.viewOf(path: PathAndQuery): StructureView {
     val refinement = refinement?.takeIf { StructureRequest.isRefined(path) }
