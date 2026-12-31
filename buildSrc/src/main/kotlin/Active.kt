@@ -151,21 +151,7 @@ object Active : FunctionProvider {
                 byPatternFunction,
                 byPathFunction,
                 byPathValueFunction,
-            ) +
-                if (configClassName.simpleName == "Mapping") emptyList()
-                else
-                    fetchedFunctions(
-                        binderProperty,
-                        adapterProperty,
-                        ClassName(apiPackageName, "FetchedConfig", configClassName.simpleName),
-                        MemberName(
-                            binderClassName,
-                            "bindFetchedActive${configClassName.simpleName}",
-                        ),
-                        parameterTypeName,
-                        publisherType,
-                        isContainer = false,
-                    ),
+            ),
         )
     }
 

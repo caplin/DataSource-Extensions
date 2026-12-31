@@ -56,9 +56,9 @@ class FetchedPublisherTest :
 
         fun request(fetch: Flow<Versioned<Map<String, String>>>) {
             Bind.using(dataSource) {
-                active {
+                fetched {
                     record {
-                        fetchedPattern(
+                        pattern(
                             "/TRADE/{id}",
                             fetch = { fetch.asPublisher() },
                             changes = {

@@ -51,9 +51,9 @@ class FetchedContainerTest :
             fetch: suspend (String) -> Versioned<Map<String, String>>? = { table[it] },
         ) =
             liberators.dataSource.bind(backgroundScope) {
-                activeContainer {
+                fetchedContainer {
                     record {
-                        fetchedPattern(
+                        pattern(
                             "/TRADES/{book}",
                             keys = { keys() },
                             fetch = { key ->

@@ -32,9 +32,9 @@ class Samples {
         val trade = scope.batching(load = trades::load)
         dataSource.bind {
             to("trades") {
-                activeContainer {
+                fetchedContainer {
                     record {
-                        fetchedPattern(
+                        pattern(
                             pattern = "/trades/{book}",
                             keys = { trades.versions(pathVariables.getValue("book")) },
                             fetch = { id -> trade(id) },
@@ -58,9 +58,9 @@ class Samples {
     fun refined(dataSource: DataSource, trades: FilteredTradeRepository) {
         dataSource.bind {
             to("trades") {
-                activeContainer {
+                fetchedContainer {
                     record {
-                        fetchedPattern(
+                        pattern(
                             pattern = "/trades/{book}",
                             configure = {
                                 limit = { 500 }

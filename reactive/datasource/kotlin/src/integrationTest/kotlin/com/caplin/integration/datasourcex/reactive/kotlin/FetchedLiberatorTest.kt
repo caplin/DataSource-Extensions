@@ -129,16 +129,16 @@ class FetchedLiberatorTest :
 
         dataSource.bind {
             to(SERVICE, { discardTimeout = Duration.ofSeconds(1) }) {
-                active {
+                fetched {
                     json {
-                        fetchedPattern(
+                        pattern(
                             "/JSON/{id}",
                             fetch = { source(pathVariables.getValue("id")).fetch() },
                             changes = { source(pathVariables.getValue("id")).changes },
                         )
                     }
                     record {
-                        fetchedPattern(
+                        pattern(
                             "/RECORD/{id}",
                             fetch = { source(pathVariables.getValue("id")).fetch() },
                             changes = { source(pathVariables.getValue("id")).changes },
@@ -146,8 +146,13 @@ class FetchedLiberatorTest :
                     }
                 }
                 activeContainer {
+                    record {
+                        pattern("/CACHEDBOOK/{id}", { refine {} }) { cachedRows }
+                    }
+                }
+                fetchedContainer {
                     json {
-                        fetchedPattern(
+                        pattern(
                             "/JSONBOOK/{id}",
                             keys = { table(pathVariables.getValue("id")).keys() },
                             fetch = { key ->
@@ -157,8 +162,7 @@ class FetchedLiberatorTest :
                         )
                     }
                     record {
-                        pattern("/CACHEDBOOK/{id}", { refine {} }) { cachedRows }
-                        fetchedPattern(
+                        pattern(
                             "/BOOK/{id}",
                             keys = { table(pathVariables.getValue("id")).keys() },
                             fetch = { key ->

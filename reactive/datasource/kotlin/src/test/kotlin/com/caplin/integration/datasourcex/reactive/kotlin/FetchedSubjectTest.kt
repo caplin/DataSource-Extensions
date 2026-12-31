@@ -57,9 +57,9 @@ class FetchedSubjectTest :
             fetch: suspend () -> Versioned<Fields>?,
         ) =
             liberators.dataSource.bind(backgroundScope) {
-                active {
+                fetched {
                     record {
-                        fetchedPattern(
+                        pattern(
                             "/TRADE/{id}",
                             fetch = { fetch() },
                             changes = { changes },
@@ -280,9 +280,9 @@ class FetchedSubjectTest :
 
         test("a JSON value is sent whole") {
             liberators.dataSource.bind(backgroundScope) {
-                active {
+                fetched {
                     json {
-                        fetchedPattern(
+                        pattern(
                             "/TRADE/{id}",
                             fetch = {
                                 Versioned(mapOf("id" to pathVariables.getValue("id")), 1)

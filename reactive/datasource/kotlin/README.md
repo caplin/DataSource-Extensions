@@ -11,7 +11,7 @@ Provides an API for binding Kotlin Coroutines, i.e. [suspending functions](https
 
 By default, an active binding keeps the latest value of each requested subject, and sends it to a peer that requests the
 subject later. An active container also keeps the latest value of every row. When a database holds the same data, use
-`fetchedPattern` in place of `pattern`. The binding then keeps only the version of each value, and reads the value again
+the `fetched` or `fetchedContainer` block in place of `active` or `activeContainer`. The binding then keeps only the version of each value, and reads the value again
 for each late peer.
 
 @sample samples.Samples.fetched

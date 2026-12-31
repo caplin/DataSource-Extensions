@@ -3,6 +3,8 @@ public final class com/caplin/integration/datasourcex/reactive/kotlin/Bind {
 	public final fun activeContainer (Lkotlin/jvm/functions/Function1;)V
 	public final fun broadcast (Lkotlin/jvm/functions/Function1;)V
 	public final fun channel (Lkotlin/jvm/functions/Function1;)V
+	public final fun fetched (Lkotlin/jvm/functions/Function1;)V
+	public final fun fetchedContainer (Lkotlin/jvm/functions/Function1;)V
 	public final fun getContext ()Lcom/caplin/integration/datasourcex/reactive/api/BindContext;
 	public final fun to (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun to$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/Bind;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
@@ -25,16 +27,6 @@ public final class com/caplin/integration/datasourcex/reactive/kotlin/BindActive
 }
 
 public final class com/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerJson {
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun fetchedNamespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
-	public static synthetic fun fetchedNamespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
-	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function2;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
@@ -50,16 +42,6 @@ public final class com/caplin/integration/datasourcex/reactive/kotlin/BindActive
 }
 
 public final class com/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerRecord {
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun fetchedNamespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
-	public static synthetic fun fetchedNamespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
-	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function2;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveContainerRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
@@ -75,16 +57,6 @@ public final class com/caplin/integration/datasourcex/reactive/kotlin/BindActive
 }
 
 public final class com/caplin/integration/datasourcex/reactive/kotlin/BindActiveJson {
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun fetchedNamespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
-	public static synthetic fun fetchedNamespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
-	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function2;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
@@ -115,16 +87,6 @@ public final class com/caplin/integration/datasourcex/reactive/kotlin/BindActive
 }
 
 public final class com/caplin/integration/datasourcex/reactive/kotlin/BindActiveRecord {
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun fetchedNamespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun fetchedNamespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
-	public static synthetic fun fetchedNamespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun fetchedPattern (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
-	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function2;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindActiveRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
@@ -201,7 +163,74 @@ public final class com/caplin/integration/datasourcex/reactive/kotlin/BindChanne
 	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindChannelRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 }
 
+public final class com/caplin/integration/datasourcex/reactive/kotlin/BindFetched {
+	public final fun json (Ljava/util/function/Consumer;)V
+	public final synthetic fun json (Lkotlin/jvm/functions/Function1;)V
+	public final fun record (Ljava/util/function/Consumer;)V
+	public final synthetic fun record (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class com/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainer {
+	public final fun json (Ljava/util/function/Consumer;)V
+	public final synthetic fun json (Lkotlin/jvm/functions/Function1;)V
+	public final fun record (Ljava/util/function/Consumer;)V
+	public final synthetic fun record (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class com/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainerJson {
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainerJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainerJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
+	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
+	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public final fun pattern (Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainerJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainerJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
+}
+
+public final class com/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainerRecord {
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainerRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainerRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
+	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
+	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public final fun pattern (Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainerRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedContainerRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
+}
+
+public final class com/caplin/integration/datasourcex/reactive/kotlin/BindFetchedJson {
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
+	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
+	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public final fun pattern (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
+}
+
+public final class com/caplin/integration/datasourcex/reactive/kotlin/BindFetchedRecord {
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
+	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;)V
+	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public final fun pattern (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
+	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/kotlin/BindFetchedRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lkotlin/jvm/functions/Function2;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
+}
+
 public final class com/caplin/integration/datasourcex/reactive/kotlin/BindKt {
-	public static final fun bind (Lcom/caplin/datasource/DataSource;Lkotlin/jvm/functions/Function1;)V
+	public static final fun bind (Lcom/caplin/datasource/DataSource;ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun bind$default (Lcom/caplin/datasource/DataSource;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 

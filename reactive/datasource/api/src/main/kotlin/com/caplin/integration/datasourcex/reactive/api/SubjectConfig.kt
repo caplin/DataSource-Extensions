@@ -18,10 +18,4 @@ sealed class SubjectConfig {
      * to contain special characters - especially the `/` path separator.
      */
     var objectMappings: Map<String, ObjectMappingToken>? = null
-
-    /**
-     * Whether the path variables that [objectMappings] fills with a username are URL-decoded. The
-     * default is `false`, because the Liberator does not encode a username.
-     */
-    var decodeUsernameObjectMappings: Boolean = false
 }

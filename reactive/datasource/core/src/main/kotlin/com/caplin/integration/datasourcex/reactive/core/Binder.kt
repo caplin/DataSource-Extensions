@@ -81,9 +81,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.whileSelect
 
 class Binder
-private constructor(val dataSource: ScopedDataSource, private val serviceInfo: ServiceInfo?) {
+private constructor(
+    val dataSource: ScopedDataSource,
+    private val decodeUsernameObjectMappings: Boolean,
+    private val serviceInfo: ServiceInfo?,
+) {
 
-    constructor(dataSource: ScopedDataSource) : this(dataSource, null)
+    constructor(
+        dataSource: ScopedDataSource,
+        decodeUsernameObjectMappings: Boolean = false,
+    ) : this(dataSource, decodeUsernameObjectMappings, null)
 
     private companion object {
         private val logger = KotlinLogging.logger {}
@@ -92,13 +99,13 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
     /**
      * Returns a copy of this namespace that does not decode the path variables that Liberator fills
-     * with a username, unless [SubjectConfig.decodeUsernameObjectMappings] is `true`.
+     * with a username, unless [decodeUsernameObjectMappings] is `true`.
      */
     private fun AntPatternNamespace.withUsernameDecoding(
         config: SubjectConfig,
     ): AntPatternNamespace {
         val usernames = config.objectMappings.orEmpty().filterValues(ObjectMappingToken::isUsername)
-        return if (config.decodeUsernameObjectMappings || usernames.isEmpty()) this
+        return if (decodeUsernameObjectMappings || usernames.isEmpty()) this
         else copy(rawPathVariables = rawPathVariables + usernames.keys)
     }
 
@@ -132,7 +139,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 "is currently being configured."
         }
         val serviceInfo = ServiceInfo(Service.named(serviceConfig.name), serviceConfig)
-        block(Binder(dataSource, serviceInfo))
+        block(Binder(dataSource, decodeUsernameObjectMappings, serviceInfo))
         serviceInfo.finalise(dataSource)
     }
 

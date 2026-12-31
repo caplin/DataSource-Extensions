@@ -201,21 +201,30 @@ class RefinedLiberatorTest :
                         pattern("/CACHED/TYPED/{id}", { typed() }) {
                             events(pathVariables.getValue("id"))
                         }
-                        fetchedPattern(
+                    }
+                    json {
+                        pattern("/CACHED/JSON/{id}", { refined() }) {
+                            events(pathVariables.getValue("id"))
+                        }
+                    }
+                }
+                fetchedContainer {
+                    record {
+                        pattern(
                             "/FETCHED/{id}",
                             { refined() },
                             keys = { keys(pathVariables.getValue("id"), it) },
                             fetch = { table(pathVariables.getValue("id")).snapshot()[it] },
                             changes = { table(pathVariables.getValue("id")).changes },
                         )
-                        fetchedPattern(
+                        pattern(
                             "/FETCHED/USER/{user}/BOOK",
                             { byUser() },
                             keys = { keys(pathVariables.getValue("user"), it) },
                             fetch = { table(pathVariables.getValue("user")).snapshot()[it] },
                             changes = { table(pathVariables.getValue("user")).changes },
                         )
-                        fetchedPattern(
+                        pattern(
                             "/FETCHED/TYPED/{id}",
                             { typed() },
                             keys = { keys(pathVariables.getValue("id"), it) },
@@ -224,10 +233,7 @@ class RefinedLiberatorTest :
                         )
                     }
                     json {
-                        pattern("/CACHED/JSON/{id}", { refined() }) {
-                            events(pathVariables.getValue("id"))
-                        }
-                        fetchedPattern(
+                        pattern(
                             "/FETCHED/JSON/{id}",
                             { refined() },
                             keys = { keys(pathVariables.getValue("id"), it) },

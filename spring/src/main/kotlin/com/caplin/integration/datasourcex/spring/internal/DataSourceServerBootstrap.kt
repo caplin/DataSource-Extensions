@@ -4,7 +4,6 @@ import com.caplin.datasource.Service
 import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig.Companion.ITEMS_SUFFIX_DEFAULT
 import com.caplin.integration.datasourcex.reactive.api.RecordType
 import com.caplin.integration.datasourcex.reactive.api.Request
-import com.caplin.integration.datasourcex.reactive.api.SubjectConfig
 import com.caplin.integration.datasourcex.reactive.kotlin.Bind
 import com.caplin.integration.datasourcex.reactive.kotlin.bind
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
@@ -80,7 +79,7 @@ internal class DataSourceServerBootstrap(
                 .getOrPut(endpoint.serviceName) { createService(endpoint) }
                 .addNamespaces(endpoint)
         }
-        dataSource.bind { endpoints.forEach { bindEndpoint(it) } }
+        dataSource.bind(decodeUsernameObjectMappings) { endpoints.forEach { bindEndpoint(it) } }
 
         services.values.forEach(dataSource::createService)
 
@@ -202,11 +201,6 @@ internal class DataSourceServerBootstrap(
         }
     }
 
-    private fun SubjectConfig.mapObjects(endpoint: Endpoint) {
-        objectMappings = endpoint.objectMappings
-        decodeUsernameObjectMappings = this@DataSourceServerBootstrap.decodeUsernameObjectMappings
-    }
-
     /**
      * Returns the endpoints with the most specific pattern first. DataSource gives each request to
      * the first publisher whose namespace matches the subject. Streams and channels are both
@@ -311,7 +305,7 @@ internal class DataSourceServerBootstrap(
                     payloadType,
                     {
                         channelType = requestType.channelType
-                        mapObjects(endpoint)
+                        objectMappings = endpoint.objectMappings
                     },
                 ) {
                     endpoint.respond(path, pathVariables, receive)
@@ -323,7 +317,7 @@ internal class DataSourceServerBootstrap(
                     endpoint.pattern,
                     {
                         channelType = requestType.channelType
-                        mapObjects(endpoint)
+                        objectMappings = endpoint.objectMappings
                         recordType = getRecordType(requestType.type)
                     },
                 ) {
@@ -336,14 +330,14 @@ internal class DataSourceServerBootstrap(
         when (val type = endpoint.requestType.type) {
             MAPPING ->
                 mapping {
-                    pattern(endpoint.pattern, { mapObjects(endpoint) }) {
+                    pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
                         endpoint.respond(path, pathVariables).cast()
                     }
                 }
 
             JSON ->
                 json {
-                    pattern(endpoint.pattern, { mapObjects(endpoint) }) {
+                    pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
                         endpoint.respond(path, pathVariables)
                     }
                 }
@@ -354,7 +348,7 @@ internal class DataSourceServerBootstrap(
                     pattern(
                         endpoint.pattern,
                         {
-                            mapObjects(endpoint)
+                            objectMappings = endpoint.objectMappings
                             recordType = getRecordType(type)
                         },
                     ) {
@@ -368,7 +362,7 @@ internal class DataSourceServerBootstrap(
         val type = endpoint.requestType.type
         if (type == JSON)
             json {
-                pattern(endpoint.pattern, { mapObjects(endpoint) }) {
+                pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
                     endpoint.respond(path, pathVariables).cast()
                 }
             }
@@ -377,7 +371,7 @@ internal class DataSourceServerBootstrap(
                 pattern(
                     endpoint.pattern,
                     {
-                        mapObjects(endpoint)
+                        objectMappings = endpoint.objectMappings
                         rowRecordType = getRecordType(type)
                     },
                 ) {
@@ -386,20 +380,20 @@ internal class DataSourceServerBootstrap(
             }
     }
 
-    private fun Bind.bindFetched(endpoint: Endpoint) = active {
+    private fun Bind.bindFetched(endpoint: Endpoint) = fetched {
         val type = endpoint.requestType.type
         if (type == JSON)
             json {
-                fetchedPattern(endpoint.pattern, { mapObjects(endpoint) }) {
+                pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
                     endpoint.source(this)
                 }
             }
         else
             record {
-                fetchedPattern(
+                pattern(
                     endpoint.pattern,
                     {
-                        mapObjects(endpoint)
+                        objectMappings = endpoint.objectMappings
                         recordType = getRecordType(type)
                     },
                 ) {
@@ -408,20 +402,20 @@ internal class DataSourceServerBootstrap(
             }
     }
 
-    private fun Bind.bindFetchedContainer(endpoint: Endpoint) = activeContainer {
+    private fun Bind.bindFetchedContainer(endpoint: Endpoint) = fetchedContainer {
         val type = endpoint.requestType.type
         if (type == JSON)
             json {
-                fetchedPattern(endpoint.pattern, { mapObjects(endpoint) }) {
+                pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
                     endpoint.source(this)
                 }
             }
         else
             record {
-                fetchedPattern(
+                pattern(
                     endpoint.pattern,
                     {
-                        mapObjects(endpoint)
+                        objectMappings = endpoint.objectMappings
                         rowRecordType = getRecordType(type)
                     },
                 ) {

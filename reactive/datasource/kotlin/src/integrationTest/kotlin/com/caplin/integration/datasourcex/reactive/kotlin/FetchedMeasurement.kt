@@ -90,7 +90,11 @@ class FetchedMeasurement :
                                     awaitCancellation()
                                 }
                             }
-                            fetchedPattern(
+                        }
+                    }
+                    fetchedContainer {
+                        json {
+                            pattern(
                                 "/FETCHED/{id}",
                                 keys = { (0 until ROWS).associate { "$it" to RowVersion(1) } },
                                 fetch = { key -> fetchRow(key) },

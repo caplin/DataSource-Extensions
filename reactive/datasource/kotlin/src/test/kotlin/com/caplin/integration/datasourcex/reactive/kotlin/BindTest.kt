@@ -747,17 +747,16 @@ class BindTest :
             }
         }
 
-        test("each binding decides whether to decode a username") {
+        test("each bind call decides whether to decode a username") {
             val captured = mutableListOf<Request>()
-            dataSource.bind(scope = backgroundScope) {
-                active {
-                    json {
-                        listOf("RAW" to false, "DECODED" to true).forEach { (name, isDecoded) ->
+            listOf("RAW" to false, "DECODED" to true).forEach { (name, isDecoded) ->
+                dataSource.bind(backgroundScope, decodeUsernameObjectMappings = isDecoded) {
+                    active {
+                        json {
                             pattern(
                                 "/$name/{username}/{productPair}",
                                 {
                                     objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
-                                    decodeUsernameObjectMappings = isDecoded
                                 },
                             ) {
                                 captured += this

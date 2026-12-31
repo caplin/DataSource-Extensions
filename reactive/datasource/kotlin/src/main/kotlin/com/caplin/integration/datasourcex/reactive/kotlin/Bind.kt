@@ -12,14 +12,23 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.Flow
 
-/** DSL entrypoint for binding [Flow] publishers to [DataSource] endpoints. */
+/**
+ * DSL entrypoint for binding [Flow] publishers to [DataSource] endpoints.
+ *
+ * @param decodeUsernameObjectMappings whether the bindings URL-decode the path variables that
+ *   Liberator fills with a username (`%u` or `%U`). Liberator does not encode a username.
+ */
 @OptIn(DelicateCoroutinesApi::class)
-fun DataSource.bind(bind: Bind.() -> Unit) {
-    bind(GlobalScope, bind)
+fun DataSource.bind(decodeUsernameObjectMappings: Boolean = false, bind: Bind.() -> Unit) {
+    bind(GlobalScope, decodeUsernameObjectMappings, bind)
 }
 
-internal fun DataSource.bind(scope: CoroutineScope, bind: Bind.() -> Unit) {
-    Bind(Binder(ScopedDataSource(this, scope))).also(bind)
+internal fun DataSource.bind(
+    scope: CoroutineScope,
+    decodeUsernameObjectMappings: Boolean = false,
+    bind: Bind.() -> Unit,
+) {
+    Bind(Binder(ScopedDataSource(this, scope), decodeUsernameObjectMappings)).also(bind)
 }
 
 @BindMarker
@@ -73,6 +82,26 @@ class Bind internal constructor(private val binder: Binder) {
      */
     fun activeContainer(activeContainer: BindActiveContainer.() -> Unit) {
         BindActiveContainer(binder, Adapter).also(activeContainer)
+    }
+
+    /**
+     * Configure bindings for subjects that are fetched again for each late peer.
+     *
+     * This should be used for data that the source can read again, such as the data of a database.
+     * The binding serves on demand. It keeps the version of each value, and discards the value.
+     */
+    fun fetched(fetched: BindFetched.() -> Unit) {
+        BindFetched(binder, Adapter).also(fetched)
+    }
+
+    /**
+     * Configure bindings for containers that are fetched again for each late peer.
+     *
+     * This should be used for data that the source can read again, such as the data of a database.
+     * The binding serves on demand. It keeps the version of each value, and discards the value.
+     */
+    fun fetchedContainer(fetchedContainer: BindFetchedContainer.() -> Unit) {
+        BindFetchedContainer(binder, Adapter).also(fetchedContainer)
     }
 
     /**

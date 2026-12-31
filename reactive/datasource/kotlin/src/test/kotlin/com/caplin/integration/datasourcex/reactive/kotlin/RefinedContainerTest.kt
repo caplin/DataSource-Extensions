@@ -90,9 +90,9 @@ class RefinedContainerTest :
                 "Fetched" to
                     { configure ->
                         liberators.dataSource.bind(backgroundScope) {
-                            activeContainer {
+                            fetchedContainer {
                                 record {
-                                    fetchedPattern(
+                                    pattern(
                                         "/TRADES/{book}",
                                         { configure() },
                                         keys = { query ->

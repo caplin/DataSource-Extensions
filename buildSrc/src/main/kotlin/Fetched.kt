@@ -11,15 +11,38 @@ import com.squareup.kotlinpoet.STRING
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.WildcardTypeName
 
+/** Serves on demand, as [Active] and [ActiveContainer] do, but keeps only the versions of the values. */
+internal class Fetched(private val isContainer: Boolean) : FunctionProvider {
+    override fun invoke(
+        binderProperty: PropertySpec,
+        adapterProperty: PropertySpec,
+        configClassName: ClassName,
+        parameterClassName: ClassName,
+        parameterTypeName: TypeName,
+        publisherType: PublisherType,
+    ): Functions {
+        val kind = if (isContainer) "ActiveContainer" else "Active"
+        return Functions(
+            fetchedFunctions(
+                binderProperty,
+                adapterProperty,
+                configClassName,
+                MemberName(binderClassName, "bindFetched$kind${configClassName.simpleName}"),
+                parameterTypeName,
+                publisherType,
+                isContainer,
+            ),
+        )
+    }
+}
+
 /**
- * The `fetchedNamespace` and `fetchedPattern` functions of an Active binding or an Active
- * container. Their names differ from `namespace` and `pattern`, because an overload of `pattern` that takes several
- * functions would make the calls of Java users ambiguous.
+ * The functions of a Fetched binding or a Fetched container.
  *
  * The Kotlin API reads with suspending functions. The other APIs read with a publisher, which
  * supports cancellation.
  */
-internal fun fetchedFunctions(
+private fun fetchedFunctions(
     binderProperty: PropertySpec,
     adapterProperty: PropertySpec,
     configClassName: ClassName,
@@ -174,7 +197,7 @@ internal fun fetchedFunctions(
     }
 
     val byNamespace =
-        FunSpec.builder("fetchedNamespace")
+        FunSpec.builder("namespace")
             .addKdocOfSource()
             .addAnnotation(JvmOverloads::class)
             .addParameter(antNamespaceParameter)
@@ -186,7 +209,7 @@ internal fun fetchedFunctions(
             .build()
 
     val byPattern =
-        FunSpec.builder("fetchedPattern")
+        FunSpec.builder("pattern")
             .addKdocOfSource()
             .addAnnotation(JvmOverloads::class)
             .addParameter(patternParameter)
@@ -232,7 +255,7 @@ internal fun fetchedFunctions(
     }
 
     val bySourceNamespace =
-        FunSpec.builder("fetchedNamespace")
+        FunSpec.builder("namespace")
             .addKdocOfRequestSource()
             .addParameter(antNamespaceParameter)
             .addParameter(configureParameter)
@@ -248,7 +271,7 @@ internal fun fetchedFunctions(
             .build()
 
     val bySourcePattern =
-        FunSpec.builder("fetchedPattern")
+        FunSpec.builder("pattern")
             .addKdocOfRequestSource()
             .addParameter(patternParameter)
             .addParameter(configureParameter)

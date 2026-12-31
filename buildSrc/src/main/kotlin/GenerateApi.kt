@@ -88,6 +88,20 @@ private val activeContainerPublishType =
         functionProvider = ActiveContainer,
     )
 
+private val fetchedPublishType =
+    PublishType(
+        name = "Fetched",
+        messageTypes = listOf(jsonMessageType, recordMessageType),
+        functionProvider = Fetched(isContainer = false),
+    )
+
+private val fetchedContainerPublishType =
+    PublishType(
+        name = "FetchedContainer",
+        messageTypes = listOf(jsonMessageType, recordMessageType),
+        functionProvider = Fetched(isContainer = true),
+    )
+
 private val channelPublishType =
     PublishType(
         name = "Channel",
@@ -122,6 +136,8 @@ abstract class GenerateApi : DefaultTask() {
         arrayOf(
                 activePublishType,
                 activeContainerPublishType,
+                fetchedPublishType,
+                fetchedContainerPublishType,
                 channelPublishType,
                 broadcastPublishType,
             )

@@ -471,9 +471,7 @@ public final class com/caplin/integration/datasourcex/reactive/api/Sort {
 }
 
 public abstract class com/caplin/integration/datasourcex/reactive/api/SubjectConfig {
-	public final fun getDecodeUsernameObjectMappings ()Z
 	public final fun getObjectMappings ()Ljava/util/Map;
-	public final fun setDecodeUsernameObjectMappings (Z)V
 	public final fun setObjectMappings (Ljava/util/Map;)V
 }
 

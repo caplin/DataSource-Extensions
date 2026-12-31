@@ -31,8 +31,8 @@ objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
 
 The `IngressToken` constants of the Spring starter do not change.
 
-`DataSourceSettings` is removed. Set `decodeUsernameObjectMappings` in the configuration of each binding. The Spring
-property `caplin.datasource.decode-username-object-mappings` does not change.
+`DataSourceSettings` is removed. Give `decodeUsernameObjectMappings` to `bind` or `Bind.using`. The Spring property
+`caplin.datasource.decode-username-object-mappings` does not change.
 
 ### Requests
 

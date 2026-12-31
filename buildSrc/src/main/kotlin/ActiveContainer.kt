@@ -148,19 +148,7 @@ object ActiveContainer : FunctionProvider {
                 byPatternFunction,
                 byPathFunction,
                 byPathValueFunction,
-            ) +
-                fetchedFunctions(
-                    binderProperty,
-                    adapterProperty,
-                    ClassName(apiPackageName, "FetchedContainerConfig", configClassName.simpleName),
-                    MemberName(
-                        binderClassName,
-                        "bindFetchedActiveContainer${configClassName.simpleName}",
-                    ),
-                    parameterTypeName,
-                    publisherType,
-                    isContainer = true,
-                ),
+            ),
         )
     }
 }
