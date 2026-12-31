@@ -8,6 +8,7 @@ import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.reactive.api.Fetched
+import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.getLogger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -24,14 +25,14 @@ import kotlinx.coroutines.launch
 /** Serves the Subjects of a Fetched binding, each from the source that [supplier] returns. */
 internal class FetchedDataProvider<T : Any>(
     private val scope: CoroutineScope,
-    private val supplier: suspend (path: String) -> Fetched<T>,
-    private val createImage: MessageFactory.(path: String, value: T) -> Message,
+    private val supplier: suspend (path: ExactPath) -> Fetched<T>,
+    private val createImage: MessageFactory.(path: ExactPath, value: T) -> Message,
 ) : DataProvider {
 
     private class Entry<T : Any>(val subject: FetchedSubject<T>, var job: Job? = null)
 
     private val lock = ReentrantLock()
-    private val entries = hashMapOf<String, Entry<T>>()
+    private val entries = hashMapOf<ExactPath, Entry<T>>()
     private lateinit var publisher: Publisher
 
     override fun setPublisher(publisher: Publisher) {
@@ -39,14 +40,14 @@ internal class FetchedDataProvider<T : Any>(
     }
 
     override fun onRequest(requestEvent: RequestEvent) {
-        val path = requestEvent.subject
+        val path = ExactPath(requestEvent.subject)
         lock.withLock {
             entries.getOrPut(path) { open(path) }.subject.onRequest(requestEvent.peer)
         }
     }
 
     override fun onDiscard(discardEvent: DiscardEvent) {
-        val path = discardEvent.subject
+        val path = ExactPath(discardEvent.subject)
         lock.withLock {
             val entry = entries[path] ?: return
             if (entry.subject.onDiscard(discardEvent.peer)) {
@@ -56,7 +57,7 @@ internal class FetchedDataProvider<T : Any>(
         }
     }
 
-    private fun open(path: String): Entry<T> {
+    private fun open(path: ExactPath): Entry<T> {
         lateinit var entry: Entry<T>
         val outlet =
             PublisherOutlet(publisher, path, createImage) {
@@ -73,7 +74,7 @@ internal class FetchedDataProvider<T : Any>(
         job?.cancel()
     }
 
-    private suspend fun collectChanges(path: String, subject: FetchedSubject<T>) {
+    private suspend fun collectChanges(path: ExactPath, subject: FetchedSubject<T>) {
         val self = currentCoroutineContext().job
         val failure: Throwable? =
             try {
@@ -100,8 +101,8 @@ internal class FetchedDataProvider<T : Any>(
 /** Publishes the values of the Subject [path]. */
 internal class PublisherOutlet<T : Any>(
     private val publisher: Publisher,
-    private val path: String,
-    private val createImage: MessageFactory.(path: String, value: T) -> Message,
+    private val path: ExactPath,
+    private val createImage: MessageFactory.(path: ExactPath, value: T) -> Message,
     private val onFail: () -> Unit,
 ) : FetchedSubject.Outlet<T> {
 
@@ -121,7 +122,7 @@ internal class PublisherOutlet<T : Any>(
         logFailedFetch(cause)
         onFail()
         publisher.publishSubjectErrorEvent(
-            publisher.messageFactory.createSubjectErrorEvent(path, SubjectError.NotFound),
+            publisher.messageFactory.createSubjectErrorEvent(path.value, SubjectError.NotFound),
         )
     }
 

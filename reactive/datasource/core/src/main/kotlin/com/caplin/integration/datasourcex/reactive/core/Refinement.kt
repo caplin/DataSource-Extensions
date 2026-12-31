@@ -6,12 +6,13 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.Filter
 import com.caplin.integration.datasourcex.reactive.api.Sort
+import com.caplin.integration.datasourcex.util.ExactPath
 import java.net.URLDecoder
 import java.util.regex.Pattern
 
 /** A request for the structure of the Container at [path]. */
 internal class StructureRequest(
-    val path: String,
+    val path: ContainerPath,
     val filter: Filter,
     val sorts: List<Sort>,
 ) {
@@ -28,18 +29,18 @@ internal class StructureRequest(
         private val REQUEST_TYPES =
             listOf(FieldType.TEXT, FieldType.NUMBER).associateBy(FieldType::name)
 
-        /** Returns whether [subject] has a filter or a sort. */
-        fun isRefined(subject: String): Boolean =
-            queryOf(subject).any { nameOf(it) == FILTER || nameOf(it) == SORT }
+        /** Returns whether [path] has a filter or a sort. */
+        fun isRefined(path: ExactPath): Boolean =
+            queryOf(path).any { nameOf(it) == FILTER || nameOf(it) == SORT }
 
         /** @throws IllegalArgumentException when the filter or the sort is not valid. */
         fun parse(
-            subject: String,
+            path: ExactPath,
             fieldTypes: Map<String, FieldType>,
             defaultOrder: List<Sort>,
         ): StructureRequest {
             val (refinement, others) =
-                queryOf(subject).partition { nameOf(it) == FILTER || nameOf(it) == SORT }
+                queryOf(path).partition { nameOf(it) == FILTER || nameOf(it) == SORT }
             fun valueOf(name: String) =
                 refinement
                     .lastOrNull { nameOf(it) == name }
@@ -50,15 +51,13 @@ internal class StructureRequest(
                     parseSort(it, fieldTypes)
                 }
             return StructureRequest(
-                subject.substringBefore('?') +
-                    if (others.isEmpty()) "" else others.joinToString("&", prefix = "?"),
+                ContainerPath.of(ExactPath("${path.path}?${others.joinToString("&")}")),
                 FilterParser(fieldTypes).parse(valueOf(FILTER)),
                 sorts + defaultOrder.filter { order -> sorts.none { it.field == order.field } },
             )
         }
 
-        private fun queryOf(subject: String) =
-            subject.substringAfter('?', "").split('&').filter(String::isNotEmpty)
+        private fun queryOf(path: ExactPath) = path.query.split('&').filter(String::isNotEmpty)
 
         private fun nameOf(parameter: String) =
             URLDecoder.decode(parameter.substringBefore('='), Charsets.UTF_8)

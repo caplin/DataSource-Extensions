@@ -2,6 +2,7 @@
 
 package com.caplin.integration.streamlinkx
 
+import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.streamlinkx.ContainerChange.Clear
@@ -315,7 +316,7 @@ private constructor(
 
                 val channel =
                     createChannel(
-                        path,
+                        path.value,
                         object : ChannelListener {
                             override fun onChannelData(
                                 channel: com.caplin.streamlink.Channel,
@@ -386,7 +387,7 @@ private constructor(
 
                 val channel =
                     createJsonChannel(
-                        path,
+                        path.value,
                         object : JsonChannelListener {
 
                             override fun onChannelData(channel: JsonChannel, event: JsonEvent) {
@@ -465,11 +466,15 @@ private constructor(
                                     }
 
                                     override fun insert(index: Int, element: ContainerElement) {
-                                        changes = changes.adding(Added(index, element.subject))
+                                        changes =
+                                            changes.adding(Added(index, ExactPath(element.subject)))
                                     }
 
                                     override fun remove(index: Int, element: ContainerElement) {
-                                        changes = changes.adding(Removed(index, element.subject))
+                                        changes =
+                                            changes.adding(
+                                                Removed(index, ExactPath(element.subject)),
+                                            )
                                     }
 
                                     override fun move(
@@ -534,14 +539,14 @@ private constructor(
                 }
 
             private fun <T> getSubject(
-                path: String,
+                path: ExactPath,
                 block: (SendChannel<Event<T>>) -> SubscriptionListener,
             ): Flow<Event<T>> = callbackFlow {
                 kLogger.info { "Subscribing to subject $path for $username" }
 
                 val handle =
                     subscribe(
-                        path,
+                        path.value,
                         block(channel),
                     )
 

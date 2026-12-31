@@ -547,8 +547,8 @@ private class OpenBook(
             rows =
                 rows.toMutableList().apply {
                     when (change) {
-                        is Added -> add(change.index, change.path)
-                        is Removed -> check(removeAt(change.index) == change.path)
+                        is Added -> add(change.index, change.path.value)
+                        is Removed -> check(removeAt(change.index) == change.path.value)
                         Clear -> clear()
                     }
                 }

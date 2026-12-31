@@ -10,6 +10,7 @@ import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_TYPE1
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
+import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.Subject
 import java.lang.reflect.AnnotatedElement
 import java.lang.reflect.Method
@@ -144,7 +145,7 @@ internal open class DataSourceMessageHandler :
     suspend fun invoke(
         mapping: DataSourceMapping,
         handlerMethod: HandlerMethod,
-        path: String,
+        path: ExactPath,
         pathVariables: Map<String, String>,
         payload: Flow<Any> = emptyFlow(),
     ): Flow<Any> {
@@ -154,7 +155,7 @@ internal open class DataSourceMessageHandler :
                 setLeaveMutable(true)
                 setHeader(
                     DestinationPatternsMessageCondition.LOOKUP_DESTINATION_HEADER,
-                    routeMatcher.parseRoute(path),
+                    routeMatcher.parseRoute(path.value),
                 )
                 setHeader(
                     DestinationVariableMethodArgumentResolver.DESTINATION_TEMPLATE_VARIABLES_HEADER,

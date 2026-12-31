@@ -4,6 +4,7 @@ import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.Filter
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.ObjectMap
+import com.caplin.integration.datasourcex.util.ExactPath
 
 /** The filter and the order of one requested structure. */
 internal class StructureView(val request: StructureRequest) {
@@ -21,13 +22,13 @@ internal class StructureView(val request: StructureRequest) {
 internal class InvalidRefinementException(cause: IllegalArgumentException) :
     RuntimeException(cause.message, cause)
 
-/** Returns the view that [subject] requests. */
-internal fun ActiveContainerConfig.viewOf(subject: String): StructureView =
-    if (!isRefined || !StructureRequest.isRefined(subject))
-        StructureView(StructureRequest(subject, Filter.All, emptyList()))
+/** Returns the view that [path] requests. */
+internal fun ActiveContainerConfig.viewOf(path: ExactPath): StructureView =
+    if (!isRefined || !StructureRequest.isRefined(path))
+        StructureView(StructureRequest(ContainerPath.of(path), Filter.All, emptyList()))
     else
         try {
-            StructureView(StructureRequest.parse(subject, fieldTypes, defaultOrder))
+            StructureView(StructureRequest.parse(path, fieldTypes, defaultOrder))
         } catch (e: IllegalArgumentException) {
             throw InvalidRefinementException(e)
         }

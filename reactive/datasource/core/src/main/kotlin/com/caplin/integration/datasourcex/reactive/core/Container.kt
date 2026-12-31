@@ -3,6 +3,7 @@ package com.caplin.integration.datasourcex.reactive.core
 import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
+import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
 import com.caplin.integration.datasourcex.util.getLogger
 import java.util.concurrent.locks.ReentrantLock
@@ -32,9 +33,9 @@ import kotlinx.coroutines.time.withTimeoutOrNull
 
 /** The Rows of a Cached Container. All its structures share the Rows. */
 internal class Container<T : Any>(
-    private val containerPath: String,
+    private val containerPath: ContainerPath,
     private val config: ActiveContainerConfig,
-    private val supplier: suspend (String) -> Flow<ContainerEvent<T>>,
+    private val supplier: suspend (ContainerPath) -> Flow<ContainerEvent<T>>,
     private val readerOf: (T) -> FieldReader,
     internal val scope: CoroutineScope,
 ) {
@@ -42,15 +43,13 @@ internal class Container<T : Any>(
         val logger = getLogger<Container<*>>()
     }
 
-    private val rowPaths = RowPaths(config.rowPathSuffix)
-
     private class Row<T>(val sequence: Long, val value: MutableStateFlow<T>)
 
     private sealed interface ContainerState<out T> {
         data object Initialising : ContainerState<Nothing>
 
         /** [changed] holds the Subjects of the Rows that differ from the previous content. */
-        class Content<T>(val rows: PersistentMap<String, Row<T>>, val changed: Set<String>) :
+        class Content<T>(val rows: PersistentMap<RowPath, Row<T>>, val changed: Set<RowPath>) :
             ContainerState<T>
 
         class Completed : ContainerState<Nothing>
@@ -59,19 +58,19 @@ internal class Container<T : Any>(
     private val containerState: Flow<ContainerState<T>> = flow {
         logger.info { "Creating container $containerPath" }
         emit(ContainerState.Initialising)
-        var rows = persistentMapOf<String, Row<T>>()
+        var rows = persistentMapOf<RowPath, Row<T>>()
         var inserted = 0L
 
         flow { emitAll(supplier(containerPath)) }
             .onStart { emit(ContainerEvent.Bulk(emptyList())) }
             .bufferingDebounce(config.structureDebounce)
             .collect { containerEvents ->
-                val changed = linkedSetOf<String>()
+                val changed = linkedSetOf<RowPath>()
                 // A Row that is removed and inserted in one batch keeps its position and its peers.
-                val removed = hashMapOf<String, Row<T>>()
+                val removed = hashMapOf<RowPath, Row<T>>()
                 rows = rows.mutate { mutableRows ->
                     fun handleEvent(event: ContainerEvent.RowEvent<T>) {
-                        val rowPath = rowPaths.rowPath(containerPath, event.key)
+                        val rowPath = containerPath.rowPath(event.key, config.rowPathSuffix)
                         changed += rowPath
                         when (event) {
                             is ContainerEvent.RowEvent.Remove ->
@@ -131,7 +130,7 @@ internal class Container<T : Any>(
         // The Container is empty until the supplier emits. The limit applies to the first Rows.
         var isLimited = false
         containerState.filterIsInstance<ContainerState.Content<T>>().collect { content ->
-            fun place(path: String) =
+            fun place(path: RowPath) =
                 content.rows[path]?.let { row ->
                     view.place(readerOf(row.value.value), row.sequence)
                 }
@@ -152,7 +151,7 @@ internal class Container<T : Any>(
         }
     }
 
-    fun getRowFlow(rowPath: String): Flow<T> = flow {
+    fun getRowFlow(rowPath: RowPath): Flow<T> = flow {
         val row =
             withTimeoutOrNull(config.rowRequestTimeout) {
                 containerState
@@ -168,7 +167,7 @@ internal class Container<T : Any>(
 internal class Containers<T : Any>(
     private val scope: CoroutineScope,
     private val config: ActiveContainerConfig,
-    private val supplier: suspend (String) -> Flow<ContainerEvent<T>>,
+    private val supplier: suspend (ContainerPath) -> Flow<ContainerEvent<T>>,
     private val readerOf: (T) -> FieldReader,
 ) {
     private class Shared<T : Any>(val container: Container<T>) {
@@ -176,22 +175,22 @@ internal class Containers<T : Any>(
     }
 
     private val lock = ReentrantLock()
-    private val shared = hashMapOf<String, Shared<T>>()
+    private val shared = hashMapOf<ContainerPath, Shared<T>>()
 
-    operator fun get(path: String): Container<T>? = lock.withLock { shared[path]?.container }
+    operator fun get(path: ContainerPath): Container<T>? = lock.withLock { shared[path]?.container }
 
-    suspend fun serve(subject: String, structure: Structure) {
-        val view = config.viewOf(subject)
-        val path = view.request.path
-        val container = acquire(path)
+    suspend fun serve(path: ExactPath, structure: Structure) {
+        val view = config.viewOf(path)
+        val containerPath = view.request.path
+        val container = acquire(containerPath)
         try {
             container.container.serve(view, structure)
         } finally {
-            release(path, container)
+            release(containerPath, container)
         }
     }
 
-    private fun acquire(path: String): Shared<T> = lock.withLock {
+    private fun acquire(path: ContainerPath): Shared<T> = lock.withLock {
         shared
             .getOrPut(path) {
                 val job = SupervisorJob(scope.coroutineContext.job)
@@ -208,7 +207,7 @@ internal class Containers<T : Any>(
             .also { it.structures++ }
     }
 
-    private fun release(path: String, container: Shared<T>) {
+    private fun release(path: ContainerPath, container: Shared<T>) {
         lock.withLock {
             if (--container.structures > 0) return
             val _ = shared.remove(path, container)

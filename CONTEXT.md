@@ -8,6 +8,13 @@ The domain language for a library that wraps Caplin's DataSource SDK with reacti
 A hierarchical path identifying a resource clients can subscribe to, e.g. `/fx/gbpusd`.
 _Avoid_: topic, channel (a Channel is a distinct concept), endpoint
 
+**Path**:
+The string form of a Subject without its query, e.g. `/fx/gbpusd`. A Namespace matches a Path.
+
+**Exact path**:
+The string by which a Peer requests a Subject, with its query, e.g. `/fx/gbpusd?tenor=1M`. A sender writes the query parameters in the order of their names. A receiver must accept any order.
+_Avoid_: subject string, full path
+
 **Liberator**:
 The Caplin gateway clients connect through. It routes messages, authenticates, and applies object-maps at subscription time.
 
@@ -28,6 +35,10 @@ _Avoid_: subject pattern, glob
 
 **Object mapping**:
 A placeholder-to-token substitution the Liberator applies to a Subject at subscription time (e.g. mapping `%u` to the requesting user's id).
+
+**Object mapping token**:
+The text that the Liberator replaces with a value of the session, e.g. `%u` for the username.
+_Avoid_: placeholder (the name in the Namespace that the token fills)
 
 ## Binding
 

@@ -5,6 +5,7 @@ import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
+import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.getLogger
 import java.net.URLEncoder
 
@@ -17,19 +18,19 @@ internal class RefinerMapping(private val prefix: String) : DataProvider {
     }
 
     override fun onRequest(requestEvent: RequestEvent) {
-        val subject = requestEvent.subject
+        val path = requestEvent.subject
         val factory = publisher.messageFactory
         val target =
             try {
-                toRefinedSubject(subject.removePrefix(prefix))
+                toRefinedPath(path.removePrefix(prefix))
             } catch (e: IllegalArgumentException) {
-                logger.warn { "Refused $subject: ${e.message}" }
+                logger.warn { "Refused $path: ${e.message}" }
                 publisher.publishSubjectErrorEvent(
-                    factory.createSubjectErrorEvent(subject, SubjectError.NotFound),
+                    factory.createSubjectErrorEvent(path, SubjectError.NotFound),
                 )
                 return
             }
-        publisher.publishMappingMessage(factory.createMappingMessage(subject, target))
+        publisher.publishMappingMessage(factory.createMappingMessage(path, target.value))
     }
 
     override fun onDiscard(discardEvent: DiscardEvent) {
@@ -49,14 +50,15 @@ internal class RefinerMapping(private val prefix: String) : DataProvider {
         private val IGNORED = Regex("mode|cache[bB]uster")
 
         /**
-         * Rewrites the parameters of the Refiner as a URL-encoded query. The last filter applies.
-         * When one sort does not have three parts, the Refiner ignores every sort.
+         * Rewrites the parameters of the Refiner as a URL-encoded query, in the order of their
+         * names. The last filter applies. When one sort does not have three parts, the Refiner
+         * ignores every sort.
          *
          * @throws IllegalArgumentException when the request has a parameter without an equivalent.
          */
-        fun toRefinedSubject(subject: String): String {
+        fun toRefinedPath(refinerPath: String): ExactPath {
             val parameters =
-                PARAMETER.findAll(subject)
+                PARAMETER.findAll(refinerPath)
                     .map { it.groupValues[1] to it.groupValues[2] }
                     .filterNot { IGNORED.matches(it.first) }
                     .groupBy({ it.first }, { it.second })
@@ -68,8 +70,8 @@ internal class RefinerMapping(private val prefix: String) : DataProvider {
                     all.all { it.count(':'::equals) == 2 }
                 }
             // The first parameter that remains can have lost its `?` with a parameter before it.
-            val path = subject.substringBefore('?').substringBefore(';')
-            val others = subject.drop(path.length).replace(PARAMETER, "").drop(1)
+            val path = refinerPath.substringBefore('?').substringBefore(';')
+            val others = refinerPath.drop(path.length).replace(PARAMETER, "").drop(1)
             val query =
                 listOfNotNull(
                     others.takeIf(String::isNotEmpty),
@@ -79,7 +81,7 @@ internal class RefinerMapping(private val prefix: String) : DataProvider {
                         "sort=${encode(all.joinToString(",") { it.escapeComma() })}"
                     },
                 )
-            return path + query.joinToString("&", prefix = "?")
+            return ExactPath("$path?${query.joinToString("&")}").sortedByQuery()
         }
 
         private fun String.escapeComma() = replace(",", "@c")

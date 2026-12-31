@@ -6,6 +6,7 @@ import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
+import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.getLogger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -19,7 +20,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** The Subject of a Row and its position in a structure. */
-internal class PlacedRow(val path: String, val position: SortKey)
+internal class PlacedRow(val path: RowPath, val position: SortKey)
 
 /**
  * The Rows of a requested structure, in order. It publishes an image to each peer that requests the
@@ -31,10 +32,10 @@ internal class PlacedRow(val path: String, val position: SortKey)
 internal class Structure(
     private val lock: ReentrantLock,
     private val publisher: Publisher,
-    private val subject: String,
+    private val path: ExactPath,
 ) {
     private val rows = mutableListOf<PlacedRow>()
-    private val positions = hashMapOf<String, SortKey>()
+    private val positions = hashMapOf<RowPath, SortKey>()
     private var isOpen = false
     private var isClosed = false
 
@@ -51,7 +52,7 @@ internal class Structure(
     }
 
     /** Applies the new position of each Row in [changes]. A Row without a position is removed. */
-    fun update(changes: Map<String, SortKey?>) {
+    fun update(changes: Map<RowPath, SortKey?>) {
         lock.withLock {
             if (isClosed) return
             val message by lazy { createMessage(isImage = false) }
@@ -66,7 +67,7 @@ internal class Structure(
                 }
                 if (position == null) {
                     val _ = positions.remove(path)
-                    message.removeElement(path)
+                    message.removeElement(path.exact.value)
                 } else {
                     val index = -(indexOf(position) + 1)
                     rows.add(index, PlacedRow(path, position))
@@ -74,8 +75,9 @@ internal class Structure(
                     if (index == previousIndex) return@forEach
                     // Liberator moves an element that the structure already has. The index is the
                     // position after the move.
-                    if (previousIndex == null && index == rows.lastIndex) message.addElement(path)
-                    else message.insertElement(path, index)
+                    if (previousIndex == null && index == rows.lastIndex)
+                        message.addElement(path.exact.value)
+                    else message.insertElement(path.exact.value, index)
                 }
                 isChanged = true
             }
@@ -94,12 +96,12 @@ internal class Structure(
 
     private fun publishImage() {
         val message = createMessage(isImage = true)
-        rows.forEach { message.addElement(it.path) }
+        rows.forEach { message.addElement(it.path.exact.value) }
         publisher.publishInitialMessage(message)
     }
 
     private fun createMessage(isImage: Boolean) =
-        publisher.messageFactory.createContainerMessage(subject).also {
+        publisher.messageFactory.createContainerMessage(path.value).also {
             it.isDoNotAuthenticate = true
             it.isImage = isImage
         }
@@ -111,13 +113,13 @@ internal class Structure(
 }
 
 /**
- * Serves the structures of a binding. [serve] fills the structure of a Subject until the last peer
- * discards the Subject. When [serve] returns or throws, the peers receive NotFound.
+ * Serves the structures of a binding. [serve] fills the structure of a path until the last peer
+ * discards the path. When [serve] returns or throws, the peers receive NotFound.
  */
 internal class StructureDataProvider(
     private val scope: CoroutineScope,
     private val lock: ReentrantLock,
-    private val serve: suspend (subject: String, structure: Structure) -> Unit,
+    private val serve: suspend (path: ExactPath, structure: Structure) -> Unit,
 ) : DataProvider {
     private companion object {
         private val logger = getLogger<StructureDataProvider>()
@@ -128,7 +130,7 @@ internal class StructureDataProvider(
         lateinit var job: Job
     }
 
-    private val entries = hashMapOf<String, Entry>()
+    private val entries = hashMapOf<ExactPath, Entry>()
     private lateinit var publisher: Publisher
 
     override fun setPublisher(publisher: Publisher) {
@@ -136,51 +138,52 @@ internal class StructureDataProvider(
     }
 
     override fun onRequest(requestEvent: RequestEvent) {
-        val subject = requestEvent.subject
+        val path = ExactPath(requestEvent.subject)
         val opened: Entry
         lock.withLock {
-            val existing = entries[subject]
+            val existing = entries[path]
             if (existing != null) {
                 existing.peers += requestEvent.peer
                 existing.structure.onRequest()
                 return
             }
-            opened = Entry(Structure(lock, publisher, subject))
+            opened = Entry(Structure(lock, publisher, path))
             opened.peers += requestEvent.peer
-            opened.job = scope.launch(start = CoroutineStart.LAZY) { run(subject, opened) }
-            entries[subject] = opened
+            opened.job = scope.launch(start = CoroutineStart.LAZY) { run(path, opened) }
+            entries[path] = opened
         }
         val _ = opened.job.start()
     }
 
     override fun onDiscard(discardEvent: DiscardEvent) {
         lock.withLock {
-            val entry = entries[discardEvent.subject] ?: return
+            val path = ExactPath(discardEvent.subject)
+            val entry = entries[path] ?: return
             entry.peers -= discardEvent.peer
             if (entry.peers.isNotEmpty()) return
-            val _ = entries.remove(discardEvent.subject)
+            val _ = entries.remove(path)
             entry.structure.close()
             entry.job.cancel()
         }
     }
 
-    private suspend fun run(subject: String, entry: Entry) {
+    private suspend fun run(path: ExactPath, entry: Entry) {
         val self = currentCoroutineContext().job
         try {
-            serve(subject, entry.structure)
+            serve(path, entry.structure)
         } catch (e: CancellationException) {
             self.ensureActive()
-            logger.warn(e) { "Unhandled exception in $subject" }
+            logger.warn(e) { "Unhandled exception in $path" }
         } catch (e: InvalidRefinementException) {
-            logger.warn { "Refused $subject: ${e.message}" }
+            logger.warn { "Refused $path: ${e.message}" }
         } catch (e: Throwable) {
-            logger.warn(e) { "Unhandled exception in $subject" }
+            logger.warn(e) { "Unhandled exception in $path" }
         }
         lock.withLock {
-            if (entries.remove(subject, entry))
+            if (entries.remove(path, entry))
                 publisher.publishSubjectErrorEvent(
                     publisher.messageFactory.createSubjectErrorEvent(
-                        subject,
+                        path.value,
                         SubjectError.NotFound,
                     ),
                 )

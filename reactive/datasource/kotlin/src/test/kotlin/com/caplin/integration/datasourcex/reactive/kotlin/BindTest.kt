@@ -154,7 +154,7 @@ class BindTest :
             suspend Request.() -> Flow<ContainerEvent<Map<String, String>>> =
             {
                 MutableSharedFlow<ValueOrCompletion<ContainerEvent<Map<String, String>>>>()
-                    .also { requestedContainerSubjects[path] = it }
+                    .also { requestedContainerSubjects[path.value] = it }
                     .dematerialize()
             }
 
@@ -162,7 +162,7 @@ class BindTest :
             ConcurrentHashMap<String, MutableSharedFlow<ValueOrCompletion<Map<String, String>>>>()
         val genericSubjectFunction: suspend Request.() -> Flow<Map<String, String>> = {
             MutableSharedFlow<ValueOrCompletion<Map<String, String>>>()
-                .also { requestedGenericSubjects[path] = it }
+                .also { requestedGenericSubjects[path.value] = it }
                 .dematerialize()
         }
 
@@ -170,7 +170,7 @@ class BindTest :
             mutableMapOf<String, MutableSharedFlow<ValueOrCompletion<Any>>>()
         val jsonSubjectFunction: suspend Request.() -> Flow<Any> = {
             MutableSharedFlow<ValueOrCompletion<Any>>()
-                .also { requestedJsonSubjects[path] = it }
+                .also { requestedJsonSubjects[path.value] = it }
                 .dematerialize()
         }
 
@@ -738,7 +738,7 @@ class BindTest :
             delay(1.milliseconds)
 
             captured!!.also { request ->
-                request.path shouldBeEqual "/QUERY/EUR%2FUSD?location=ONSHORE&tenor=SPOT"
+                request.path.value shouldBeEqual "/QUERY/EUR%2FUSD?location=ONSHORE&tenor=SPOT"
                 request.pathVariables shouldBeEqual mapOf("productPair" to "EUR/USD")
                 request.pathParameters shouldBeEqual listOf("QUERY", "EUR/USD")
                 request.queryParameters shouldBeEqual

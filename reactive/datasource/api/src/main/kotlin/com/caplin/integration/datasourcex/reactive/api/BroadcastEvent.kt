@@ -1,7 +1,11 @@
 package com.caplin.integration.datasourcex.reactive.api
 
-class BroadcastEvent<out T : Any>(val path: String, val value: T) {
-    operator fun component1(): String = path
+import com.caplin.integration.datasourcex.util.ExactPath
+
+class BroadcastEvent<out T : Any>(val path: ExactPath, val value: T) {
+    constructor(path: String, value: T) : this(ExactPath(path), value)
+
+    operator fun component1(): ExactPath = path
 
     operator fun component2(): T = value
 

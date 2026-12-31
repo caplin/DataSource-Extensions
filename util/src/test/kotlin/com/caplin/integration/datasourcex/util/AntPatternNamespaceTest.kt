@@ -18,16 +18,16 @@ class AntPatternNamespaceTest :
             val namespace = AntPatternNamespace("/CALENDAR/TENORDATES/{productPair}")
 
             namespace.extractPathVariables(
-                "/CALENDAR/TENORDATES/EURUSD?locationType=ONSHORE",
+                ExactPath("/CALENDAR/TENORDATES/EURUSD?locationType=ONSHORE").path,
             ) shouldBe mapOf("productPair" to "EURUSD")
-            namespace.extractPathVariables("/CALENDAR/TENORDATES/EURUSD") shouldBe
+            namespace.extractPathVariables(ExactPath("/CALENDAR/TENORDATES/EURUSD").path) shouldBe
                 mapOf("productPair" to "EURUSD")
         }
 
         test("extractPathVariables URL-decodes values") {
             AntPatternNamespace("/CALENDAR/TENORDATES/{productPair}")
                 .extractPathVariables(
-                    "/CALENDAR/TENORDATES/EUR%2FUSD?locationType=ONSHORE",
+                    ExactPath("/CALENDAR/TENORDATES/EUR%2FUSD?locationType=ONSHORE").path,
                 ) shouldBe mapOf("productPair" to "EUR/USD")
         }
 
@@ -38,7 +38,7 @@ class AntPatternNamespaceTest :
                     rawPathVariables = setOf("username"),
                 )
 
-            namespace.extractPathVariables("/PRIVATE/john%2Fdoe/EUR%2FUSD") shouldBe
+            namespace.extractPathVariables(ExactPath("/PRIVATE/john%2Fdoe/EUR%2FUSD").path) shouldBe
                 mapOf("username" to "john%2Fdoe", "productPair" to "EUR/USD")
         }
 
@@ -47,51 +47,53 @@ class AntPatternNamespaceTest :
             val raw = namespace.copy(rawPathVariables = setOf("username"))
 
             raw.pattern shouldBe namespace.pattern
-            namespace.extractPathVariables("/PRIVATE/john%2Fdoe/EURUSD") shouldBe
+            namespace.extractPathVariables(ExactPath("/PRIVATE/john%2Fdoe/EURUSD").path) shouldBe
                 mapOf("username" to "john/doe", "productPair" to "EURUSD")
-            raw.extractPathVariables("/PRIVATE/john%2Fdoe/EURUSD") shouldBe
+            raw.extractPathVariables(ExactPath("/PRIVATE/john%2Fdoe/EURUSD").path) shouldBe
                 mapOf("username" to "john%2Fdoe", "productPair" to "EURUSD")
         }
 
         test("extractQueryParameters returns an empty map when there is no query") {
             AntPatternNamespace("/CALENDAR/TENORDATES/{productPair}")
-                .extractQueryParameters("/CALENDAR/TENORDATES/EURUSD") shouldBe emptyMap()
+                .extractQueryParameters(ExactPath("/CALENDAR/TENORDATES/EURUSD")) shouldBe
+                emptyMap()
         }
 
         test("extractQueryParameters parses a single parameter") {
             AntPatternNamespace("/CALENDAR/TENORDATES/{productPair}")
-                .extractQueryParameters("/CALENDAR/TENORDATES/EURUSD?locationType=ONSHORE") shouldBe
-                mapOf("locationType" to "ONSHORE")
+                .extractQueryParameters(
+                    ExactPath("/CALENDAR/TENORDATES/EURUSD?locationType=ONSHORE"),
+                ) shouldBe mapOf("locationType" to "ONSHORE")
         }
 
         test("extractQueryParameters parses multiple parameters") {
             AntPatternNamespace("/CALENDAR/TENORDATES/{productPair}")
                 .extractQueryParameters(
-                    "/CALENDAR/TENORDATES/EURUSD?locationType=ONSHORE&tenor=SPOT",
+                    ExactPath("/CALENDAR/TENORDATES/EURUSD?locationType=ONSHORE&tenor=SPOT"),
                 ) shouldBe mapOf("locationType" to "ONSHORE", "tenor" to "SPOT")
         }
 
         test("extractQueryParameters parses a query on an exact pattern with no path variables") {
             AntPatternNamespace("/CALENDAR/HOLIDAYS")
-                .extractQueryParameters("/CALENDAR/HOLIDAYS?year=2026") shouldBe
+                .extractQueryParameters(ExactPath("/CALENDAR/HOLIDAYS?year=2026")) shouldBe
                 mapOf("year" to "2026")
         }
 
         test("extractQueryParameters URL-decodes keys and values") {
             AntPatternNamespace("/CALENDAR/{id}")
-                .extractQueryParameters("/CALENDAR/x?a%20b=c%2Bd&e=%3D") shouldBe
+                .extractQueryParameters(ExactPath("/CALENDAR/x?a%20b=c%2Bd&e=%3D")) shouldBe
                 mapOf("a b" to "c+d", "e" to "=")
         }
 
         test("extractQueryParameters yields empty values for keys without a value") {
             AntPatternNamespace("/CALENDAR/{id}")
-                .extractQueryParameters("/CALENDAR/x?flag&empty=") shouldBe
+                .extractQueryParameters(ExactPath("/CALENDAR/x?flag&empty=")) shouldBe
                 mapOf("flag" to "", "empty" to "")
         }
 
         test("extractQueryParameters keeps the last value for a repeated key") {
             AntPatternNamespace("/CALENDAR/{id}")
-                .extractQueryParameters("/CALENDAR/x?a=1&a=2") shouldBe mapOf("a" to "2")
+                .extractQueryParameters(ExactPath("/CALENDAR/x?a=1&a=2")) shouldBe mapOf("a" to "2")
         }
 
         test("object maps are created as expected") {

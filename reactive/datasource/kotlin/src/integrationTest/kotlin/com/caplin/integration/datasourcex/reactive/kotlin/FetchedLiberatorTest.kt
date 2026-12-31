@@ -198,7 +198,10 @@ class FetchedLiberatorTest :
                         getContainer(subject).filterIsUpdate().first { change ->
                             when (change) {
                                 is Added ->
-                                    rows.add(change.index, change.path.substringAfterLast('/'))
+                                    rows.add(
+                                        change.index,
+                                        change.path.value.substringAfterLast('/'),
+                                    )
                                 is Removed -> {
                                     val _ = rows.removeAt(change.index)
                                 }
@@ -504,8 +507,8 @@ private fun StreamLinkConnection.rows(id: String, container: String = "BOOK"): F
     kotlinx.coroutines.flow.flow {
         getContainer(Subject(container, id)).filterIsUpdate().collect { change ->
             when (change) {
-                is Added -> emit("+${change.path.substringAfterLast('/')}")
-                is Removed -> emit("-${change.path.substringAfterLast('/')}")
+                is Added -> emit("+${change.path.value.substringAfterLast('/')}")
+                is Removed -> emit("-${change.path.value.substringAfterLast('/')}")
                 else -> {}
             }
         }

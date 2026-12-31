@@ -313,6 +313,30 @@ class RefinedContainerTest :
             rows("A", BOOK) shouldContainExactly listOf("1", "2", "4")
         }
 
+        test("two orders of the same query parameters share one container") {
+            var requests = 0
+            liberators.dataSource.bind(backgroundScope) {
+                activeContainer {
+                    record {
+                        pattern("/TRADES/{book}") {
+                            requests++
+                            events
+                        }
+                    }
+                }
+            }
+            liberators.request("A", "$BOOK?day=1&desk=2")
+            liberators.request("B", "$BOOK?desk=2&day=1")
+            settle()
+            requests shouldBe 1
+            upsert("1", "price" to "5")
+            settle()
+            liberators.structure("A", "$BOOK?day=1&desk=2") shouldContainExactly
+                listOf("$BOOK-items/1?day=1&desk=2")
+            liberators.structure("B", "$BOOK?desk=2&day=1") shouldContainExactly
+                listOf("$BOOK-items/1?day=1&desk=2")
+        }
+
         test("the source receives the container's parameters without the refinement") {
             val requested = mutableListOf<Map<String, String>>()
             liberators.dataSource.bind(backgroundScope) {

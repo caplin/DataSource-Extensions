@@ -16,6 +16,7 @@ import com.caplin.integration.datasourcex.spring.annotations.DataService
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.Companion.addIncludeNamespace
+import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.LifecycleDataSource
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.datasourcex.util.flow.cast
@@ -155,7 +156,7 @@ internal class DataSourceServerBootstrap(
 
         /** Calls the method for the subject at [path] and returns its response. */
         fun respond(
-            path: String,
+            path: ExactPath,
             pathVariables: Map<String, String>,
             payload: Flow<Any> = emptyFlow(),
         ): Flow<Any> = flow {
