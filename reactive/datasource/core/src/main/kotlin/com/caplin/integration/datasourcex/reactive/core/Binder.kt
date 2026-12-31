@@ -170,17 +170,19 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
                     subscriptions
                         .computeIfAbsent(request.subject) { path ->
-                            val state =
-                                supplier(namespace.request(path))
-                                    .catch {
-                                        subscriptions.remove(path)
-                                        publisher.publishNotFound(path)
-                                    }
-                                    .stateIn(
-                                        dataSource,
-                                        started = SharingStarted.WhileSubscribed(),
-                                        null,
-                                    )
+                            val state = flow {
+                                emitAll(supplier(namespace.request(path)))
+                            }
+                                .catch { throwable ->
+                                    logger.warn(throwable) { "Unhandled exception in $path" }
+                                    subscriptions.remove(path)
+                                    publisher.publishNotFound(path)
+                                }
+                                .stateIn(
+                                    dataSource,
+                                    started = SharingStarted.WhileSubscribed(),
+                                    null,
+                                )
                             val job =
                                 state.filterNotNull().onEach(::publishMapping).launchIn(dataSource)
 
@@ -479,37 +481,38 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                     },
                                 )
 
-                            val sendToClientJob =
-                                supplier(
-                                        ChannelRequest(
-                                            namespace.extractPathParameters(channel.subject),
-                                            namespace.extractPathVariables(channel.subject),
-                                            namespace.extractQueryParameters(channel.subject),
-                                            fromClientChannel.consumeAsFlow(),
-                                        ),
+                            val sendToClientJob = flow {
+                                val request =
+                                    ChannelRequest(
+                                        namespace.extractPathParameters(channel.subject),
+                                        namespace.extractPathVariables(channel.subject),
+                                        namespace.extractQueryParameters(channel.subject),
+                                        fromClientChannel.consumeAsFlow(),
                                     )
-                                    .onEach { value ->
-                                        channel.sendMessage(channel.createMessage(value))
-                                    }
-                                    .onCompletion { throwable ->
-                                        // Server flow completed, i.e. Server closed channel
-                                        fromClientChannel.close()
-                                        if (throwable == null)
-                                            channel.sendSubjectError(
-                                                channel.subject,
-                                                SubjectError.NotFound,
-                                            )
-                                    }
-                                    .catch { throwable ->
-                                        logger.warn(throwable) {
-                                            "Unhandled exception in ${channel.subject}"
-                                        }
+                                emitAll(supplier(request))
+                            }
+                                .onEach { value ->
+                                    channel.sendMessage(channel.createMessage(value))
+                                }
+                                .onCompletion { throwable ->
+                                    // Server flow completed, i.e. Server closed channel
+                                    fromClientChannel.close()
+                                    if (throwable == null)
                                         channel.sendSubjectError(
                                             channel.subject,
                                             SubjectError.NotFound,
                                         )
+                                }
+                                .catch { throwable ->
+                                    logger.warn(throwable) {
+                                        "Unhandled exception in ${channel.subject}"
                                     }
-                                    .launchIn(dataSource)
+                                    channel.sendSubjectError(
+                                        channel.subject,
+                                        SubjectError.NotFound,
+                                    )
+                                }
+                                .launchIn(dataSource)
 
                             channelInfo = ChannelInfo(sendToClientJob, fromClientChannel)
                             channelInfos[channel.subject] = channelInfo
@@ -581,35 +584,36 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                     },
                                 )
 
-                            val sendToClientJob =
-                                supplier(
-                                        ChannelRequest(
-                                            namespace.extractPathParameters(channel.subject),
-                                            namespace.extractPathVariables(channel.subject),
-                                            namespace.extractQueryParameters(channel.subject),
-                                            fromClientChannel.consumeAsFlow(),
-                                        ),
+                            val sendToClientJob = flow {
+                                val request =
+                                    ChannelRequest(
+                                        namespace.extractPathParameters(channel.subject),
+                                        namespace.extractPathVariables(channel.subject),
+                                        namespace.extractQueryParameters(channel.subject),
+                                        fromClientChannel.consumeAsFlow(),
                                     )
-                                    .onEach { value -> channel.send(toJsonValue(value)) }
-                                    .onCompletion { throwable ->
-                                        // Server flow completed, i.e. Server closed channel
-                                        fromClientChannel.close()
-                                        if (throwable == null)
-                                            channel.sendSubjectError(
-                                                channel.subject,
-                                                SubjectError.NotFound,
-                                            )
-                                    }
-                                    .catch { throwable ->
-                                        logger.warn(throwable) {
-                                            "Unhandled exception in ${channel.subject}"
-                                        }
+                                emitAll(supplier(request))
+                            }
+                                .onEach { value -> channel.send(toJsonValue(value)) }
+                                .onCompletion { throwable ->
+                                    // Server flow completed, i.e. Server closed channel
+                                    fromClientChannel.close()
+                                    if (throwable == null)
                                         channel.sendSubjectError(
                                             channel.subject,
                                             SubjectError.NotFound,
                                         )
+                                }
+                                .catch { throwable ->
+                                    logger.warn(throwable) {
+                                        "Unhandled exception in ${channel.subject}"
                                     }
-                                    .launchIn(dataSource)
+                                    channel.sendSubjectError(
+                                        channel.subject,
+                                        SubjectError.NotFound,
+                                    )
+                                }
+                                .launchIn(dataSource)
 
                             channelInfo = ChannelInfo(sendToClientJob, fromClientChannel)
                             channelInfos[channel.subject] = channelInfo
