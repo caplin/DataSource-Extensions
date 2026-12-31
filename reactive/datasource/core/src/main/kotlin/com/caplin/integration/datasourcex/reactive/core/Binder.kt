@@ -47,6 +47,7 @@ import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.datasourcex.util.getLogger
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -823,7 +824,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
         dataSource.createCompatibilityPublisher(
             containerSubjectPattern,
-            StructureDataProvider(dataSource, Any(), containers::serve),
+            StructureDataProvider(dataSource, ReentrantLock(), containers::serve),
         )
     }
 

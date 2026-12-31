@@ -1,5 +1,7 @@
 package com.caplin.integration.datasourcex.util
 
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
@@ -40,14 +42,14 @@ private class Batcher<K : Any, V : Any>(
     private val loadAll: suspend (Set<K>) -> Map<K, V>,
 ) {
     private inner class Batch {
-        val callersByKey = LinkedHashMap<K, Int>()
+        val callersByKey = linkedMapOf<K, Int>()
         val full = Job()
         val values = CompletableDeferred<Map<K, V>>()
         lateinit var job: Job
     }
 
     // Guards `open` and the callers of every batch.
-    private val lock = Any()
+    private val lock = ReentrantLock()
     private var open: Batch? = null
 
     suspend fun load(key: K): V? {
@@ -59,27 +61,25 @@ private class Batcher<K : Any, V : Any>(
         }
     }
 
-    private fun join(key: K): Batch =
-        synchronized(lock) {
-            val batch = open ?: Batch().also { open = it }
-            val isNew = batch.callersByKey.isEmpty()
-            batch.callersByKey.merge(key, 1, Int::plus)
-            if (isNew) batch.job = start(batch)
-            if (batch.callersByKey.size >= maxSize) {
-                open = null
-                batch.full.complete()
-            }
-            batch
+    private fun join(key: K): Batch = lock.withLock {
+        val batch = open ?: Batch().also { open = it }
+        val isNew = batch.callersByKey.isEmpty()
+        batch.callersByKey.merge(key, 1, Int::plus)
+        if (isNew) batch.job = start(batch)
+        if (batch.callersByKey.size >= maxSize) {
+            open = null
+            batch.full.complete()
         }
+        batch
+    }
 
     private fun leave(batch: Batch, key: K) {
-        val isAbandoned =
-            synchronized(lock) {
-                batch.callersByKey.computeIfPresent(key) { _, callers ->
-                    (callers - 1).takeIf { it > 0 }
-                }
-                batch.callersByKey.isEmpty().also { if (it && open === batch) open = null }
+        val isAbandoned = lock.withLock {
+            batch.callersByKey.computeIfPresent(key) { _, callers ->
+                (callers - 1).takeIf { it > 0 }
             }
+            batch.callersByKey.isEmpty().also { if (it && open === batch) open = null }
+        }
         if (isAbandoned) batch.job.cancel()
     }
 
@@ -87,11 +87,10 @@ private class Batcher<K : Any, V : Any>(
         scope
             .launch {
                 withTimeoutOrNull(window) { batch.full.join() }
-                val keys =
-                    synchronized(lock) {
-                        if (open === batch) open = null
-                        batch.callersByKey.keys.toSet()
-                    }
+                val keys = lock.withLock {
+                    if (open === batch) open = null
+                    batch.callersByKey.keys.toSet()
+                }
                 // The last caller can leave just as the window ends.
                 if (keys.isEmpty()) return@launch
                 try {

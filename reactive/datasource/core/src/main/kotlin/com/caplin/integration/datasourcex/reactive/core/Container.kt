@@ -5,6 +5,8 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
 import com.caplin.integration.datasourcex.util.getLogger
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
@@ -64,9 +66,9 @@ internal class Container<T : Any>(
             .onStart { emit(ContainerEvent.Bulk(emptyList())) }
             .bufferingDebounce(config.structureDebounce)
             .collect { containerEvents ->
-                val changed = LinkedHashSet<String>()
+                val changed = linkedSetOf<String>()
                 // A Row that is removed and inserted in one batch keeps its position and its peers.
-                val removed = HashMap<String, Row<T>>()
+                val removed = hashMapOf<String, Row<T>>()
                 rows = rows.mutate { mutableRows ->
                     fun handleEvent(event: ContainerEvent.RowEvent<T>) {
                         val rowPath = rowPaths.rowPath(containerPath, event.key)
@@ -173,9 +175,10 @@ internal class Containers<T : Any>(
         var structures = 0
     }
 
-    private val shared = HashMap<String, Shared<T>>()
+    private val lock = ReentrantLock()
+    private val shared = hashMapOf<String, Shared<T>>()
 
-    operator fun get(path: String): Container<T>? = synchronized(shared) { shared[path]?.container }
+    operator fun get(path: String): Container<T>? = lock.withLock { shared[path]?.container }
 
     suspend fun serve(subject: String, structure: Structure) {
         val view = config.viewOf(subject)
@@ -188,26 +191,25 @@ internal class Containers<T : Any>(
         }
     }
 
-    private fun acquire(path: String): Shared<T> =
-        synchronized(shared) {
-            shared
-                .getOrPut(path) {
-                    val job = SupervisorJob(scope.coroutineContext.job)
-                    Shared(
-                        Container(
-                            path,
-                            config,
-                            supplier,
-                            readerOf,
-                            CoroutineScope(scope.coroutineContext + job),
-                        ),
-                    )
-                }
-                .also { it.structures++ }
-        }
+    private fun acquire(path: String): Shared<T> = lock.withLock {
+        shared
+            .getOrPut(path) {
+                val job = SupervisorJob(scope.coroutineContext.job)
+                Shared(
+                    Container(
+                        path,
+                        config,
+                        supplier,
+                        readerOf,
+                        CoroutineScope(scope.coroutineContext + job),
+                    ),
+                )
+            }
+            .also { it.structures++ }
+    }
 
     private fun release(path: String, container: Shared<T>) {
-        synchronized(shared) {
+        lock.withLock {
             if (--container.structures > 0) return
             val _ = shared.remove(path, container)
         }

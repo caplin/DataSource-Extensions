@@ -128,7 +128,7 @@ constructor(pattern: String, val rawPathVariables: Set<String> = emptySet()) : N
                     name to if (name in rawPathVariables) value else urlDecode(value)
                 }
             }
-            .toMap(LinkedHashMap())
+            .toMap(linkedMapOf())
     }
 
     /**

@@ -29,6 +29,8 @@ import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -75,15 +77,15 @@ private val RECORDS: List<Record> =
 
 /** The rows of one Container. A test changes them. */
 private class Rows(initial: Map<String, Record>) {
-    private val lock = Any()
-    private val current = LinkedHashMap(initial.mapValues { Versioned(it.value, 1) })
+    private val lock = ReentrantLock()
+    private val current = initial.mapValuesTo(linkedMapOf()) { Versioned(it.value, 1) }
     private var version = 1L
     val changes = MutableSharedFlow<Versioned<RowEvent<Record>>>(extraBufferCapacity = 64)
 
-    fun snapshot(): Map<String, Versioned<Record>> = synchronized(lock) { LinkedHashMap(current) }
+    fun snapshot(): Map<String, Versioned<Record>> = lock.withLock { current.toMap() }
 
     suspend fun put(key: String, row: Record) {
-        val value = synchronized(lock) { Versioned(row, ++version).also { current[key] = it } }
+        val value = lock.withLock { Versioned(row, ++version).also { current[key] = it } }
         changes.emit(Versioned(RowEvent.Upsert(key, row), value.version))
     }
 
@@ -91,11 +93,10 @@ private class Rows(initial: Map<String, Record>) {
         put("$key", snapshot().getValue("$key").value + (field to value))
 
     suspend fun remove(key: String) {
-        val removed =
-            synchronized(lock) {
-                val _ = current.remove(key)
-                ++version
-            }
+        val removed = lock.withLock {
+            val _ = current.remove(key)
+            ++version
+        }
         changes.emit(Versioned(RowEvent.Remove(key), removed))
     }
 }

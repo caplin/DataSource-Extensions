@@ -16,6 +16,8 @@ import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.time.toKotlinDuration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -56,7 +58,7 @@ internal class FetchedContainers<T : Any>(
 
         /** The changes that arrive before the keys are read. */
         private var early: MutableList<Versioned<RowEvent<T>>>? = mutableListOf()
-        private val rows = HashMap<String, KnownRow>()
+        private val rows = hashMapOf<String, KnownRow>()
         private var inserted = 0L
 
         val keys: Set<String>
@@ -66,7 +68,7 @@ internal class FetchedContainers<T : Any>(
 
         /** Returns the Rows to list. */
         fun onKeys(keys: Map<String, RowVersion>, limit: Int?): List<PlacedRow> {
-            val listed = ArrayList<PlacedRow>()
+            val listed = mutableListOf<PlacedRow>()
             var sequence = 0L
             keys.forEach { (key, row) ->
                 val position =
@@ -137,7 +139,7 @@ internal class FetchedContainers<T : Any>(
         val source = CompletableDeferred<FetchedContainer<T>>()
         lateinit var job: Job
         var users = 0
-        private val structures = LinkedHashSet<OpenStructure>()
+        private val structures = linkedSetOf<OpenStructure>()
         private var isEnded = false
         private var failure: Throwable? = null
 
@@ -153,7 +155,7 @@ internal class FetchedContainers<T : Any>(
                         // The start is undispatched, because the changes must have a subscriber
                         // before the keys are read.
                         launch(start = CoroutineStart.UNDISPATCHED) {
-                            source.changes().collect { synchronized(lock) { onChange(it) } }
+                            source.changes().collect { lock.withLock { onChange(it) } }
                         }
                         val _ = this@Container.source.complete(source)
                     }
@@ -165,7 +167,7 @@ internal class FetchedContainers<T : Any>(
                     e
                 }
             val _ = source.completeExceptionally(failure ?: IllegalStateException("No source"))
-            synchronized(lock) {
+            lock.withLock {
                 val _ = containers.remove(path, this)
                 isEnded = true
                 this.failure = failure
@@ -234,9 +236,9 @@ internal class FetchedContainers<T : Any>(
         }
     }
 
-    private val lock = Any()
+    private val lock = ReentrantLock()
     private val rowPaths = RowPaths(config.rowPathSuffix)
-    private val containers = HashMap<String, Container>()
+    private val containers = hashMapOf<String, Container>()
     private val rowsByContainer = HashMap<String, HashMap<String, FetchedSubject<T>>>()
 
     val rowProvider: DataProvider =
@@ -250,8 +252,8 @@ internal class FetchedContainers<T : Any>(
             override fun onRequest(requestEvent: RequestEvent) {
                 val path = requestEvent.subject
                 val containerPath = containerPath(path)
-                synchronized(lock) {
-                    val rows = rowsByContainer.getOrPut(containerPath) { HashMap() }
+                lock.withLock {
+                    val rows = rowsByContainer.getOrPut(containerPath) { hashMapOf() }
                     val row = rows[path] ?: open(containerPath, path).also { rows[path] = it }
                     row.onRequest(requestEvent.peer)
                 }
@@ -260,7 +262,7 @@ internal class FetchedContainers<T : Any>(
             override fun onDiscard(discardEvent: DiscardEvent) {
                 val path = discardEvent.subject
                 val containerPath = containerPath(path)
-                synchronized(lock) {
+                lock.withLock {
                     val row = rowsByContainer[containerPath]?.get(path) ?: return
                     if (row.onDiscard(discardEvent.peer)) removeRow(containerPath, path)?.close()
                 }
@@ -285,18 +287,18 @@ internal class FetchedContainers<T : Any>(
         val open = OpenStructure(container.path, view)
         try {
             val source = container.source.await()
-            synchronized(lock) { container.add(open) }
+            lock.withLock { container.add(open) }
             val limit = config.limit()
             val query = view.request.toQuery(limit, config.fieldTypes)
             val keys = readKeys(source, query)
-            synchronized(lock) {
+            lock.withLock {
                 structure.open(open.onKeys(keys, limit))
                 open.replayEarlyChanges()
                 val isKeySetComplete = view.isComplete && (limit == null || keys.size < limit)
                 container.onOpened(open, source, isKeySetComplete)
             }
             open.changes.consumeAsFlow().bufferingDebounce(config.structureDebounce).collect {
-                synchronized(lock) {
+                lock.withLock {
                     // The latest position of each Row replaces the earlier positions.
                     val changes = it.toMap()
                     structure.update(changes)
@@ -306,7 +308,7 @@ internal class FetchedContainers<T : Any>(
                 }
             }
         } finally {
-            synchronized(lock) {
+            lock.withLock {
                 container.remove(open)
                 release(container)
             }
@@ -315,7 +317,7 @@ internal class FetchedContainers<T : Any>(
 
     private fun acquire(path: String): Container {
         val container: Container
-        synchronized(lock) {
+        lock.withLock {
             container =
                 containers.getOrPut(path) {
                     Container(path).also {

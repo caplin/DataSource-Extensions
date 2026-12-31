@@ -54,7 +54,7 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
         query: () -> Map<K, Versioned<V>>,
         predicate: (K, V) -> Boolean,
     ): Flow<VersionedMapEvent<K, V>> = flow {
-        val highest = HashMap<K, Version>() // keys in view -> last version emitted
+        val highest = hashMapOf<K, Version>() // keys in view -> last version emitted
         signal
             .onSubscription {
                 val snapshot = withContext(dispatcher) { query() }

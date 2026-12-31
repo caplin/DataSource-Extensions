@@ -7,6 +7,8 @@ import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.util.getLogger
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -27,18 +29,18 @@ internal class PlacedRow(val path: String, val position: SortKey)
  * When an element moves, its cache holds the element two times.
  */
 internal class Structure(
-    private val lock: Any,
+    private val lock: ReentrantLock,
     private val publisher: Publisher,
     private val subject: String,
 ) {
-    private val rows = ArrayList<PlacedRow>()
-    private val positions = HashMap<String, SortKey>()
+    private val rows = mutableListOf<PlacedRow>()
+    private val positions = hashMapOf<String, SortKey>()
     private var isOpen = false
     private var isClosed = false
 
     /** Publishes the first image. [initial] can have any order. */
     fun open(initial: List<PlacedRow>) {
-        synchronized(lock) {
+        lock.withLock {
             if (isClosed) return
             rows += initial
             rows.sortBy { it.position }
@@ -50,7 +52,7 @@ internal class Structure(
 
     /** Applies the new position of each Row in [changes]. A Row without a position is removed. */
     fun update(changes: Map<String, SortKey?>) {
-        synchronized(lock) {
+        lock.withLock {
             if (isClosed) return
             val message by lazy { createMessage(isImage = false) }
             var isChanged = false
@@ -83,7 +85,7 @@ internal class Structure(
 
     /** Stops the publication. A cancelled job can still have a change to publish. */
     fun close() {
-        synchronized(lock) { isClosed = true }
+        lock.withLock { isClosed = true }
     }
 
     fun onRequest() {
@@ -114,7 +116,7 @@ internal class Structure(
  */
 internal class StructureDataProvider(
     private val scope: CoroutineScope,
-    private val lock: Any,
+    private val lock: ReentrantLock,
     private val serve: suspend (subject: String, structure: Structure) -> Unit,
 ) : DataProvider {
     private companion object {
@@ -122,11 +124,11 @@ internal class StructureDataProvider(
     }
 
     private class Entry(val structure: Structure) {
-        val peers = HashSet<Peer>()
+        val peers = hashSetOf<Peer>()
         lateinit var job: Job
     }
 
-    private val entries = HashMap<String, Entry>()
+    private val entries = hashMapOf<String, Entry>()
     private lateinit var publisher: Publisher
 
     override fun setPublisher(publisher: Publisher) {
@@ -136,7 +138,7 @@ internal class StructureDataProvider(
     override fun onRequest(requestEvent: RequestEvent) {
         val subject = requestEvent.subject
         val opened: Entry
-        synchronized(lock) {
+        lock.withLock {
             val existing = entries[subject]
             if (existing != null) {
                 existing.peers += requestEvent.peer
@@ -152,7 +154,7 @@ internal class StructureDataProvider(
     }
 
     override fun onDiscard(discardEvent: DiscardEvent) {
-        synchronized(lock) {
+        lock.withLock {
             val entry = entries[discardEvent.subject] ?: return
             entry.peers -= discardEvent.peer
             if (entry.peers.isNotEmpty()) return
@@ -174,7 +176,7 @@ internal class StructureDataProvider(
         } catch (e: Throwable) {
             logger.warn(e) { "Unhandled exception in $subject" }
         }
-        synchronized(lock) {
+        lock.withLock {
             if (entries.remove(subject, entry))
                 publisher.publishSubjectErrorEvent(
                     publisher.messageFactory.createSubjectErrorEvent(

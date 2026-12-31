@@ -4,6 +4,8 @@ import com.caplin.datasource.Peer
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.VersionOrder
 import com.caplin.integration.datasourcex.util.store.Versioned
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +26,7 @@ import kotlinx.coroutines.launch
  */
 internal class FetchedSubject<T : Any>(
     private val scope: CoroutineScope,
-    private val lock: Any,
+    private val lock: ReentrantLock,
     private val outlet: Outlet<T>,
 ) {
     interface Outlet<T> {
@@ -56,10 +58,10 @@ internal class FetchedSubject<T : Any>(
     private var fetch: (suspend () -> Versioned<T>?)? = null
 
     /** The peers that have a value. */
-    private val served = HashSet<Peer>()
+    private val served = hashSetOf<Peer>()
 
     /** The peers that have not received a value. */
-    private val waiting = HashSet<Peer>()
+    private val waiting = hashSetOf<Peer>()
 
     /** Whether the served peers missed a change. */
     private var isBehind = false
@@ -161,26 +163,25 @@ internal class FetchedSubject<T : Any>(
         try {
             while (true) {
                 val value = fetch()
-                val isDone =
-                    synchronized(lock) {
-                        when {
-                            fetching !== self -> true
-                            value == null -> {
-                                onFailedFetch(null)
-                                true
-                            }
-                            else -> accept(value)
+                val isDone = lock.withLock {
+                    when {
+                        fetching !== self -> true
+                        value == null -> {
+                            onFailedFetch(null)
+                            true
                         }
+                        else -> accept(value)
                     }
+                }
                 if (isDone) return
                 delay(PAUSE_BEFORE_NEXT_FETCH)
             }
         } catch (e: CancellationException) {
             // Only the fetch was cancelled, for example by a timeout of the source.
             self.ensureActive()
-            synchronized(lock) { if (fetching === self) onFailedFetch(e) }
+            lock.withLock { if (fetching === self) onFailedFetch(e) }
         } catch (e: Throwable) {
-            synchronized(lock) { if (fetching === self) onFailedFetch(e) }
+            lock.withLock { if (fetching === self) onFailedFetch(e) }
         }
     }
 

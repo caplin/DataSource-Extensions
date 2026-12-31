@@ -9,6 +9,8 @@ import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.util.getLogger
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -28,8 +30,8 @@ internal class FetchedDataProvider<T : Any>(
 
     private class Entry<T : Any>(val subject: FetchedSubject<T>, var job: Job? = null)
 
-    private val lock = Any()
-    private val entries = HashMap<String, Entry<T>>()
+    private val lock = ReentrantLock()
+    private val entries = hashMapOf<String, Entry<T>>()
     private lateinit var publisher: Publisher
 
     override fun setPublisher(publisher: Publisher) {
@@ -38,14 +40,14 @@ internal class FetchedDataProvider<T : Any>(
 
     override fun onRequest(requestEvent: RequestEvent) {
         val path = requestEvent.subject
-        synchronized(lock) {
+        lock.withLock {
             entries.getOrPut(path) { open(path) }.subject.onRequest(requestEvent.peer)
         }
     }
 
     override fun onDiscard(discardEvent: DiscardEvent) {
         val path = discardEvent.subject
-        synchronized(lock) {
+        lock.withLock {
             val entry = entries[path] ?: return
             if (entry.subject.onDiscard(discardEvent.peer)) {
                 entries.remove(path)
@@ -80,9 +82,9 @@ internal class FetchedDataProvider<T : Any>(
                     // The start is undispatched, because the changes must have a subscriber before
                     // the fetch starts.
                     launch(start = CoroutineStart.UNDISPATCHED) {
-                        source.changes().collect { synchronized(lock) { subject.onChange(it) } }
+                        source.changes().collect { lock.withLock { subject.onChange(it) } }
                     }
-                    synchronized(lock) { subject.attach(null, source.fetch) }
+                    lock.withLock { subject.attach(null, source.fetch) }
                 }
                 null
             } catch (e: CancellationException) {
@@ -91,7 +93,7 @@ internal class FetchedDataProvider<T : Any>(
             } catch (e: Throwable) {
                 e
             }
-        synchronized(lock) { subject.fail(failure) }
+        lock.withLock { subject.fail(failure) }
     }
 }
 
