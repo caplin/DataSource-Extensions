@@ -19,7 +19,6 @@ The string form of a subject has the type `PathAndQuery`. The part before the `?
 - `PathSupplier`, `PathVariablesSupplier`, `PathVariablesChannelSupplier` and the functions that take them are removed.
   Use the `path` and the `pathVariables` of the request.
 - `BroadcastEvent.subject` is removed. Use `path`.
-- `toFlowMapIn` is removed. Use `flowMapIn`.
 
 ### Object mappings
 
