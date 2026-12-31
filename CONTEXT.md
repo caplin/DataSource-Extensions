@@ -11,9 +11,9 @@ _Avoid_: topic, channel (a Channel is a distinct concept), endpoint
 **Path**:
 The string form of a Subject without its query, e.g. `/fx/gbpusd`. A Namespace matches a Path.
 
-**Exact path**:
+**Path and query**:
 The string by which a Peer requests a Subject, with its query, e.g. `/fx/gbpusd?tenor=1M`. A sender writes the query parameters in the order of their names. A receiver must accept any order.
-_Avoid_: subject string, full path
+_Avoid_: subject string, full path, exact path (an exact pattern is a different concept)
 
 **Liberator**:
 The Caplin gateway clients connect through. It routes messages, authenticates, and applies object-maps at subscription time.

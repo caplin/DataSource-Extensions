@@ -8,15 +8,16 @@ public final class com/caplin/integration/datasourcex/util/AntPatternNamespace :
 	public static final fun addIncludeNamespace (Lcom/caplin/datasource/Service;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;)V
 	public final fun copy (Ljava/util/Set;)Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;
 	public static synthetic fun copy$default (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Ljava/util/Set;ILjava/lang/Object;)Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;
-	public final fun extractPathParameters (Ljava/lang/String;)Ljava/util/List;
-	public final fun extractPathVariables (Ljava/lang/String;)Ljava/util/LinkedHashMap;
-	public final fun extractQueryParameters (Ljava/lang/String;)Ljava/util/SortedMap;
+	public final fun extractPathParameters (Lcom/caplin/integration/datasourcex/util/Path;)Ljava/util/List;
+	public final fun extractPathVariables (Lcom/caplin/integration/datasourcex/util/Path;)Ljava/util/LinkedHashMap;
+	public final fun extractQueryParameters (Lcom/caplin/integration/datasourcex/util/PathAndQuery;)Ljava/util/SortedMap;
 	public final fun getObjectMap (Ljava/util/Map;)Lcom/caplin/integration/datasourcex/util/AntPatternNamespace$ObjectMap;
 	public final fun getPathVariables ()Ljava/util/Set;
 	public final fun getPattern ()Ljava/lang/String;
 	public final fun getPosixExtendedPattern ()Ljava/lang/String;
 	public final fun getRawPathVariables ()Ljava/util/Set;
 	public final fun isExact ()Z
+	public final fun match (Lcom/caplin/integration/datasourcex/util/Path;)Z
 	public fun match (Ljava/lang/String;)Z
 	public fun toString ()Ljava/lang/String;
 }
@@ -88,6 +89,53 @@ public abstract interface class com/caplin/integration/datasourcex/util/Lifecycl
 
 public final class com/caplin/integration/datasourcex/util/LifecycleDataSource$Companion {
 	public final fun invoke (Lcom/caplin/datasource/DataSource;)Lcom/caplin/integration/datasourcex/util/LifecycleDataSource;
+}
+
+public final class com/caplin/integration/datasourcex/util/LogField {
+	public static final field BINDING Ljava/lang/String;
+	public static final field CONTAINER_PATH Ljava/lang/String;
+	public static final field INSTANCE Lcom/caplin/integration/datasourcex/util/LogField;
+	public static final field KEY Ljava/lang/String;
+	public static final field PATH Ljava/lang/String;
+	public static final field PATTERN Ljava/lang/String;
+	public static final field REASON Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/util/ObjectMappingToken {
+	public static final field CONNECTION_SESSION_ID Lcom/caplin/integration/datasourcex/util/ObjectMappingToken;
+	public static final field Companion Lcom/caplin/integration/datasourcex/util/ObjectMappingToken$Companion;
+	public static final field PERSISTENT_SESSION_ID Lcom/caplin/integration/datasourcex/util/ObjectMappingToken;
+	public static final field USER_ID Lcom/caplin/integration/datasourcex/util/ObjectMappingToken;
+	public fun <init> (Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isUsername ()Z
+	public static final fun mappingData (Ljava/lang/String;)Lcom/caplin/integration/datasourcex/util/ObjectMappingToken;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/util/ObjectMappingToken$Companion {
+	public final fun mappingData (Ljava/lang/String;)Lcom/caplin/integration/datasourcex/util/ObjectMappingToken;
+}
+
+public final class com/caplin/integration/datasourcex/util/Path {
+	public fun <init> (Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/util/PathAndQuery {
+	public fun <init> (Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPath ()Lcom/caplin/integration/datasourcex/util/Path;
+	public final fun getQuery ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun sortedByQuery ()Lcom/caplin/integration/datasourcex/util/PathAndQuery;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/caplin/integration/datasourcex/util/ReadWriteLock {
@@ -162,7 +210,7 @@ public final class com/caplin/integration/datasourcex/util/SimpleDataSourceFacto
 
 public abstract interface class com/caplin/integration/datasourcex/util/Subject {
 	public static final field Companion Lcom/caplin/integration/datasourcex/util/Subject$Companion;
-	public static fun getPath (Lcom/caplin/integration/datasourcex/util/Subject;)Ljava/lang/String;
+	public static fun getPath (Lcom/caplin/integration/datasourcex/util/Subject;)Lcom/caplin/integration/datasourcex/util/PathAndQuery;
 	public abstract fun getPathParameters ()Ljava/util/List;
 	public abstract fun getQueryParameters ()Ljava/util/SortedMap;
 	public static fun of (Ljava/util/List;)Lcom/caplin/integration/datasourcex/util/Subject;
@@ -171,8 +219,8 @@ public abstract interface class com/caplin/integration/datasourcex/util/Subject 
 }
 
 public final class com/caplin/integration/datasourcex/util/Subject$Companion {
-	public final fun buildPath (Ljava/util/List;Ljava/util/SortedMap;)Ljava/lang/String;
-	public final fun getPath (Lcom/caplin/integration/datasourcex/util/Subject;)Ljava/lang/String;
+	public final fun buildPath (Ljava/util/List;Ljava/util/SortedMap;)Lcom/caplin/integration/datasourcex/util/PathAndQuery;
+	public final fun getPath (Lcom/caplin/integration/datasourcex/util/Subject;)Lcom/caplin/integration/datasourcex/util/PathAndQuery;
 	public final fun invoke (Ljava/util/List;Ljava/util/Map;)Lcom/caplin/integration/datasourcex/util/Subject;
 	public final fun invoke ([Ljava/lang/String;)Lcom/caplin/integration/datasourcex/util/Subject;
 	public static synthetic fun invoke$default (Lcom/caplin/integration/datasourcex/util/Subject$Companion;Ljava/util/List;Ljava/util/Map;ILjava/lang/Object;)Lcom/caplin/integration/datasourcex/util/Subject;
@@ -236,8 +284,6 @@ public final class com/caplin/integration/datasourcex/util/flow/FlowMapKt {
 	public static final fun mutableFlowMapOf ([Lkotlin/Pair;)Lcom/caplin/integration/datasourcex/util/flow/MutableFlowMap;
 	public static final fun runningFoldToMapFlowMapStreamEvent (Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/flow/Flow;
 	public static final fun simpleFlowMapIn (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static final fun simpleToFlowMapIn (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static final fun toFlowMapIn (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun toMutableFlowMap (Ljava/util/Map;)Lcom/caplin/integration/datasourcex/util/flow/MutableFlowMap;
 }
 

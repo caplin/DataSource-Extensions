@@ -6,7 +6,7 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.Filter
 import com.caplin.integration.datasourcex.reactive.api.Sort
-import com.caplin.integration.datasourcex.util.ExactPath
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import java.net.URLDecoder
 import java.util.regex.Pattern
 
@@ -30,12 +30,12 @@ internal class StructureRequest(
             listOf(FieldType.TEXT, FieldType.NUMBER).associateBy(FieldType::name)
 
         /** Returns whether [path] has a filter or a sort. */
-        fun isRefined(path: ExactPath): Boolean =
+        fun isRefined(path: PathAndQuery): Boolean =
             queryOf(path).any { nameOf(it) == FILTER || nameOf(it) == SORT }
 
         /** @throws IllegalArgumentException when the filter or the sort is not valid. */
         fun parse(
-            path: ExactPath,
+            path: PathAndQuery,
             fieldTypes: Map<String, FieldType>,
             defaultOrder: List<Sort>,
         ): StructureRequest {
@@ -51,13 +51,13 @@ internal class StructureRequest(
                     parseSort(it, fieldTypes)
                 }
             return StructureRequest(
-                ContainerPath.of(ExactPath("${path.path}?${others.joinToString("&")}")),
+                ContainerPath.of(PathAndQuery("${path.path}?${others.joinToString("&")}")),
                 FilterParser(fieldTypes).parse(valueOf(FILTER)),
                 sorts + defaultOrder.filter { order -> sorts.none { it.field == order.field } },
             )
         }
 
-        private fun queryOf(path: ExactPath) = path.query.split('&').filter(String::isNotEmpty)
+        private fun queryOf(path: PathAndQuery) = path.query.split('&').filter(String::isNotEmpty)
 
         private fun nameOf(parameter: String) =
             URLDecoder.decode(parameter.substringBefore('='), Charsets.UTF_8)

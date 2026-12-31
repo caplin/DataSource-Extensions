@@ -5,7 +5,7 @@ package com.caplin.integration.datasourcex.util
  * key-value pair, and the text of the message has the same information.
  */
 object LogField {
-    /** The exact path of the subject. */
+    /** The path and the query of the subject. */
     const val PATH = "path"
 
     /** The path of the container that a row or a structure belongs to. */

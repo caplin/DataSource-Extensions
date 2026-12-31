@@ -10,23 +10,23 @@ public final class com/caplin/integration/streamlinkx/ContainerChange$Clear : co
 
 public abstract interface class com/caplin/integration/streamlinkx/ContainerChange$RowChange : com/caplin/integration/streamlinkx/ContainerChange {
 	public abstract fun getIndex ()I
-	public abstract fun getPath ()Ljava/lang/String;
+	public abstract fun getPath ()Lcom/caplin/integration/datasourcex/util/PathAndQuery;
 }
 
 public final class com/caplin/integration/streamlinkx/ContainerChange$RowChange$Added : com/caplin/integration/streamlinkx/ContainerChange$RowChange {
-	public fun <init> (ILjava/lang/String;)V
+	public fun <init> (ILcom/caplin/integration/datasourcex/util/PathAndQuery;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getIndex ()I
-	public fun getPath ()Ljava/lang/String;
+	public fun getPath ()Lcom/caplin/integration/datasourcex/util/PathAndQuery;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/caplin/integration/streamlinkx/ContainerChange$RowChange$Removed : com/caplin/integration/streamlinkx/ContainerChange$RowChange {
-	public fun <init> (ILjava/lang/String;)V
+	public fun <init> (ILcom/caplin/integration/datasourcex/util/PathAndQuery;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getIndex ()I
-	public fun getPath ()Ljava/lang/String;
+	public fun getPath ()Lcom/caplin/integration/datasourcex/util/PathAndQuery;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

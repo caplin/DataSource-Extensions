@@ -43,9 +43,9 @@ import com.caplin.integration.datasourcex.reactive.api.ServiceConfig
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.Companion.addIncludeNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.ObjectMap
-import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.LogField
 import com.caplin.integration.datasourcex.util.ObjectMappingToken
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -105,7 +105,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
             )
 
     /** Decomposes [path] into a [Request] using this namespace's extraction rules. */
-    private fun AntPatternNamespace.request(path: ExactPath): Request =
+    private fun AntPatternNamespace.request(path: PathAndQuery): Request =
         Request(
             extractPathParameters(path.path),
             extractPathVariables(path.path),
@@ -151,7 +151,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
             namespace,
             object : DataProvider {
 
-                private val subscriptions = ConcurrentHashMap<ExactPath, MappingInfo>()
+                private val subscriptions = ConcurrentHashMap<PathAndQuery, MappingInfo>()
 
                 private lateinit var publisher: Publisher
 
@@ -170,7 +170,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                     }
 
                     subscriptions
-                        .computeIfAbsent(ExactPath(request.subject)) { path ->
+                        .computeIfAbsent(PathAndQuery(request.subject)) { path ->
                             val state = flow {
                                 emitAll(supplier(namespace.request(path)))
                             }
@@ -199,7 +199,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 }
 
                 override fun onDiscard(discard: DiscardEvent) {
-                    subscriptions.remove(ExactPath(discard.subject))?.job?.cancel()
+                    subscriptions.remove(PathAndQuery(discard.subject))?.job?.cancel()
                 }
             },
         )
@@ -280,7 +280,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         namespace: AntPatternNamespace,
         config: ActiveConfig,
         supplier: suspend (Request) -> Fetched<T>,
-        createImage: MessageFactory.(path: ExactPath, value: T) -> Message,
+        createImage: MessageFactory.(path: PathAndQuery, value: T) -> Message,
     ) {
         val namespace = namespace.withUsernameDecoding(config.objectMappings)
         logBind(description, namespace, config.objectMappings)
@@ -307,7 +307,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
             bindContainers(
                 namespace,
                 config,
-                { supplier(namespace.request(it.exact)) },
+                { supplier(namespace.request(it.pathAndQuery)) },
                 ::readerOf,
             ) { path, value ->
                 createMessage(path, value)
@@ -326,7 +326,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
             bindContainers(
                 namespace,
                 config,
-                { supplier(namespace.request(it.exact)) },
+                { supplier(namespace.request(it.pathAndQuery)) },
                 ::recordReader,
             ) { path, value ->
                 createMessage(path, value)
@@ -367,14 +367,14 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         config: ActiveContainerConfig,
         supplier: suspend (Request) -> FetchedContainer<T>,
         readerOf: (T) -> FieldReader,
-        createImage: MessageFactory.(path: ExactPath, value: T) -> Message,
+        createImage: MessageFactory.(path: PathAndQuery, value: T) -> Message,
     ) {
         val rowNamespace = registerContainer("fetched container", namespace, config)
         val containers =
             FetchedContainers(
                 dataSource,
                 config,
-                { supplier(namespace.request(it.exact)) },
+                { supplier(namespace.request(it.pathAndQuery)) },
                 readerOf,
                 createImage,
             )
@@ -495,7 +495,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                 )
 
                             val sendToClientJob = flow {
-                                val path = ExactPath(channel.subject)
+                                val path = PathAndQuery(channel.subject)
                                 val request =
                                     ChannelRequest(
                                         namespace.extractPathParameters(path.path),
@@ -609,7 +609,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                 )
 
                             val sendToClientJob = flow {
-                                val path = ExactPath(channel.subject)
+                                val path = PathAndQuery(channel.subject)
                                 val request =
                                     ChannelRequest(
                                         namespace.extractPathParameters(path.path),
@@ -665,7 +665,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
             val upstreamChannel = flow.produceIn(this)
 
             val newPeerChannel: ReceiveChannel<Peer>?
-            val cachedEvents: MutableMap<ExactPath, MappingMessage>?
+            val cachedEvents: MutableMap<PathAndQuery, MappingMessage>?
             if (config.cache) {
                 newPeerChannel = produce {
                     val connectionListener = ConnectionListener { peerStatusEvent ->
@@ -725,7 +725,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 val upstreamChannel = flow.produceIn(this)
 
                 val newPeerChannel: ReceiveChannel<Peer>?
-                val cachedEvents: MutableMap<ExactPath, Message>?
+                val cachedEvents: MutableMap<PathAndQuery, Message>?
                 if (config.cache) {
                     newPeerChannel = produce {
                         val connectionListener = ConnectionListener { peerStatusEvent ->
@@ -781,7 +781,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         config: ActiveContainerConfig,
         createFlow: suspend (containerPath: ContainerPath) -> Flow<ContainerEvent<T>>,
         readerOf: (T) -> FieldReader,
-        createMessage: CachedMessageFactory.(path: ExactPath, value: T) -> Message,
+        createMessage: CachedMessageFactory.(path: PathAndQuery, value: T) -> Message,
     ) {
         val rowPattern = registerContainer("active container", containerSubjectPattern, config)
         val containers = Containers(dataSource, config, createFlow, readerOf)
@@ -799,7 +799,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
                 override fun onRequest(subject: String): Unit =
                     with(publisher) {
-                        val path = RowPath(ExactPath(subject))
+                        val path = RowPath(PathAndQuery(subject))
                         val containerPath = path.containerPath(config.rowPathSuffix)
 
                         val container = containers[containerPath]
@@ -810,7 +810,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                     payload =
                                         mapOf(LogField.CONTAINER_PATH to containerPath.toString())
                                 }
-                                publishNotFound(path.exact)
+                                publishNotFound(path.pathAndQuery)
                                 null
                             } else {
 
@@ -825,7 +825,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                 container
                                     .getRowFlow(path)
                                     .map { value ->
-                                        cachedMessageFactory.createMessage(path.exact, value)
+                                        cachedMessageFactory.createMessage(path.pathAndQuery, value)
                                     }
                                     .onCompletion { throwable ->
                                         if (throwable == null) {
@@ -837,7 +837,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                                         LogField.KEY to path.key,
                                                     )
                                             }
-                                            publishNotFound(path.exact)
+                                            publishNotFound(path.pathAndQuery)
                                         }
                                     }
                                     .onEach { message -> publish(message) }
@@ -854,7 +854,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                     }
 
                 override fun onDiscard(subject: String) {
-                    subscriptions.remove(RowPath(ExactPath(subject)))?.cancel()
+                    subscriptions.remove(RowPath(PathAndQuery(subject)))?.cancel()
                 }
             },
         )
@@ -867,14 +867,14 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
     private fun <T : Any> bindActiveSubjects(
         namespace: AntPatternNamespace,
-        createFlow: suspend (path: ExactPath) -> Flow<T>,
-        createMessage: CachedMessageFactory.(path: ExactPath, value: T) -> Message,
+        createFlow: suspend (path: PathAndQuery) -> Flow<T>,
+        createMessage: CachedMessageFactory.(path: PathAndQuery, value: T) -> Message,
     ) {
         dataSource.createCachingPublisher(
             namespace,
             object : CachingDataProvider {
 
-                private val subscriptions = ConcurrentHashMap<ExactPath, Job>()
+                private val subscriptions = ConcurrentHashMap<PathAndQuery, Job>()
 
                 private lateinit var publisher: CachingPublisher
 
@@ -883,7 +883,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 }
 
                 override fun onRequest(subject: String) {
-                    val path = ExactPath(subject)
+                    val path = PathAndQuery(subject)
                     check(!subscriptions.containsKey(path)) {
                         "Multiple subscriptions to the same subject ($path)"
                     }
@@ -907,19 +907,19 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 }
 
                 override fun onDiscard(subject: String) {
-                    subscriptions.remove(ExactPath(subject))?.cancel()
+                    subscriptions.remove(PathAndQuery(subject))?.cancel()
                 }
             },
         )
     }
 
-    private fun CachingPublisher.publishNotFound(path: ExactPath) {
+    private fun CachingPublisher.publishNotFound(path: PathAndQuery) {
         publishSubjectErrorEvent(
             cachedMessageFactory.createSubjectErrorEvent(path.value, SubjectError.NotFound),
         )
     }
 
-    private fun Publisher.publishNotFound(path: ExactPath) {
+    private fun Publisher.publishNotFound(path: PathAndQuery) {
         publishSubjectErrorEvent(
             messageFactory.createSubjectErrorEvent(path.value, SubjectError.NotFound),
         )

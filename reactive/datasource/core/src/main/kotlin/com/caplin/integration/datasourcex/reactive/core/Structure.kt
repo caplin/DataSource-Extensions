@@ -6,8 +6,8 @@ import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
-import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.LogField
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -33,7 +33,7 @@ internal class PlacedRow(val path: RowPath, val position: SortKey)
 internal class Structure(
     private val lock: ReentrantLock,
     private val publisher: Publisher,
-    private val path: ExactPath,
+    private val path: PathAndQuery,
 ) {
     private val rows = mutableListOf<PlacedRow>()
     private val positions = hashMapOf<RowPath, SortKey>()
@@ -68,7 +68,7 @@ internal class Structure(
                 }
                 if (position == null) {
                     val _ = positions.remove(path)
-                    message.removeElement(path.exact.value)
+                    message.removeElement(path.pathAndQuery.value)
                 } else {
                     val index = -(indexOf(position) + 1)
                     rows.add(index, PlacedRow(path, position))
@@ -77,8 +77,8 @@ internal class Structure(
                     // Liberator moves an element that the structure already has. The index is the
                     // position after the move.
                     if (previousIndex == null && index == rows.lastIndex)
-                        message.addElement(path.exact.value)
-                    else message.insertElement(path.exact.value, index)
+                        message.addElement(path.pathAndQuery.value)
+                    else message.insertElement(path.pathAndQuery.value, index)
                 }
                 isChanged = true
             }
@@ -97,7 +97,7 @@ internal class Structure(
 
     private fun publishImage() {
         val message = createMessage(isImage = true)
-        rows.forEach { message.addElement(it.path.exact.value) }
+        rows.forEach { message.addElement(it.path.pathAndQuery.value) }
         publisher.publishInitialMessage(message)
     }
 
@@ -120,7 +120,7 @@ internal class Structure(
 internal class StructureDataProvider(
     private val scope: CoroutineScope,
     private val lock: ReentrantLock,
-    private val serve: suspend (path: ExactPath, structure: Structure) -> Unit,
+    private val serve: suspend (path: PathAndQuery, structure: Structure) -> Unit,
 ) : DataProvider {
     private companion object {
         private val logger = KotlinLogging.logger {}
@@ -131,7 +131,7 @@ internal class StructureDataProvider(
         lateinit var job: Job
     }
 
-    private val entries = hashMapOf<ExactPath, Entry>()
+    private val entries = hashMapOf<PathAndQuery, Entry>()
     private lateinit var publisher: Publisher
 
     override fun setPublisher(publisher: Publisher) {
@@ -139,7 +139,7 @@ internal class StructureDataProvider(
     }
 
     override fun onRequest(requestEvent: RequestEvent) {
-        val path = ExactPath(requestEvent.subject)
+        val path = PathAndQuery(requestEvent.subject)
         val opened: Entry
         lock.withLock {
             val existing = entries[path]
@@ -158,7 +158,7 @@ internal class StructureDataProvider(
 
     override fun onDiscard(discardEvent: DiscardEvent) {
         lock.withLock {
-            val path = ExactPath(discardEvent.subject)
+            val path = PathAndQuery(discardEvent.subject)
             val entry = entries[path] ?: return
             entry.peers -= discardEvent.peer
             if (entry.peers.isNotEmpty()) return
@@ -168,7 +168,7 @@ internal class StructureDataProvider(
         }
     }
 
-    private suspend fun run(path: ExactPath, entry: Entry) {
+    private suspend fun run(path: PathAndQuery, entry: Entry) {
         val self = currentCoroutineContext().job
         try {
             serve(path, entry.structure)

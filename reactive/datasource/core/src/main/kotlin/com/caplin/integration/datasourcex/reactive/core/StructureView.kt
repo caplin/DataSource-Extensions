@@ -4,7 +4,7 @@ import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.Filter
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.ObjectMap
-import com.caplin.integration.datasourcex.util.ExactPath
+import com.caplin.integration.datasourcex.util.PathAndQuery
 
 /** The filter and the order of one requested structure. */
 internal class StructureView(val request: StructureRequest) {
@@ -23,7 +23,7 @@ internal class InvalidRefinementException(cause: IllegalArgumentException) :
     RuntimeException(cause.message, cause)
 
 /** Returns the view that [path] requests. */
-internal fun ActiveContainerConfig.viewOf(path: ExactPath): StructureView =
+internal fun ActiveContainerConfig.viewOf(path: PathAndQuery): StructureView =
     if (!isRefined || !StructureRequest.isRefined(path))
         StructureView(StructureRequest(ContainerPath.of(path), Filter.All, emptyList()))
     else

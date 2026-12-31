@@ -1,6 +1,6 @@
 package com.caplin.integration.streamlinkx
 
-import com.caplin.integration.datasourcex.util.ExactPath
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.streamlinkx.ContainerChange.Clear
 import com.caplin.integration.streamlinkx.ContainerChange.RowChange.Added
 import com.caplin.integration.streamlinkx.ContainerChange.RowChange.Removed
@@ -46,12 +46,12 @@ sealed interface ContainerChange {
         /** The row position the change applies to. */
         val index: Int
         /** The subject of the row that was added or removed. */
-        val path: ExactPath
+        val path: PathAndQuery
 
         /** A row for [path] was inserted at [index]. */
         class Added(
             override val index: Int,
-            override val path: ExactPath,
+            override val path: PathAndQuery,
         ) : RowChange {
             override fun equals(other: Any?): Boolean {
                 if (this === other) return true
@@ -77,7 +77,7 @@ sealed interface ContainerChange {
         /** The row for [path] at [index] was removed. */
         class Removed(
             override val index: Int,
-            override val path: ExactPath,
+            override val path: PathAndQuery,
         ) : RowChange {
             override fun equals(other: Any?): Boolean {
                 if (this === other) return true
@@ -190,8 +190,8 @@ class ErrorEvent(
  * Folds a stream of [ContainerChange]s into successive snapshots of the container's row subjects,
  * emitting the updated list after each change.
  */
-fun Flow<ContainerChange>.runningFold(): Flow<PersistentList<ExactPath>> =
-    runningFold(persistentListOf<ExactPath>()) { list, event ->
+fun Flow<ContainerChange>.runningFold(): Flow<PersistentList<PathAndQuery>> =
+    runningFold(persistentListOf<PathAndQuery>()) { list, event ->
         when (event) {
             is Added -> list.adding(event.path)
             is Removed -> list.removing(event.path)

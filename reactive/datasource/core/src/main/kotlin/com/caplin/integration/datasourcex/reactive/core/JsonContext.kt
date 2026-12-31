@@ -8,7 +8,7 @@ import com.caplin.datasource.messaging.json.JsonHandler
 import com.caplin.datasource.messaging.json.JsonMessage
 import com.caplin.integration.datasourcex.reactive.api.JsonText
 import com.caplin.integration.datasourcex.reactive.api.JsonTree
-import com.caplin.integration.datasourcex.util.ExactPath
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import java.util.concurrent.ConcurrentHashMap
 
 internal class JsonContext(private val dataSource: DataSource) {
@@ -31,7 +31,7 @@ internal class JsonContext(private val dataSource: DataSource) {
     private val jsonHandler: JsonHandler<Any?>
         get() = dataSource.extraConfiguration.jsonHandler as JsonHandler<Any?>
 
-    fun CachedMessageFactory.createMessage(path: ExactPath, value: Any): JsonMessage =
+    fun CachedMessageFactory.createMessage(path: PathAndQuery, value: Any): JsonMessage =
         createJsonMessage(path.value, toJsonValue(value))
 
     /**
@@ -39,7 +39,7 @@ internal class JsonContext(private val dataSource: DataSource) {
      * each value. The other publishers have only this deprecated function.
      */
     @Suppress("DEPRECATION")
-    fun MessageFactory.createImage(path: ExactPath, value: Any): JsonMessage =
+    fun MessageFactory.createImage(path: PathAndQuery, value: Any): JsonMessage =
         jsonHandler.let { handler ->
             createJsonImageMessage(
                 path.value,

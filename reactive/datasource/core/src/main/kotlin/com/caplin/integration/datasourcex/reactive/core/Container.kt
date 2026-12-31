@@ -3,8 +3,8 @@ package com.caplin.integration.datasourcex.reactive.core
 import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
-import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.LogField
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.locks.ReentrantLock
@@ -193,7 +193,7 @@ internal class Containers<T : Any>(
 
     operator fun get(path: ContainerPath): Container<T>? = lock.withLock { shared[path]?.container }
 
-    suspend fun serve(path: ExactPath, structure: Structure) {
+    suspend fun serve(path: PathAndQuery, structure: Structure) {
         val view = config.viewOf(path)
         val containerPath = view.request.path
         val container = acquire(containerPath)

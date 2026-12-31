@@ -8,7 +8,7 @@ import java.net.URLDecoder
  * DataSource identifies a request by this string. A reply must use the string without a change. Two
  * paths with the same query parameters in different orders are therefore different.
  */
-class ExactPath(val value: String) {
+class PathAndQuery(val value: String) {
     /** The part before the `?`. */
     val path: Path
         get() = Path(value.substringBefore('?'))
@@ -21,10 +21,10 @@ class ExactPath(val value: String) {
      * Returns a path with the query parameters in the order of their decoded names, as
      * [Subject.path] writes them. Parameters with the same name keep their order.
      */
-    fun sortedByQuery(): ExactPath {
+    fun sortedByQuery(): PathAndQuery {
         val parameters = query.split('&').filter(String::isNotEmpty).sortedBy(::nameOf)
         val suffix = if (parameters.isEmpty()) "" else parameters.joinToString("&", prefix = "?")
-        return ExactPath("$path$suffix")
+        return PathAndQuery("$path$suffix")
     }
 
     private fun nameOf(parameter: String): String {
@@ -37,7 +37,7 @@ class ExactPath(val value: String) {
     }
 
     override fun equals(other: Any?): Boolean =
-        this === other || (other is ExactPath && value == other.value)
+        this === other || (other is PathAndQuery && value == other.value)
 
     override fun hashCode(): Int = value.hashCode()
 

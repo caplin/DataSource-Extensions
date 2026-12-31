@@ -84,12 +84,12 @@ public final class com/caplin/integration/datasourcex/reactive/api/BroadcastConf
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/BroadcastEvent {
+	public fun <init> (Lcom/caplin/integration/datasourcex/util/PathAndQuery;Ljava/lang/Object;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/Object;)V
-	public final fun component1 ()Ljava/lang/String;
+	public final fun component1 ()Lcom/caplin/integration/datasourcex/util/PathAndQuery;
 	public final fun component2 ()Ljava/lang/Object;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getPath ()Ljava/lang/String;
-	public final fun getSubject ()Ljava/lang/String;
+	public final fun getPath ()Lcom/caplin/integration/datasourcex/util/PathAndQuery;
 	public final fun getValue ()Ljava/lang/Object;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -378,18 +378,6 @@ public final class com/caplin/integration/datasourcex/reactive/api/JsonTree {
 	public final fun getTree ()Ljava/lang/Object;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public abstract interface class com/caplin/integration/datasourcex/reactive/api/PathSupplier {
-	public abstract fun invoke (Ljava/lang/String;)Ljava/lang/Object;
-}
-
-public abstract interface class com/caplin/integration/datasourcex/reactive/api/PathVariablesChannelSupplier {
-	public abstract fun invoke (Ljava/lang/String;Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object;
-}
-
-public abstract interface class com/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier {
-	public abstract fun invoke (Ljava/lang/String;Ljava/util/Map;)Ljava/lang/Object;
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/RecordType : java/lang/Enum {

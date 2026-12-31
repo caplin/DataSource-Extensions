@@ -5,8 +5,8 @@ import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
-import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.LogField
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.net.URLEncoder
 
@@ -60,7 +60,7 @@ internal class RefinerMapping(private val prefix: String) : DataProvider {
          *
          * @throws IllegalArgumentException when the request has a parameter without an equivalent.
          */
-        fun toRefinedPath(refinerPath: String): ExactPath {
+        fun toRefinedPath(refinerPath: String): PathAndQuery {
             val parameters =
                 PARAMETER.findAll(refinerPath)
                     .map { it.groupValues[1] to it.groupValues[2] }
@@ -85,7 +85,7 @@ internal class RefinerMapping(private val prefix: String) : DataProvider {
                         "sort=${encode(all.joinToString(",") { it.escapeComma() })}"
                     },
                 )
-            return ExactPath("$path?${query.joinToString("&")}").sortedByQuery()
+            return PathAndQuery("$path?${query.joinToString("&")}").sortedByQuery()
         }
 
         private fun String.escapeComma() = replace(",", "@c")

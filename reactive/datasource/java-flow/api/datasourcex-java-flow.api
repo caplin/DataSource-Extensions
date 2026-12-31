@@ -44,11 +44,8 @@ public final class com/caplin/integration/datasourcex/reactive/java/BindActiveCo
 	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ContainerQuerySupplier;Lcom/caplin/integration/datasourcex/reactive/api/RowRequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
 	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ContainerQuerySupplier;Lcom/caplin/integration/datasourcex/reactive/api/RowRequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
 	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ContainerQuerySupplier;Lcom/caplin/integration/datasourcex/reactive/api/RowRequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;ILjava/lang/Object;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 	public final fun path (Ljava/lang/String;Ljava/util/Map;)V
 	public final fun path (Ljava/lang/String;Ljava/util/Map;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
@@ -56,11 +53,8 @@ public final class com/caplin/integration/datasourcex/reactive/java/BindActiveCo
 	public final fun path (Ljava/lang/String;Ljava/util/concurrent/Flow$Publisher;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerJson;Ljava/lang/String;Ljava/util/Map;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;ILjava/lang/Object;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerJson;Ljava/lang/String;Ljava/util/concurrent/Flow$Publisher;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;ILjava/lang/Object;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;ILjava/lang/Object;)V
 	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 }
 
@@ -71,11 +65,8 @@ public final class com/caplin/integration/datasourcex/reactive/java/BindActiveCo
 	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ContainerQuerySupplier;Lcom/caplin/integration/datasourcex/reactive/api/RowRequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
 	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ContainerQuerySupplier;Lcom/caplin/integration/datasourcex/reactive/api/RowRequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
 	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ContainerQuerySupplier;Lcom/caplin/integration/datasourcex/reactive/api/RowRequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;ILjava/lang/Object;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 	public final fun path (Ljava/lang/String;Ljava/util/Map;)V
 	public final fun path (Ljava/lang/String;Ljava/util/Map;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
@@ -83,11 +74,8 @@ public final class com/caplin/integration/datasourcex/reactive/java/BindActiveCo
 	public final fun path (Ljava/lang/String;Ljava/util/concurrent/Flow$Publisher;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerRecord;Ljava/lang/String;Ljava/util/Map;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;ILjava/lang/Object;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerRecord;Ljava/lang/String;Ljava/util/concurrent/Flow$Publisher;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;ILjava/lang/Object;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;ILjava/lang/Object;)V
 	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveContainerRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 }
 
@@ -98,11 +86,8 @@ public final class com/caplin/integration/datasourcex/reactive/java/BindActiveJs
 	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
 	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
 	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;ILjava/lang/Object;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 	public final fun path (Ljava/lang/String;Ljava/lang/Object;)V
 	public final fun path (Ljava/lang/String;Ljava/lang/Object;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
@@ -110,20 +95,14 @@ public final class com/caplin/integration/datasourcex/reactive/java/BindActiveJs
 	public final fun path (Ljava/lang/String;Ljava/util/concurrent/Flow$Publisher;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveJson;Ljava/lang/String;Ljava/lang/Object;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;ILjava/lang/Object;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveJson;Ljava/lang/String;Ljava/util/concurrent/Flow$Publisher;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;ILjava/lang/Object;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;ILjava/lang/Object;)V
 	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveJson;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 }
 
 public final class com/caplin/integration/datasourcex/reactive/java/BindActiveMapping {
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveMapping;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;ILjava/lang/Object;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveMapping;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 	public final fun path (Ljava/lang/String;Lcom/caplin/integration/datasourcex/util/Subject;)V
 	public final fun path (Ljava/lang/String;Lcom/caplin/integration/datasourcex/util/Subject;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
@@ -131,11 +110,8 @@ public final class com/caplin/integration/datasourcex/reactive/java/BindActiveMa
 	public final fun path (Ljava/lang/String;Ljava/util/concurrent/Flow$Publisher;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveMapping;Ljava/lang/String;Lcom/caplin/integration/datasourcex/util/Subject;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;ILjava/lang/Object;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveMapping;Ljava/lang/String;Ljava/util/concurrent/Flow$Publisher;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;ILjava/lang/Object;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveMapping;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;ILjava/lang/Object;)V
 	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveMapping;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 }
 
@@ -146,11 +122,8 @@ public final class com/caplin/integration/datasourcex/reactive/java/BindActiveRe
 	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
 	public final fun fetchedPattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
 	public static synthetic fun fetchedPattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;ILjava/lang/Object;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 	public final fun path (Ljava/lang/String;Ljava/util/Map;)V
 	public final fun path (Ljava/lang/String;Ljava/util/Map;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
@@ -158,11 +131,8 @@ public final class com/caplin/integration/datasourcex/reactive/java/BindActiveRe
 	public final fun path (Ljava/lang/String;Ljava/util/concurrent/Flow$Publisher;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveRecord;Ljava/lang/String;Ljava/util/Map;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;ILjava/lang/Object;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveRecord;Ljava/lang/String;Ljava/util/concurrent/Flow$Publisher;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;ILjava/lang/Object;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;)V
-	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesSupplier;ILjava/lang/Object;)V
 	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindActiveRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/RequestSupplier;ILjava/lang/Object;)V
 }
 
@@ -212,27 +182,19 @@ public final class com/caplin/integration/datasourcex/reactive/java/BindChannel 
 
 public final class com/caplin/integration/datasourcex/reactive/java/BindChannelJson {
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelRequestSupplier;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesChannelSupplier;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindChannelJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelRequestSupplier;ILjava/lang/Object;)V
-	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindChannelJson;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesChannelSupplier;ILjava/lang/Object;)V
 	public final fun path (Ljava/lang/String;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelSupplier;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindChannelJson;Ljava/lang/String;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelSupplier;ILjava/lang/Object;)V
 	public final fun pattern (Ljava/lang/String;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelRequestSupplier;)V
-	public final fun pattern (Ljava/lang/String;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesChannelSupplier;)V
 	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindChannelJson;Ljava/lang/String;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelRequestSupplier;ILjava/lang/Object;)V
-	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindChannelJson;Ljava/lang/String;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesChannelSupplier;ILjava/lang/Object;)V
 }
 
 public final class com/caplin/integration/datasourcex/reactive/java/BindChannelRecord {
 	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelRequestSupplier;)V
-	public final fun namespace (Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesChannelSupplier;)V
 	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindChannelRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelRequestSupplier;ILjava/lang/Object;)V
-	public static synthetic fun namespace$default (Lcom/caplin/integration/datasourcex/reactive/java/BindChannelRecord;Lcom/caplin/integration/datasourcex/util/AntPatternNamespace;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesChannelSupplier;ILjava/lang/Object;)V
 	public final fun path (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelSupplier;)V
 	public static synthetic fun path$default (Lcom/caplin/integration/datasourcex/reactive/java/BindChannelRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelSupplier;ILjava/lang/Object;)V
 	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelRequestSupplier;)V
-	public final fun pattern (Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesChannelSupplier;)V
 	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindChannelRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/ChannelRequestSupplier;ILjava/lang/Object;)V
-	public static synthetic fun pattern$default (Lcom/caplin/integration/datasourcex/reactive/java/BindChannelRecord;Ljava/lang/String;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;Lcom/caplin/integration/datasourcex/reactive/api/PathVariablesChannelSupplier;ILjava/lang/Object;)V
 }
 

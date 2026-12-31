@@ -1,8 +1,8 @@
-# The string form of a subject has the type `ExactPath`, and a variable has the name of its type
+# The string form of a subject has the type `PathAndQuery`, and a variable has the name of its type
 
 Across both product lines (`datasourcex` and `sl4jx`), the string form of a subject has a type:
 
-- **`ExactPath`** is the string by which a peer requests a subject, with its query. DataSource identifies a request by
+- **`PathAndQuery`** is the string by which a peer requests a subject, with its query. DataSource identifies a request by
   this string. A reply must use the string without a change.
 - **`Path`** is the part before the `?`. A namespace matches this part, and extracts the path variables from it.
 
@@ -13,7 +13,7 @@ The core module has two internal types. `ContainerPath` is the identity of a Con
 sort of a request, and sorts the query parameters by name. `RowPath` is the path of a Row.
 
 A variable, parameter or property has the name of the type that it holds. The name is `path` for a `Path` or an
-`ExactPath`, and `subject` for a `Subject`. The convention applies to public code, internal code and the code that
+`PathAndQuery`, and `subject` for a `Subject`. The convention applies to public code, internal code and the code that
 `buildSrc` generates. Method names describe an operation, for example `getSubject(subject: Subject)`.
 
 ## Query parameters
@@ -21,7 +21,7 @@ A variable, parameter or property has the name of the type that it holds. The na
 `Subject.path` writes the query parameters in the order of their names, and so does the TypeScript client. A receiver
 must not rely on this order, because another client can send a different order.
 
-- Two orders of the same parameters are two different requests. The library replies to each with its own `ExactPath`.
+- Two orders of the same parameters are two different requests. The library replies to each with its own `PathAndQuery`.
 - Two orders of the same parameters name the same Container. Both structures share its Rows.
 
 ## Consequences

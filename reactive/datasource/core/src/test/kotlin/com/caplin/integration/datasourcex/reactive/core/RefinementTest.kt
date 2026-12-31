@@ -2,7 +2,7 @@ package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.Sort
-import com.caplin.integration.datasourcex.util.ExactPath
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
@@ -20,7 +20,7 @@ private val TYPES =
     )
 
 private fun parse(query: String, defaultOrder: List<Sort> = emptyList()) =
-    StructureRequest.parse(ExactPath("/TRADES/X?$query"), TYPES, defaultOrder)
+    StructureRequest.parse(PathAndQuery("/TRADES/X?$query"), TYPES, defaultOrder)
 
 private fun encode(value: String) = URLEncoder.encode(value, Charsets.UTF_8)
 
@@ -165,7 +165,7 @@ class RefinementTest :
                     "/X?sort=a:text:ascending;sort=b" to "/X?filter=",
                 )
                 .forEach { (refiner, refined) ->
-                    RefinerMapping.toRefinedPath(refiner) shouldBe ExactPath(refined)
+                    RefinerMapping.toRefinedPath(refiner) shouldBe PathAndQuery(refined)
                 }
             listOf("groupby=a", "aggregate=sum:a:b", "having=a>1", "mapsuffix=x", "mapPrefix=x")
                 .forEach {
@@ -221,7 +221,7 @@ class RefinementTest :
             val state = FieldType.ordered("orderState", "New", "Working", "Filled")
             val types = mapOf("State" to state)
             fun request(query: String) =
-                StructureRequest.parse(ExactPath("/X?$query"), types, emptyList())
+                StructureRequest.parse(PathAndQuery("/X?$query"), types, emptyList())
             val rows = listOf("Filled", "Unknown", "New", null, "Working")
             fun rowOf(value: String?) = FieldReader { value }
 
@@ -250,7 +250,7 @@ class RefinementTest :
             val order =
                 SortOrder(
                     StructureRequest.parse(
-                            ExactPath("/X?sort=Tenor:tenor:descending"),
+                            PathAndQuery("/X?sort=Tenor:tenor:descending"),
                             mapOf("Tenor" to tenor),
                             emptyList(),
                         )
@@ -271,7 +271,7 @@ class RefinementTest :
                     }
             fun matches(filter: String, value: String) =
                 StructureRequest.parse(
-                        ExactPath("/X?filter=${encode(filter)}"),
+                        PathAndQuery("/X?filter=${encode(filter)}"),
                         mapOf("Pair" to pair),
                         emptyList(),
                     )
@@ -294,20 +294,21 @@ class RefinementTest :
 
         test("the Subject of a row holds the query of the container after the key") {
             listOf("/TRADES/X", "/TRADES/X?day=1/2&desk=3").forEach { path ->
-                val container = ContainerPath.of(ExactPath(path))
+                val container = ContainerPath.of(PathAndQuery(path))
                 val row = container.rowPath("a/b?c", "-items")
                 row.containerPath("-items") shouldBe container
                 row.key shouldBe "a/b?c"
             }
-            ContainerPath.of(ExactPath("/TRADES/X?desk=2&day=1")).rowPath("7", "-items") shouldBe
-                RowPath(ExactPath("/TRADES/X-items/7?day=1&desk=2"))
+            ContainerPath.of(PathAndQuery("/TRADES/X?desk=2&day=1")).rowPath("7", "-items") shouldBe
+                RowPath(PathAndQuery("/TRADES/X-items/7?day=1&desk=2"))
         }
 
         test("only a query with a filter or a sort is refined") {
-            StructureRequest.isRefined(ExactPath("/TRADES/X?filter=a%3D1")) shouldBe true
-            StructureRequest.isRefined(ExactPath("/TRADES/X?book=7&sort=a:text:ascending")) shouldBe
-                true
-            StructureRequest.isRefined(ExactPath("/TRADES/X")) shouldBe false
-            StructureRequest.isRefined(ExactPath("/TRADES/X?book=7")) shouldBe false
+            StructureRequest.isRefined(PathAndQuery("/TRADES/X?filter=a%3D1")) shouldBe true
+            StructureRequest.isRefined(
+                PathAndQuery("/TRADES/X?book=7&sort=a:text:ascending"),
+            ) shouldBe true
+            StructureRequest.isRefined(PathAndQuery("/TRADES/X")) shouldBe false
+            StructureRequest.isRefined(PathAndQuery("/TRADES/X?book=7")) shouldBe false
         }
     })

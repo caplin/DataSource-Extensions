@@ -2,8 +2,8 @@
 
 package com.caplin.integration.streamlinkx
 
-import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.LogField
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.streamlinkx.ContainerChange.Clear
@@ -480,13 +480,15 @@ private constructor(
 
                                     override fun insert(index: Int, element: ContainerElement) {
                                         changes =
-                                            changes.adding(Added(index, ExactPath(element.subject)))
+                                            changes.adding(
+                                                Added(index, PathAndQuery(element.subject)),
+                                            )
                                     }
 
                                     override fun remove(index: Int, element: ContainerElement) {
                                         changes =
                                             changes.adding(
-                                                Removed(index, ExactPath(element.subject)),
+                                                Removed(index, PathAndQuery(element.subject)),
                                             )
                                     }
 
@@ -552,7 +554,7 @@ private constructor(
                 }
 
             private fun <T> getSubject(
-                path: ExactPath,
+                path: PathAndQuery,
                 block: (SendChannel<Event<T>>) -> SubscriptionListener,
             ): Flow<Event<T>> = callbackFlow {
                 kLogger.atInfo {

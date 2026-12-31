@@ -1,11 +1,11 @@
 package com.caplin.integration.datasourcex.reactive.api
 
-import com.caplin.integration.datasourcex.util.ExactPath
+import com.caplin.integration.datasourcex.util.PathAndQuery
 
-class BroadcastEvent<out T : Any>(val path: ExactPath, val value: T) {
-    constructor(path: String, value: T) : this(ExactPath(path), value)
+class BroadcastEvent<out T : Any>(val path: PathAndQuery, val value: T) {
+    constructor(path: String, value: T) : this(PathAndQuery(path), value)
 
-    operator fun component1(): ExactPath = path
+    operator fun component1(): PathAndQuery = path
 
     operator fun component2(): T = value
 

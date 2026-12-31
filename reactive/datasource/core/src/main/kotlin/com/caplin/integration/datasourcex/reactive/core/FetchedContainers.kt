@@ -12,7 +12,7 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
-import com.caplin.integration.datasourcex.util.ExactPath
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
@@ -45,7 +45,7 @@ internal class FetchedContainers<T : Any>(
     private val config: ActiveContainerConfig,
     private val supplier: suspend (path: ContainerPath) -> FetchedContainer<T>,
     private val readerOf: (T) -> FieldReader,
-    private val createImage: MessageFactory.(path: ExactPath, value: T) -> Message,
+    private val createImage: MessageFactory.(path: PathAndQuery, value: T) -> Message,
 ) {
     /** What a structure last read for a Row. */
     private class KnownRow(var version: Version, val sequence: Long, var position: SortKey?) {
@@ -251,7 +251,7 @@ internal class FetchedContainers<T : Any>(
             }
 
             override fun onRequest(requestEvent: RequestEvent) {
-                val path = RowPath(ExactPath(requestEvent.subject))
+                val path = RowPath(PathAndQuery(requestEvent.subject))
                 val containerPath = path.containerPath(config.rowPathSuffix)
                 lock.withLock {
                     val rows = rowsByContainer.getOrPut(containerPath) { hashMapOf() }
@@ -261,7 +261,7 @@ internal class FetchedContainers<T : Any>(
             }
 
             override fun onDiscard(discardEvent: DiscardEvent) {
-                val path = RowPath(ExactPath(discardEvent.subject))
+                val path = RowPath(PathAndQuery(discardEvent.subject))
                 val containerPath = path.containerPath(config.rowPathSuffix)
                 lock.withLock {
                     val row = rowsByContainer[containerPath]?.get(path) ?: return
@@ -271,7 +271,7 @@ internal class FetchedContainers<T : Any>(
 
             private fun open(containerPath: ContainerPath, path: RowPath): FetchedSubject<T> {
                 val outlet =
-                    PublisherOutlet(publisher, path.exact, createImage) {
+                    PublisherOutlet(publisher, path.pathAndQuery, createImage) {
                         val _ = removeRow(containerPath, path)
                     }
                 return FetchedSubject(scope, lock, outlet).also {
@@ -282,7 +282,7 @@ internal class FetchedContainers<T : Any>(
 
     val structureProvider: DataProvider = StructureDataProvider(scope, lock, ::serve)
 
-    private suspend fun serve(path: ExactPath, structure: Structure) {
+    private suspend fun serve(path: PathAndQuery, structure: Structure) {
         val view = config.viewOf(path)
         val container = acquire(view.request.path)
         val open = OpenStructure(container.path, view)

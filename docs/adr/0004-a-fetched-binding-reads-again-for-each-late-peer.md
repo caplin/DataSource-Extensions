@@ -79,6 +79,9 @@ selects a Container. Spring calls the method for the first request. A late peer 
 
 - **Run the supplier again for each late peer.** The library would restart a stream for all peers, and an adapter could not
   combine the queries.
+- **One Flow whose first event is the current value.** The library would open the Flow again for each late peer, and
+  would drop its subscription to the changes. A Flow that has only changes has the same type, but leaves the late peer
+  without a value.
 - **Batch in the library.** One failed query would publish NotFound for up to 500 Subjects.
 - **A fetch timeout in the library.** The Liberator already has a request timeout. A timeout in the library would publish
   NotFound to the peers that have a value, because the SDK sends NotFound to all the peers of a Subject.
@@ -99,6 +102,5 @@ selects a Container. Spring calls the method for the first request. A late peer 
   recommends a query timeout that is shorter than the request timeout of the Liberator. A fetch for a Row that missed a
   change depends on the query timeout, because the peers of the Row already have a value.
 - The `version` of `Versioned` and `VersionedMapEvent` changes from `Long` to `Version`. This change breaks the public
-  API. The release is a minor release, 3.6.0, because a search of the Caplin projects found no use of these types outside
-  this repository.
+  API, so the release is 4.0.0.
 - Containers that hold the same Rows can share a Subject through a Mapping. A Mapping is the only way to share these Rows.

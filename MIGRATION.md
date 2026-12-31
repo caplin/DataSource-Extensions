@@ -1,6 +1,43 @@
 # Migration guide
 
-## 3.5 → 3.6
+## 3.5 → 4.0
+
+### Paths
+
+The string form of a subject has the type `PathAndQuery`. The part before the `?` has the type `Path`.
+
+- `Subject.path`, `BroadcastEvent.path`, and the `path` of the `sl4jx` events `Added` and `Removed` are a
+  `PathAndQuery`. Use `path.value` or `path.toString()` for the text.
+- `BroadcastEvent` keeps a constructor that takes the path as a `String`.
+- `AntPatternNamespace.extractPathVariables` and `extractPathParameters` take a `Path`. `extractQueryParameters` takes a
+  `PathAndQuery`.
+
+### Suppliers
+
+- In the Kotlin API, a supplier is a suspending function in place of a `RequestSupplier`, a `ChannelRequestSupplier` or
+  a `ChannelSupplier`. A lambda needs no change. Replace `RequestSupplier { … }` with a lambda.
+- `PathSupplier`, `PathVariablesSupplier`, `PathVariablesChannelSupplier` and the functions that take them are removed.
+  Use the `path` and the `pathVariables` of the request.
+- `BroadcastEvent.subject` is removed. Use `path`.
+- `toFlowMapIn` is removed. Use `flowMapIn`.
+
+### Object mappings
+
+`objectMappings` and `AntPatternNamespace.getObjectMap` take an `ObjectMappingToken` in place of a `String`:
+
+```kotlin
+objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
+```
+
+The `IngressToken` constants of the Spring starter do not change.
+
+### Containers
+
+- Two subjects with the same query parameters in different orders share one container. The library calls the supplier
+  once for them.
+- The query of a container goes after the key in the subject of a row: `/TRADES/X-items/7?day=1`.
+
+### Versions
 
 A version holds one number for each source of a value. `Versioned.version`, `VersionedMapEvent.version` and the
 results of `StoreWriter` change from `Long` to `Version`.
@@ -9,7 +46,12 @@ results of `StoreWriter` change from `Long` to `Version`.
 - In a `StoreWriter`, return `Version(number)` from `write`, `writeAll` and `delete`.
 - In place of `a.version > b.version`, use `a.version.isNewerThan(b.version)`.
 - In JSON, a version with one number is a number. A version with several numbers is an array.
-- Version 3.6 changes the Fory form of `VersionedMapEvent`. Upgrade the applications that exchange it at the same time.
+- Version 4.0 changes the Fory form of `VersionedMapEvent`. Upgrade the applications that exchange it at the same time.
+
+### Logs
+
+`KLogger` and `getLogger` are deprecated. Use `io.github.oshai:kotlin-logging-jvm`. The log events of the libraries have
+fields, such as `path`. `LogField` lists their names.
 
 ## 2.x (Spring Boot 3.5) → 3.x (Spring Boot 4.0)
 

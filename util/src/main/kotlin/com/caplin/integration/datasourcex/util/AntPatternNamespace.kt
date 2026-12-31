@@ -104,7 +104,7 @@ constructor(pattern: String, val rawPathVariables: Set<String> = emptySet()) : N
     private val matcher = AntRegexPathMatcher(pattern)
 
     /** Returns whether the part of [subject] before the `?` matches the [pattern]. */
-    override fun match(subject: String): Boolean = match(ExactPath(subject).path)
+    override fun match(subject: String): Boolean = match(PathAndQuery(subject).path)
 
     /** Returns whether [path] matches the [pattern]. */
     fun match(path: Path): Boolean = matcher.regex.matchEntire(path.value) != null
@@ -149,7 +149,7 @@ constructor(pattern: String, val rawPathVariables: Set<String> = emptySet()) : N
      * @return A map of query parameter names to values, or an empty map when the subject has no
      *   query.
      */
-    fun extractQueryParameters(path: ExactPath): SortedMap<String, String> =
+    fun extractQueryParameters(path: PathAndQuery): SortedMap<String, String> =
         parseQueryString(path.query)
 
     /** Returns a copy of this namespace with [rawPathVariables] replaced. */

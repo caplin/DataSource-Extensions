@@ -4,8 +4,9 @@ import com.caplin.integration.datasourcex.util.store.Versioned
 import kotlinx.coroutines.flow.Flow
 
 /**
- * The source of one Subject of a Fetched binding. The library keeps the version of the value and
- * discards the value. When a late peer requests the Subject, the library calls [fetch] again.
+ * The source of one Subject of a Fetched binding. The library calls [fetch] many times: for the
+ * first peer, and again for each late peer. Between the calls, it keeps the version of the value
+ * and discards the value.
  *
  * @property fetch reads the current value. It returns `null` when the value does not exist. When
  *   [fetch] throws or returns `null` and every peer waits for a value, the library publishes
