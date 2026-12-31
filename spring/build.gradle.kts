@@ -8,6 +8,7 @@ description = "Spring Boot integration for DataSource"
 
 dependencies {
     api(project(":reactive:datasourcex-kotlin"))
+    implementation(project(":reactive:datasourcex-reactive-core"))
     api("org.springframework:spring-messaging")
     api("io.projectreactor:reactor-core")
     implementation(libs.kotlin.logging)

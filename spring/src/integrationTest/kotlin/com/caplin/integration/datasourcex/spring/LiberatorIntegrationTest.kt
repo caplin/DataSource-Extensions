@@ -6,6 +6,8 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.U
 import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainerConfig
+import com.caplin.integration.datasourcex.reactive.api.FieldValue
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
@@ -13,6 +15,7 @@ import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_TYPE1
 import com.caplin.integration.datasourcex.spring.annotations.DataService
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
+import com.caplin.integration.datasourcex.spring.annotations.IngressToken
 import com.caplin.integration.datasourcex.spring.annotations.IngressToken.USER_ID
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.store.Versioned
@@ -36,6 +39,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -44,6 +48,7 @@ import org.springframework.beans.factory.getBean
 import org.springframework.boot.WebApplicationType
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
 import org.springframework.boot.builder.SpringApplicationBuilder
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.messaging.handler.annotation.DestinationVariable
@@ -160,6 +165,20 @@ class LiberatorIntegrationTest :
             }
         }
 
+        test("a settings bean refines a container that has the username in its subject") {
+            val subject =
+                Subject(
+                    listOf("refined", "BOOK"),
+                    mapOf("filter" to "px>5", "sort" to "px:number:descending"),
+                )
+            client.getContainer(subject).filterIsUpdate().filterIsInstance<Added>().test(TIMEOUT) {
+                awaitItem().path.value shouldBe "/refined/alice/BOOK-items/c"
+                awaitItem().path.value shouldBe "/refined/alice/BOOK-items/b"
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
         test("a request-stream channel responds to the message of the client") {
             client.jsonChannel(Subject("echo", "42"), sendAndHold(mapOf("ping" to "1"))).test(
                 TIMEOUT,
@@ -215,7 +234,11 @@ class LiberatorIntegrationTest :
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
     @Import(TestController::class)
-    class TestApplication
+    class TestApplication {
+        @Bean
+        fun refinedSettings() =
+            BindingSettings<FetchedContainerConfig>("/refined/{user}/BOOK") { refine {} }
+    }
 
     @DataService(SERVICE)
     class TestController {
@@ -271,6 +294,22 @@ class LiberatorIntegrationTest :
             FetchedContainer(
                 keys = { ContainerKeys.Rows(mapOf("1" to RowVersion(1))) },
                 fetch = { Versioned(mapOf("px" to "100", "book" to id), 1) },
+                changes = { sendAndHold() },
+            )
+
+        @DataMessageMapping("/refined/{user}/BOOK", type = RECORD_GENERIC)
+        fun refined(
+            @IngressDestinationVariable(IngressToken.USER_ID) user: String,
+        ): FetchedContainer<Map<String, String>> =
+            FetchedContainer(
+                keys = { query ->
+                    ContainerKeys.Rows(
+                        mapOf("a" to "4", "b" to "6", "c" to "8").mapValues { (_, px) ->
+                            RowVersion(1, query.fields.associateWith { FieldValue.of(px) })
+                        },
+                    )
+                },
+                fetch = { key -> Versioned(mapOf("px" to key, "user" to user), 1) },
                 changes = { sendAndHold() },
             )
 

@@ -43,11 +43,29 @@ fun trades(@DestinationVariable book: String): FetchedContainer<Trade> =
     )
 ```
 
-`keys` returns a `RowVersion` for each key, or `ContainerKeys.Empty` with a message to show in place of the rows. Its `ContainerQuery` parameter holds the limit and the refinement of a request.
-The starter does not support these settings. The method can ignore the parameter.
+`keys` returns a `RowVersion` for each key, or `ContainerKeys.Empty` with a message to show in place of the rows. Its `ContainerQuery` parameter holds the limit and the refinement of a request. The method can ignore the parameter
+when the container has no limit and is not refined.
 
 In Java, `FetchedSources.fetched` and `FetchedSources.fetchedContainer` create these values from publishers. The rules for
 versions, failures and timeouts are in the documentation of `datasourcex-kotlin`.
+
+### Settings of a pattern
+
+The annotations have the most frequent settings. For another setting, declare a `BindingSettings` bean with the pattern of
+the method. This bean lets a client request the trades with a filter and an order:
+
+```kotlin
+@Bean
+fun tradeSettings() =
+    BindingSettings<FetchedContainerConfig>("/trades/{book}") {
+        limit = { 500 }
+        refine { defaultOrder = listOf(Sort("executedAt", FieldType.INSTANT, isDescending = true)) }
+    }
+```
+
+The method decides the type of the configuration: `ActiveConfig`, `ActiveContainerConfig`, `FetchedConfig`,
+`FetchedContainerConfig` or `ChannelConfig`. The application does not start when the type is incorrect, or when no method
+has the pattern. The documentation of `datasourcex-kotlin` describes refined containers.
 
 ### Usernames in subjects
 

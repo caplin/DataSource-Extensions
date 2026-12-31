@@ -11,8 +11,11 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.U
 import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainerConfig
+import com.caplin.integration.datasourcex.reactive.api.FieldValue
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.reactive.api.SubjectException
+import com.caplin.integration.datasourcex.spring.BindingSettings
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
@@ -148,6 +151,15 @@ class DataSourceEndToEndTest : FunSpec() {
                 fake.errors shouldContain ("/denied/flow" to SubjectError.ReadDeny)
                 fake.errors shouldContain ("/denied/fetched" to SubjectError.ReadDeny)
                 fake.errors shouldContain ("/broken?error=1" to SubjectError.Unavailable)
+            }
+        }
+
+        test("a settings bean refines a container") {
+            val path = "/refined/X?filter=px%3E5&sort=px:number:descending"
+            fake.request(path)
+            eventually(TIMEOUT) {
+                fake.publishedContainers shouldContain
+                    (path to listOf("/refined/X-items/c", "/refined/X-items/b"))
             }
         }
 
@@ -300,6 +312,39 @@ class DataSourceEndToEndTest : FunSpec() {
                 }
             failure.cause?.message shouldContainText "/conflict/{key}"
         }
+
+        mapOf(
+                UnknownPattern::class.java to "pattern /unknown, and no handler method has it",
+                WrongConfiguration::class.java to "The settings of /price/{ccy} are for",
+            )
+            .forEach { (configuration, message) ->
+                test("the startup fails for the settings of ${configuration.simpleName}") {
+                    val failure =
+                        shouldThrow<ApplicationContextException> {
+                            SpringApplicationBuilder(
+                                    TestConfig::class.java,
+                                    TestController::class.java,
+                                    configuration,
+                                    DataSourceAutoConfiguration::class.java,
+                                    DataSourceServerAutoConfiguration::class.java,
+                                )
+                                .web(WebApplicationType.NONE)
+                                .run("--caplin.datasource.managed.discovery.hostname=localhost")
+                                .close()
+                        }
+                    failure.cause?.message shouldContainText message
+                }
+            }
+    }
+
+    @Configuration
+    class UnknownPattern {
+        @Bean fun settings() = BindingSettings<FetchedContainerConfig>("/unknown") { refine {} }
+    }
+
+    @Configuration
+    class WrongConfiguration {
+        @Bean fun settings() = BindingSettings<FetchedContainerConfig>("/price/{ccy}") { refine {} }
     }
 
     @DataService
@@ -339,6 +384,23 @@ class DataSourceEndToEndTest : FunSpec() {
         @DataMessageMapping("/ticks")
         fun ticks(): Flow<Any> =
             flowOf(mapOf("seq" to "1"), mapOf("seq" to "2"), mapOf("seq" to "3"))
+
+        @DataMessageMapping("/refined/{id}", type = RECORD_GENERIC)
+        fun refined(): FetchedContainer<Map<String, String>> =
+            FetchedContainer(
+                keys = { query ->
+                    ContainerKeys.Rows(
+                        mapOf("a" to "4", "b" to "6", "c" to "8", "d" to "9").mapValues { (_, px) ->
+                            RowVersion(
+                                1,
+                                query.fields.associateWith { FieldValue.of(px) },
+                            )
+                        },
+                    )
+                },
+                fetch = { null },
+                changes = { flow { awaitCancellation() } },
+            )
 
         @DataMessageMapping("/context/flow")
         fun contextOfFlow(): Flow<Any> {
@@ -455,6 +517,13 @@ class DataSourceEndToEndTest : FunSpec() {
         @Bean fun fakeDataSource(): FakeDataSource = fake
 
         @Bean fun dataSource(): DataSource = fake.dataSource
+
+        @Bean
+        fun refinedSettings() =
+            BindingSettings<FetchedContainerConfig>("/refined/{id}") {
+                limit = { 2 }
+                refine {}
+            }
 
         @Bean fun objectMapper(): ObjectMapper = jacksonMapperBuilder().build()
     }

@@ -1,3 +1,13 @@
+public final class com/caplin/integration/datasourcex/spring/BindingSettings {
+	public static final field Companion Lcom/caplin/integration/datasourcex/spring/BindingSettings$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
+	public final fun getPattern ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/Class;
+}
+
+public final class com/caplin/integration/datasourcex/spring/BindingSettings$Companion {
+}
+
 public final class com/caplin/integration/datasourcex/spring/DataSourceConfigurationProperties {
 	public fun <init> (Lcom/caplin/integration/datasourcex/spring/DataSourceConfigurationProperties$Provided;Lcom/caplin/integration/datasourcex/spring/DataSourceConfigurationProperties$Managed;)V
 	public fun <init> (Lcom/caplin/integration/datasourcex/spring/DataSourceConfigurationProperties$Provided;Lcom/caplin/integration/datasourcex/spring/DataSourceConfigurationProperties$Managed;Z)V

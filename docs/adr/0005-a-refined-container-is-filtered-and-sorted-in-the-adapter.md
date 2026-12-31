@@ -74,4 +74,5 @@ still publishes the values of its Rows with the `CachingPublisher`, which sends 
   `structureDebounce` allows.
 - A structure of a Fetched container keeps the Version and the position of each Row that it read.
 - A Container that serves many different filters has a structure in memory for each open Subject.
-- An endpoint of the Spring starter has no `refinement` setting.
+- In the Spring starter, a `BindingSettings` bean refines the container of a handler method. An annotation cannot hold the
+  settings, because some of them are functions.

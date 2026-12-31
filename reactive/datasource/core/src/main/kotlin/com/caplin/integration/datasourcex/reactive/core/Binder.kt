@@ -151,8 +151,7 @@ private constructor(
         val config = with(configure) { ActiveConfig.Mapping().apply { invoke() } }
         val namespace = namespace.withUsernameDecoding(config)
         logBind("active mapping", namespace, config.objectMappings)
-        serviceInfo?.registerNamespace(namespace, config.objectMappings)
-        serviceInfo?.registerQueries(namespace, config.objectMappings)
+        serviceInfo?.register(ServiceRoute.of(namespace, config), config)
         config.refinerPrefix?.let { bindRefinerMapping(it, namespace, config.objectMappings) }
 
         dataSource.createActivePublisher(
@@ -397,19 +396,12 @@ private constructor(
         namespace: AntPatternNamespace,
         config: ContainerConfig,
     ): AntPatternNamespace {
-        val rowNamespace =
-            AntPatternNamespace("${namespace.pattern}${config.rowPathSuffix}/{itemId}")
+        val rowNamespace = with(ServiceRoute) { config.rowNamespace(namespace) }
         logBind(what, namespace, config.objectMappings)
         logBind("container row", rowNamespace)
-
-        serviceInfo?.registerNamespace(namespace, config.objectMappings)
-        serviceInfo?.registerNamespace(rowNamespace, emptyMap())
-        config.refinement?.let { refinement ->
-            serviceInfo?.registerQueries(namespace, config.objectMappings)
-            serviceInfo?.registerQueries(rowNamespace, emptyMap())
-            refinement.refinerPrefix?.let {
-                bindRefinerMapping(it, namespace, config.objectMappings)
-            }
+        serviceInfo?.register(ServiceRoute.of(namespace, config), config)
+        config.refinement?.refinerPrefix?.let {
+            bindRefinerMapping(it, namespace, config.objectMappings)
         }
         return rowNamespace
     }
@@ -419,10 +411,8 @@ private constructor(
         container: AntPatternNamespace,
         objectMappings: Map<String, ObjectMappingToken>?,
     ) {
-        val namespace = AntPatternNamespace("$prefix${container.pattern}")
+        val namespace = ServiceRoute.refinerNamespace(prefix, container)
         logBind("mapping of the Refiner", namespace, objectMappings)
-        serviceInfo?.registerNamespace(namespace, objectMappings)
-        serviceInfo?.registerQueries(namespace, objectMappings)
         dataSource.createActivePublisher(namespace, RefinerMapping(prefix))
     }
 
@@ -966,15 +956,11 @@ private constructor(
         service.addIncludeNamespace(antPatternNamespace)
     }
 
-    private fun ServiceInfo.registerQueries(
-        namespace: AntPatternNamespace,
-        mappings: Map<String, ObjectMappingToken>?,
-    ) {
-        mappings?.takeIf(Map<String, ObjectMappingToken>::isNotEmpty)?.let {
-            objectMaps += RefinedRouting.objectMap(namespace.getObjectMap(it))
+    private fun ServiceInfo.register(routes: List<ServiceRoute>, config: SubjectConfig) =
+        routes.forEach {
+            it.includeIn(service)
+            objectMaps += it.objectMaps(config)
         }
-        service.addIncludePattern(RefinedRouting.includePattern(namespace))
-    }
 
     private fun ServiceInfo.finalise(dataSource: DataSource) {
         // Liberator applies the first object map that matches, and a map's wildcards span `/`, so
