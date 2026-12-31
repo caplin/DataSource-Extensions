@@ -88,8 +88,6 @@ class RefinementTest :
             shouldThrow<IllegalArgumentException> { parse("filter=a%3D@") }
         }
 
-        test("currency pairs") {}
-
         test("one element of an array is sufficient") {
             matches("a=x", "a" to listOf("y", "x")) shouldBe true
             matches("a>5", "a" to listOf(1, 2)) shouldBe false
@@ -184,6 +182,13 @@ class RefinementTest :
                 listOf(Sort("at", FieldType.INSTANT))
         }
 
+        test("a sort by an unknown type compares text, unless the field has a declared type") {
+            parse("sort=a:tenor:descending").sorts shouldBe
+                listOf(Sort("a", FieldType.TEXT, isDescending = true))
+            parse("sort=amount:tenor:ascending").sorts shouldBe
+                listOf(Sort("amount", FieldType.DECIMAL))
+        }
+
         test("a request that the library cannot serve is refused") {
             listOf(
                     "filter=${encode("a")}",
@@ -197,7 +202,6 @@ class RefinementTest :
                     "filter=${encode("a<x")}",
                     "filter=${encode("a~@1")}",
                     "filter=${encode("\$..a=1")}",
-                    "sort=a:date:ascending",
                     "sort=a:text:up",
                     "sort=a",
                 )

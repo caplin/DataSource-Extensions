@@ -90,6 +90,7 @@ refine {
 ```
 
 The operators `<`, `<=`, `>` and `>=` use the same order. The declared type replaces the type in the request.
+When the library knows neither type, a sort compares text.
 
 A type can also decide the operators `=` and `!=`. `FieldType.CURRENCY_PAIR` matches `EURUSD` with `EUR/USD`. To write a
 rule for another type, use `matching`:

@@ -70,9 +70,8 @@ internal class StructureRequest(
             val field = decodeField(parts[0])
             val type =
                 fieldTypes[field]?.takeIf { it.isDeclared }
-                    ?: requireNotNull(REQUEST_TYPES[parts[1]]) {
-                        "\"${parts[1]}\" is not a sort type, and $field has no declared type"
-                    }
+                    ?: REQUEST_TYPES[parts[1]]
+                    ?: FieldType.TEXT
             require(parts[2] == "ascending" || parts[2] == "descending") {
                 "\"${parts[2]}\" is not a sort order"
             }

@@ -15,7 +15,8 @@ import java.util.function.Function
  * The type that a comparison of the values of a field uses.
  *
  * A request can name [TEXT] or [NUMBER]. When [ActiveContainerConfig.fieldTypes] declares another
- * type for a field, the library ignores the type that the request names.
+ * type for a field, the library ignores the type that the request names. A sort by a type that the
+ * library does not know compares the values as text.
  *
  * @property name the name of the type, for example `tenor`.
  */
