@@ -2,7 +2,6 @@ package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.datasource.Peer
 import com.caplin.integration.datasourcex.util.store.Version
-import com.caplin.integration.datasourcex.util.store.VersionOrder
 import com.caplin.integration.datasourcex.util.store.Versioned
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -95,7 +94,7 @@ internal class FetchedSubject<T : Any>(
         if (current == null) latest = known
         if (current != null && known != null) {
             val order = known.compareWith(current)
-            if (order == VersionOrder.NEWER || order == VersionOrder.MIXED) isBehind = true
+            if (order == Version.Order.NEWER || order == Version.Order.MIXED) isBehind = true
         }
         startFetch()
     }
@@ -187,12 +186,12 @@ internal class FetchedSubject<T : Any>(
 
     /** Publishes [value] unless it is out of date. Returns whether it was published. */
     private fun accept(value: Versioned<T>): Boolean {
-        val order = latest?.let(value.version::compareWith) ?: VersionOrder.NEWER
+        val order = latest?.let(value.version::compareWith) ?: Version.Order.NEWER
         when (order) {
-            VersionOrder.NEWER -> outlet.publishToAll(value.value)
-            VersionOrder.SAME -> if (waiting.isNotEmpty()) outlet.publishToWaiting(value.value)
-            VersionOrder.OLDER,
-            VersionOrder.MIXED -> return false
+            Version.Order.NEWER -> outlet.publishToAll(value.value)
+            Version.Order.SAME -> if (waiting.isNotEmpty()) outlet.publishToWaiting(value.value)
+            Version.Order.OLDER,
+            Version.Order.MIXED -> return false
         }
         latest = value.version
         removal = null

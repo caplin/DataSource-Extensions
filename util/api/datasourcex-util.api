@@ -746,7 +746,7 @@ public final class com/caplin/integration/datasourcex/util/store/TxContext$Defau
 
 public final class com/caplin/integration/datasourcex/util/store/Version {
 	public fun <init> ([J)V
-	public final fun compareWith (Lcom/caplin/integration/datasourcex/util/store/Version;)Lcom/caplin/integration/datasourcex/util/store/VersionOrder;
+	public final fun compareWith (Lcom/caplin/integration/datasourcex/util/store/Version;)Lcom/caplin/integration/datasourcex/util/store/Version$Order;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public final fun isNewerThan (Lcom/caplin/integration/datasourcex/util/store/Version;)Z
@@ -754,14 +754,14 @@ public final class com/caplin/integration/datasourcex/util/store/Version {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/caplin/integration/datasourcex/util/store/VersionOrder : java/lang/Enum {
-	public static final field MIXED Lcom/caplin/integration/datasourcex/util/store/VersionOrder;
-	public static final field NEWER Lcom/caplin/integration/datasourcex/util/store/VersionOrder;
-	public static final field OLDER Lcom/caplin/integration/datasourcex/util/store/VersionOrder;
-	public static final field SAME Lcom/caplin/integration/datasourcex/util/store/VersionOrder;
+public final class com/caplin/integration/datasourcex/util/store/Version$Order : java/lang/Enum {
+	public static final field MIXED Lcom/caplin/integration/datasourcex/util/store/Version$Order;
+	public static final field NEWER Lcom/caplin/integration/datasourcex/util/store/Version$Order;
+	public static final field OLDER Lcom/caplin/integration/datasourcex/util/store/Version$Order;
+	public static final field SAME Lcom/caplin/integration/datasourcex/util/store/Version$Order;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/caplin/integration/datasourcex/util/store/VersionOrder;
-	public static fun values ()[Lcom/caplin/integration/datasourcex/util/store/VersionOrder;
+	public static fun valueOf (Ljava/lang/String;)Lcom/caplin/integration/datasourcex/util/store/Version$Order;
+	public static fun values ()[Lcom/caplin/integration/datasourcex/util/store/Version$Order;
 }
 
 public final class com/caplin/integration/datasourcex/util/store/Versioned {

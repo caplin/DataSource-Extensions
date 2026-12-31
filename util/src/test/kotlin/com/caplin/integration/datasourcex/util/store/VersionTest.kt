@@ -1,9 +1,9 @@
 package com.caplin.integration.datasourcex.util.store
 
-import com.caplin.integration.datasourcex.util.store.VersionOrder.MIXED
-import com.caplin.integration.datasourcex.util.store.VersionOrder.NEWER
-import com.caplin.integration.datasourcex.util.store.VersionOrder.OLDER
-import com.caplin.integration.datasourcex.util.store.VersionOrder.SAME
+import com.caplin.integration.datasourcex.util.store.Version.Order.MIXED
+import com.caplin.integration.datasourcex.util.store.Version.Order.NEWER
+import com.caplin.integration.datasourcex.util.store.Version.Order.OLDER
+import com.caplin.integration.datasourcex.util.store.Version.Order.SAME
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe

@@ -18,7 +18,7 @@ class Version(vararg parts: Long) {
     }
 
     /** The order of this version relative to [other], which must have the same number of parts. */
-    fun compareWith(other: Version): VersionOrder {
+    fun compareWith(other: Version): Order {
         require(parts.size == other.parts.size) {
             "Versions of the same key must have the same number of parts: $this and $other"
         }
@@ -29,15 +29,15 @@ class Version(vararg parts: Long) {
             if (parts[i] < other.parts[i]) isBehind = true
         }
         return when {
-            isAhead && isBehind -> VersionOrder.MIXED
-            isAhead -> VersionOrder.NEWER
-            isBehind -> VersionOrder.OLDER
-            else -> VersionOrder.SAME
+            isAhead && isBehind -> Order.MIXED
+            isAhead -> Order.NEWER
+            isBehind -> Order.OLDER
+            else -> Order.SAME
         }
     }
 
     /** Whether every part is equal to or higher than in [other], and at least one is higher. */
-    fun isNewerThan(other: Version): Boolean = compareWith(other) == VersionOrder.NEWER
+    fun isNewerThan(other: Version): Boolean = compareWith(other) == Order.NEWER
 
     fun toLongArray(): LongArray = parts.copyOf()
 
@@ -47,19 +47,19 @@ class Version(vararg parts: Long) {
     override fun hashCode(): Int = parts.contentHashCode()
 
     override fun toString(): String = parts.joinToString(prefix = "Version(", postfix = ")")
-}
 
-/** The order of one [Version] relative to another. */
-enum class VersionOrder {
-    /** At least one part is higher and the others are equal. */
-    NEWER,
+    /** The order of one [Version] relative to another. */
+    enum class Order {
+        /** At least one part is higher and the others are equal. */
+        NEWER,
 
-    /** All parts are equal. */
-    SAME,
+        /** All parts are equal. */
+        SAME,
 
-    /** At least one part is lower and the others are equal. */
-    OLDER,
+        /** At least one part is lower and the others are equal. */
+        OLDER,
 
-    /** At least one part is higher and at least one is lower. */
-    MIXED,
+        /** At least one part is higher and at least one is lower. */
+        MIXED,
+    }
 }
