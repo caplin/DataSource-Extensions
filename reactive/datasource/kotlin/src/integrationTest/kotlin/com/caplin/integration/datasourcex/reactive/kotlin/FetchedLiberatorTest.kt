@@ -405,8 +405,7 @@ class FetchedLiberatorTest :
                     a.cancelAndIgnoreRemainingEvents()
                 }
             // The Liberator also discards at its request timeout, which is 10 seconds. The fetch
-            // must
-            // end before that time.
+            // must end before that time.
             eventually(5.seconds) { source.cancelledCount.get() shouldBe 1 }
         }
 

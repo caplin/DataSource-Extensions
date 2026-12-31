@@ -25,8 +25,7 @@ class ObjectMapOrderTest :
         afterTest { unmockkStatic(Service::class) }
 
         // Liberator applies the first object map that matches, and a map's wildcards span `/`, so
-        // the
-        // plain channel's map, bound first, would otherwise take the on-behalf-of channel's
+        // the plain channel's map, bound first, would otherwise take the on-behalf-of channel's
         // subjects.
         test(
             "registers a service's more specific object map first, whatever order they were bound in",

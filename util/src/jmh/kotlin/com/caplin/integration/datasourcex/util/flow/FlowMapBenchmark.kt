@@ -325,8 +325,7 @@ open class FlowMapBenchmark {
             }
             // Ensure every subscriber is actually attached (has seen its initial Populated) before
             // the first measurement, otherwise the writer would wait for events the subscriber
-            // never
-            // received.
+            // never received.
             attached.await()
         }
 

@@ -8,9 +8,8 @@ description = "Utility classes for DataSource extensions"
 dependencies {
     api(platform(libs.spring.boot.dependencies))
     // We supply our own JsonHandler implementations (see serialization.jackson2/jackson3) instead
-    // of
-    // the SDK's JacksonJsonHandler, so the Jackson-2-only json-patch library is no longer needed at
-    // runtime. diff/patch is handled by zjsonpatch (which supports both Jackson 2 and 3).
+    // of the SDK's JacksonJsonHandler, so the Jackson-2-only json-patch library is no longer needed
+    // at runtime. diff/patch is handled by zjsonpatch (which supports both Jackson 2 and 3).
     api(libs.datasource) { exclude(group = "com.github.java-json-tools", module = "json-patch") }
     api("org.slf4j:slf4j-api")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core")
@@ -25,8 +24,7 @@ dependencies {
 
     // Jackson 2 support is opt-in: consumers that want the Jackson 2 serializers / JsonHandler must
     // bring Jackson 2 onto their own classpath (e.g. via spring-boot-jackson2). Kept compileOnly so
-    // it
-    // stays off the default (Jackson 3) runtime path.
+    // it stays off the default (Jackson 3) runtime path.
     compileOnly("com.fasterxml.jackson.core:jackson-databind")
     compileOnly("com.fasterxml.jackson.module:jackson-module-kotlin")
     compileOnly("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
@@ -60,8 +58,7 @@ dependencies {
     jmh(libs.jmh.core)
     jmh(libs.jmh.generator)
     // JacksonSerializationBenchmark exercises both Jackson lines; Jackson 2 (compileOnly in main)
-    // must
-    // be added explicitly for the jmh runtime.
+    // must be added explicitly for the jmh runtime.
     jmh("com.fasterxml.jackson.module:jackson-module-kotlin")
     jmh("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
 }

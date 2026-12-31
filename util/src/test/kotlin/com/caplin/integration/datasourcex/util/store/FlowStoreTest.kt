@@ -70,10 +70,9 @@ class FlowStoreTest :
                 awaitItem() shouldBe VersionedMapEvent.Upsert("k", "v9", 9L)
 
                 // The delta must have been reflected even though the key was absent, so get serves
-                // v9
-                // without falling back to the stale replica read. (Currently reflectIfNewer only
-                // updates
-                // resident keys, so the delta is dropped and get reads v5 — this assertion fails.)
+                // v9 without falling back to the stale replica read. (Currently reflectIfNewer only
+                // updates resident keys, so the delta is dropped and get reads v5 — this assertion
+                // fails.)
                 consumer.get("k") shouldBe "v9"
                 store.loadCount.get() shouldBe
                     0 // the delta populated the cache; no read-through needed

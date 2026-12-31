@@ -95,8 +95,7 @@ class StoreSamples {
             )
 
         // Install the publishing listener once on the DSLContext; transactions opened from it run
-        // the
-        // store's buffered commit/rollback actions in their commit/rollback callbacks.
+        // the store's buffered commit/rollback actions in their commit/rollback callbacks.
         val dsl =
             rootDsl
                 .configuration()

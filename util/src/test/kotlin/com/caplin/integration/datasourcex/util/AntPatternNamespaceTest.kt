@@ -149,8 +149,7 @@ class AntPatternNamespaceTest :
         }
 
         // Liberator reads `%{key}` from the session's mapping data, so a token that is not a
-        // username
-        // maps exactly as `%u` does.
+        // username maps exactly as `%u` does.
         test("object maps carry a %{key} token beside %u") {
             AntPatternNamespace("/PRIVATE/{username}/{application}/USER/SETTINGS")
                 .getObjectMap(

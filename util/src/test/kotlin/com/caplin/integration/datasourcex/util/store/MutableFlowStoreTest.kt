@@ -47,11 +47,9 @@ class MutableFlowStoreTest :
             val store = newStore(backing, cache)
 
             // An unconfined collector resumes synchronously inside the emitting tryEmit, so it
-            // captures
-            // the cache exactly as of the emit. The cache must already reflect the delta —
-            // otherwise a
-            // valueFlow subscribing in that window would seed from a stale entry and lose the
-            // update.
+            // captures the cache exactly as of the emit. The cache must already reflect the delta —
+            // otherwise a valueFlow subscribing in that window would seed from a stale entry and
+            // lose the update.
             val cacheAtEmit = CompletableDeferred<CacheEntry<String>?>()
             val collector =
                 CoroutineScope(Dispatchers.Unconfined).launch {

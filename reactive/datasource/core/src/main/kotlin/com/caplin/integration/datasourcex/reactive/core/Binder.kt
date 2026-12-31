@@ -764,12 +764,9 @@ private constructor(
                                 cachedEvents?.put(it.path, message)
 
                                 // Implementation of this appears to set the image flag and publish
-                                // to all peers,
-                                // so we don't
-                                // need to also call publishToSubscribedPeers, however it means that
-                                // we should
-                                // always publish
-                                // with the image flag set.
+                                // to all peers, so we don't need to also call
+                                // publishToSubscribedPeers, however it means that we should always
+                                // publish with the image flag set.
                                 publisher.publishInitialMessage(message)
                             }
                             .isSuccess
@@ -827,13 +824,10 @@ private constructor(
                             } else {
 
                                 // We don't want to spam Liberator if the upstream completes or
-                                // errors -
-                                // we just send "NotFound" for
-                                // the container and don't send anything for the records.
-                                // When the container removes a record, we also do not send anything
-                                // on
-                                // the record, as we assume
-                                // that the removeElement is enough.
+                                // errors - we just send "NotFound" for the container and don't send
+                                // anything for the records. When the container removes a record, we
+                                // also do not send anything on the record, as we assume that the
+                                // removeElement is enough.
                                 container
                                     .getRowFlow(path)
                                     .map { value ->
@@ -857,10 +851,8 @@ private constructor(
                             }
 
                         // Register the entry before the completion handler: invokeOnCompletion
-                        // fires
-                        // immediately for an already-completed job, so registering first would
-                        // remove
-                        // nothing and then leave a dead job in the map.
+                        // fires immediately for an already-completed job, so registering first
+                        // would remove nothing and then leave a dead job in the map.
                         job?.also { subscriptions[path] = it }
                             ?.apply { invokeOnCompletion { subscriptions.remove(path) } }
                     }
@@ -984,8 +976,7 @@ private constructor(
     private fun ServiceInfo.finalise(dataSource: DataSource) {
         // Liberator applies the first object map that matches, and a map's wildcards span `/`, so
         // `/A/%1/%2` would take `/A/B/x/y` from `/A/B/%1/%2`: the map with more of its pattern
-        // written
-        // out goes first. Ties keep the order they were bound in.
+        // written out goes first. Ties keep the order they were bound in.
         objectMaps
             .sortedByDescending { it.fromPattern.replace(WILDCARD, "").length }
             .forEach { (fromPattern, toPattern) -> service.addObjectMap(fromPattern, toPattern) }
