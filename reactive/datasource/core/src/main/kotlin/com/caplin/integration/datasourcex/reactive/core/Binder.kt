@@ -44,9 +44,11 @@ import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.Companion.addIncludeNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.ObjectMap
 import com.caplin.integration.datasourcex.util.ExactPath
+import com.caplin.integration.datasourcex.util.LogField
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
-import com.caplin.integration.datasourcex.util.getLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -81,11 +83,8 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     constructor(dataSource: ScopedDataSource) : this(dataSource, null)
 
     private companion object {
-        private val logger = getLogger<Binder>()
+        private val logger = KotlinLogging.logger {}
         private val WILDCARD = "%[0-9]+".toRegex()
-
-        /** Liberator object-map tokens that inject the requesting user's (un-encoded) name. */
-        private val USERNAME_OBJECT_MAP_TOKENS = setOf("%u", "%U")
     }
 
     /**
@@ -95,14 +94,14 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
      * are preserved. Returns the namespace unchanged otherwise.
      */
     private fun AntPatternNamespace.withUsernameDecoding(
-        objectMappings: Map<String, String>?,
+        objectMappings: Map<String, ObjectMappingToken>?,
     ): AntPatternNamespace =
         if (DataSourceSettings.decodeUsernameObjectMappings || objectMappings.isNullOrEmpty()) this
         else
             copy(
                 rawPathVariables =
                     rawPathVariables +
-                        objectMappings.filterValues { it in USERNAME_OBJECT_MAP_TOKENS }.keys,
+                        objectMappings.filterValues(ObjectMappingToken::isUsername).keys,
             )
 
     /** Decomposes [path] into a [Request] using this namespace's extraction rules. */
@@ -176,7 +175,11 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                 emitAll(supplier(namespace.request(path)))
                             }
                                 .catch { throwable ->
-                                    logger.warn(throwable) { "Unhandled exception in $path" }
+                                    logger.atWarn {
+                                        message = "Unhandled exception in $path"
+                                        cause = throwable
+                                        payload = mapOf(LogField.PATH to path.toString())
+                                    }
                                     subscriptions.remove(path)
                                     publisher.publishNotFound(path)
                                 }
@@ -403,7 +406,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     private fun bindRefinerMapping(
         prefix: String,
         container: AntPatternNamespace,
-        objectMappings: Map<String, String>?,
+        objectMappings: Map<String, ObjectMappingToken>?,
     ) {
         val namespace = AntPatternNamespace("$prefix${container.pattern}")
         logBind("mapping of the Refiner", namespace, objectMappings)
@@ -440,12 +443,19 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         channel: com.caplin.datasource.channel.Channel,
                     ): Boolean =
                         openChannels.add(channel.subject).also { opened ->
-                            if (opened) logger.info { "Opening channel for ${channel.subject}" }
+                            if (opened)
+                                logger.atInfo {
+                                    message = "Opening channel for ${channel.subject}"
+                                    payload = mapOf(LogField.PATH to channel.subject)
+                                }
                             if (type == ChannelType.BIDIRECTIONAL_STREAM) getOrInitChannel(channel)
                         }
 
                     override fun onChannelClose(channel: com.caplin.datasource.channel.Channel) {
-                        logger.info { "Closing channel for ${channel.subject}" }
+                        logger.atInfo {
+                            message = "Closing channel for ${channel.subject}"
+                            payload = mapOf(LogField.PATH to channel.subject)
+                        }
                         openChannels.remove(channel.subject)
                         channelInfos.remove(channel.subject)?.cancel()
                     }
@@ -467,8 +477,9 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         var channelInfo = channelInfos[channel.subject]
 
                         if (channelInfo != null && type == ChannelType.UNIDIRECTIONAL_STREAM) {
-                            logger.warn {
-                                "Cancelling previous stream request on ${channel.subject}"
+                            logger.atWarn {
+                                message = "Cancelling previous stream request on ${channel.subject}"
+                                payload = mapOf(LogField.PATH to channel.subject)
                             }
                             channelInfo.cancel()
                             channelInfo = null
@@ -507,8 +518,10 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                         )
                                 }
                                 .catch { throwable ->
-                                    logger.warn(throwable) {
-                                        "Unhandled exception in ${channel.subject}"
+                                    logger.atWarn {
+                                        message = "Unhandled exception in ${channel.subject}"
+                                        cause = throwable
+                                        payload = mapOf(LogField.PATH to channel.subject)
                                     }
                                     channel.sendSubjectError(
                                         channel.subject,
@@ -548,12 +561,19 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
                     override fun onChannelOpen(channel: JsonChannel): Boolean =
                         openChannels.add(channel.subject).also { opened ->
-                            if (opened) logger.info { "Opening channel for ${channel.subject}" }
+                            if (opened)
+                                logger.atInfo {
+                                    message = "Opening channel for ${channel.subject}"
+                                    payload = mapOf(LogField.PATH to channel.subject)
+                                }
                             if (type == ChannelType.BIDIRECTIONAL_STREAM) getOrInitChannel(channel)
                         }
 
                     override fun onChannelClose(channel: JsonChannel) {
-                        logger.info { "Closing channel for ${channel.subject}" }
+                        logger.atInfo {
+                            message = "Closing channel for ${channel.subject}"
+                            payload = mapOf(LogField.PATH to channel.subject)
+                        }
                         openChannels.remove(channel.subject)
                         channelInfos.remove(channel.subject)?.cancel()
                     }
@@ -571,8 +591,9 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         var channelInfo = channelInfos[channel.subject]
 
                         if (channelInfo != null && type == ChannelType.UNIDIRECTIONAL_STREAM) {
-                            logger.warn {
-                                "Cancelling previous stream request on ${channel.subject}"
+                            logger.atWarn {
+                                message = "Cancelling previous stream request on ${channel.subject}"
+                                payload = mapOf(LogField.PATH to channel.subject)
                             }
                             channelInfo.cancel()
                             channelInfo = null
@@ -609,8 +630,10 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                         )
                                 }
                                 .catch { throwable ->
-                                    logger.warn(throwable) {
-                                        "Unhandled exception in ${channel.subject}"
+                                    logger.atWarn {
+                                        message = "Unhandled exception in ${channel.subject}"
+                                        cause = throwable
+                                        payload = mapOf(LogField.PATH to channel.subject)
                                     }
                                     channel.sendSubjectError(
                                         channel.subject,
@@ -782,7 +805,11 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         val container = containers[containerPath]
                         val job =
                             if (container == null) {
-                                logger.warn { "Container $containerPath does not exist" }
+                                logger.atWarn {
+                                    message = "Container $containerPath does not exist"
+                                    payload =
+                                        mapOf(LogField.CONTAINER_PATH to containerPath.toString())
+                                }
                                 publishNotFound(path.exact)
                                 null
                             } else {
@@ -802,7 +829,14 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                     }
                                     .onCompletion { throwable ->
                                         if (throwable == null) {
-                                            logger.warn { "Row $path does not exist" }
+                                            logger.atWarn {
+                                                message = "Row $path does not exist"
+                                                payload =
+                                                    mapOf(
+                                                        LogField.PATH to path.toString(),
+                                                        LogField.KEY to path.key,
+                                                    )
+                                            }
                                             publishNotFound(path.exact)
                                         }
                                     }
@@ -860,7 +894,11 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                             if (throwable == null) publisher.publishNotFound(path)
                         }
                         .catch { throwable ->
-                            logger.warn(throwable) { "Unhandled exception in $path" }
+                            logger.atWarn {
+                                message = "Unhandled exception in $path"
+                                cause = throwable
+                                payload = mapOf(LogField.PATH to path.toString())
+                            }
                             publisher.publishNotFound(path)
                         }
                         .launchIn(dataSource)
@@ -890,10 +928,10 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     private fun logBind(
         what: String,
         namespace: AntPatternNamespace,
-        objectMappings: Map<String, String>? = null,
+        objectMappings: Map<String, ObjectMappingToken>? = null,
     ) {
-        logger.info {
-            buildString {
+        logger.atInfo {
+            message = buildString {
                 append(
                     "Binding $what to namespace '${namespace.pattern}' " +
                         "(posix '${namespace.posixExtendedPattern}')",
@@ -901,19 +939,20 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 serviceInfo?.let { info ->
                     append(" on service '${info.serviceConfig.name}'")
                     objectMappings
-                        ?.takeIf(Map<String, String>::isNotEmpty)
+                        ?.takeIf(Map<String, ObjectMappingToken>::isNotEmpty)
                         ?.let(namespace::getObjectMap)
                         ?.let { append(", object map '${it.fromPattern}' -> '${it.toPattern}'") }
                 }
             }
+            payload = mapOf(LogField.PATTERN to namespace.pattern, LogField.BINDING to what)
         }
     }
 
     private fun ServiceInfo.registerNamespace(
         antPatternNamespace: AntPatternNamespace,
-        mappings: Map<String, String>?,
+        mappings: Map<String, ObjectMappingToken>?,
     ) {
-        mappings?.takeIf(Map<String, String>::isNotEmpty)?.let {
+        mappings?.takeIf(Map<String, ObjectMappingToken>::isNotEmpty)?.let {
             objectMaps += antPatternNamespace.getObjectMap(mappings)
         }
         service.addIncludeNamespace(antPatternNamespace)
@@ -921,9 +960,9 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
     private fun ServiceInfo.registerQueries(
         namespace: AntPatternNamespace,
-        mappings: Map<String, String>?,
+        mappings: Map<String, ObjectMappingToken>?,
     ) {
-        mappings?.takeIf(Map<String, String>::isNotEmpty)?.let {
+        mappings?.takeIf(Map<String, ObjectMappingToken>::isNotEmpty)?.let {
             objectMaps += RefinedRouting.objectMap(namespace.getObjectMap(it))
         }
         service.addIncludePattern(RefinedRouting.includePattern(namespace))

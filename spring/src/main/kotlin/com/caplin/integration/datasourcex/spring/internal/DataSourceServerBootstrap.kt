@@ -18,9 +18,11 @@ import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.Companion.addIncludeNamespace
 import com.caplin.integration.datasourcex.util.ExactPath
 import com.caplin.integration.datasourcex.util.LifecycleDataSource
+import com.caplin.integration.datasourcex.util.LogField
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.datasourcex.util.flow.cast
-import com.caplin.integration.datasourcex.util.getLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.Duration
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -50,7 +52,7 @@ internal class DataSourceServerBootstrap(
 ) : ApplicationEventPublisherAware, SmartLifecycle {
 
     companion object {
-        private val logger = getLogger<DataSourceServerBootstrap>()
+        private val logger = KotlinLogging.logger {}
         private val pathVariableRegex = """\{[^{}:/]+}""".toRegex()
         private val fireAndForgetOkResponse = mapOf("Result" to "ok")
     }
@@ -136,7 +138,7 @@ internal class DataSourceServerBootstrap(
             dataService?.value?.takeIf { it.isNotBlank() }
                 ?: "${dataSourceInfo.name}-${method.beanType.canonicalName}"
 
-        val objectMappings: Map<String, String> =
+        val objectMappings: Map<String, ObjectMappingToken> =
             method.methodParameters
                 .mapNotNull { parameter ->
                     parameter.initParameterNameDiscovery(DefaultParameterNameDiscoverer())
@@ -149,7 +151,7 @@ internal class DataSourceServerBootstrap(
                             ) {
                                 "Unable to resolve name for $parameter"
                             }
-                        name to variable.token
+                        name to ObjectMappingToken(variable.token)
                     }
                 }
                 .toMap()
@@ -173,13 +175,27 @@ internal class DataSourceServerBootstrap(
                 }
             }
         }
-            .onStart { logger.info { "$path matching $pattern started" } }
-            .onCompletion { logger.info { "$path matching $pattern completed" } }
+            .onStart {
+                logger.atInfo {
+                    message = "$path matching $pattern started"
+                    this.payload = mapOf(LogField.PATH to path.toString(), LogField.PATTERN to pattern)
+                }
+            }
+            .onCompletion {
+                logger.atInfo {
+                    message = "$path matching $pattern completed"
+                    this.payload = mapOf(LogField.PATH to path.toString(), LogField.PATTERN to pattern)
+                }
+            }
 
         /** Calls the method for the subject of [request] and returns the source of its values. */
         @Suppress("UNCHECKED_CAST")
         suspend fun <S : Any> source(request: Request): S {
-            logger.info { "${request.path} matching $pattern requested" }
+            logger.atInfo {
+                message = "${request.path} matching $pattern requested"
+                payload =
+                    mapOf(LogField.PATH to request.path.toString(), LogField.PATTERN to pattern)
+            }
             return dataSourceMessageHandler
                 .invoke(mapping, method, request.path, request.pathVariables)
                 .first() as S
@@ -240,11 +256,13 @@ internal class DataSourceServerBootstrap(
 
             if (endpoint.objectMappings.isNotEmpty()) {
                 if ("/**/" in namespace.pattern) {
-                    logger.warn {
-                        "Multi-directory wildcard with suffix (e.g. `prefix/**/suffix`) used in " +
-                            "pattern ${namespace.pattern}. Object mapping can only by " +
-                            "automatically configured for the first directory level (e.g. " +
-                            "`prefix/*/suffix`)."
+                    logger.atWarn {
+                        message =
+                            "Multi-directory wildcard with suffix (e.g. `prefix/**/suffix`) used in " +
+                                "pattern ${namespace.pattern}. Object mapping can only by " +
+                                "automatically configured for the first directory level (e.g. " +
+                                "`prefix/*/suffix`)."
+                        payload = mapOf(LogField.PATTERN to namespace.pattern)
                     }
                 }
 
@@ -259,7 +277,10 @@ internal class DataSourceServerBootstrap(
     }
 
     private fun Bind.bindEndpoint(endpoint: Endpoint) {
-        logger.info { "Registering ${endpoint.pattern} as ${endpoint.requestType}" }
+        logger.atInfo {
+            message = "Registering ${endpoint.pattern} as ${endpoint.requestType}"
+            payload = mapOf(LogField.PATTERN to endpoint.pattern)
+        }
         when (val requestType = endpoint.requestType) {
             is RequestType.Channel -> bindChannel(endpoint, requestType)
             is RequestType.Stream ->

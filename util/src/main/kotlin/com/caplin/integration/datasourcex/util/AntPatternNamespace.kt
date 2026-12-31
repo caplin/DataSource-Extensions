@@ -177,7 +177,7 @@ constructor(pattern: String, val rawPathVariables: Set<String> = emptySet()) : N
      * Creates from and to object-map patterns that can be used with [Service.addObjectMap] to
      * inject user-specific information into subjects requested by Liberator.
      */
-    fun getObjectMap(mappings: Map<String, String>): ObjectMap {
+    fun getObjectMap(mappings: Map<String, ObjectMappingToken>): ObjectMap {
         val mappingValues = mappings.keys
         val valuesRegex = mappingValues.joinToString("|") { """\Q{${it}}\E""" }
         val pathVariablesRegex = (pathVariables - mappingValues).map { """\Q{${it}}\E""" }
@@ -199,7 +199,7 @@ constructor(pattern: String, val rawPathVariables: Set<String> = emptySet()) : N
                 .replace("($valuesRegex)((/|$valuesRegex)+?)?(|$valuesRegex)+".toRegex(), "")
                 .removeSuffix("/")
 
-        mappings.forEach { toPattern = toPattern.replace("{${it.key}}", it.value) }
+        mappings.forEach { toPattern = toPattern.replace("{${it.key}}", it.value.value) }
 
         return ObjectMap(fromPattern, toPattern)
     }

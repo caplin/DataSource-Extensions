@@ -7,7 +7,8 @@ import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.util.ExactPath
-import com.caplin.integration.datasourcex.util.getLogger
+import com.caplin.integration.datasourcex.util.LogField
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlinx.coroutines.CancellationException
@@ -122,7 +123,7 @@ internal class StructureDataProvider(
     private val serve: suspend (path: ExactPath, structure: Structure) -> Unit,
 ) : DataProvider {
     private companion object {
-        private val logger = getLogger<StructureDataProvider>()
+        private val logger = KotlinLogging.logger {}
     }
 
     private class Entry(val structure: Structure) {
@@ -173,11 +174,22 @@ internal class StructureDataProvider(
             serve(path, entry.structure)
         } catch (e: CancellationException) {
             self.ensureActive()
-            logger.warn(e) { "Unhandled exception in $path" }
+            logger.atWarn {
+                message = "Unhandled exception in $path"
+                cause = e
+                payload = mapOf(LogField.PATH to path.toString())
+            }
         } catch (e: InvalidRefinementException) {
-            logger.warn { "Refused $path: ${e.message}" }
+            logger.atWarn {
+                message = "Refused $path: ${e.message}"
+                payload = mapOf(LogField.PATH to path.toString(), LogField.REASON to e.message)
+            }
         } catch (e: Throwable) {
-            logger.warn(e) { "Unhandled exception in $path" }
+            logger.atWarn {
+                message = "Unhandled exception in $path"
+                cause = e
+                payload = mapOf(LogField.PATH to path.toString())
+            }
         }
         lock.withLock {
             if (entries.remove(path, entry))

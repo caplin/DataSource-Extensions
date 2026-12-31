@@ -3,6 +3,7 @@ package com.caplin.integration.datasourcex.reactive.kotlin
 import com.caplin.datasource.DataSource
 import com.caplin.datasource.Service
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.coroutines.backgroundScope
 import io.mockk.every
@@ -39,7 +40,7 @@ class ObjectMapOrderTest :
                                 AntPatternNamespace(
                                     "/CALENDAR/{username}/TENORDATES/{productPair}",
                                 ),
-                                { objectMappings = mapOf("username" to "%U") },
+                                { objectMappings = mapOf("username" to ObjectMappingToken("%U")) },
                             ) {
                                 emptyFlow()
                             }
@@ -47,7 +48,9 @@ class ObjectMapOrderTest :
                                 AntPatternNamespace(
                                     "/CALENDAR/{username}/TENORDATES/TOBOUSER/{toboUser}/{productPair}",
                                 ),
-                                { objectMappings = mapOf("username" to "%u") },
+                                {
+                                    objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
+                                },
                             ) {
                                 emptyFlow()
                             }

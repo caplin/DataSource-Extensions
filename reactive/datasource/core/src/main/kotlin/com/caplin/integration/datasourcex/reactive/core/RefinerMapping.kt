@@ -6,7 +6,8 @@ import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.util.ExactPath
-import com.caplin.integration.datasourcex.util.getLogger
+import com.caplin.integration.datasourcex.util.LogField
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.net.URLEncoder
 
 /** Maps each Subject of the Refiner module to the Subject of a Refined Container. */
@@ -24,7 +25,10 @@ internal class RefinerMapping(private val prefix: String) : DataProvider {
             try {
                 toRefinedPath(path.removePrefix(prefix))
             } catch (e: IllegalArgumentException) {
-                logger.warn { "Refused $path: ${e.message}" }
+                logger.atWarn {
+                    message = "Refused $path: ${e.message}"
+                    payload = mapOf(LogField.PATH to path, LogField.REASON to e.message)
+                }
                 publisher.publishSubjectErrorEvent(
                     factory.createSubjectErrorEvent(path, SubjectError.NotFound),
                 )
@@ -38,7 +42,7 @@ internal class RefinerMapping(private val prefix: String) : DataProvider {
     }
 
     companion object {
-        private val logger = getLogger<RefinerMapping>()
+        private val logger = KotlinLogging.logger {}
 
         // The Refiner starts a parameter at a `;` or a `?`. Another parameter belongs to the
         // Container.

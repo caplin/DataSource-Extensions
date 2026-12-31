@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.nio.file.Files
 import java.util.logging.Logger
 import tools.jackson.databind.ObjectMapper as Jackson3ObjectMapper
@@ -25,7 +26,7 @@ object SimpleDataSourceFactory {
 
     private const val MAX_PATH_LENGTH = 32
 
-    private val logger = getLogger<SimpleDataSourceFactory>()
+    private val logger = KotlinLogging.logger {}
 
     /**
      * The default Jackson 2 [ObjectMapper] used for serializing and deserializing JSON payloads.

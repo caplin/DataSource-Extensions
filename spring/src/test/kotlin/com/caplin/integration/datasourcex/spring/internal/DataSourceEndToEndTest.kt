@@ -1,5 +1,9 @@
 package com.caplin.integration.datasourcex.spring.internal
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.caplin.datasource.DataSource
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
@@ -13,6 +17,7 @@ import com.caplin.integration.datasourcex.spring.annotations.DataService
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
 import com.caplin.integration.datasourcex.spring.annotations.IngressToken.USER_ID
 import com.caplin.integration.datasourcex.spring.fetched
+import com.caplin.integration.datasourcex.util.LogField
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.store.Versioned
 import io.kotest.assertions.nondeterministic.eventually
@@ -30,6 +35,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.WebApplicationType
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration
@@ -124,6 +130,23 @@ class DataSourceEndToEndTest : FunSpec() {
             fake.request("/broken")
             eventually(TIMEOUT) { fake.erroredSubjects shouldContain "/broken" }
             fake.publishedJson.any { it.first == "/broken" } shouldBe false
+        }
+
+        test("a log event has the path as a field and in its message") {
+            val logger = LoggerFactory.getLogger(BINDER) as Logger
+            val events = ListAppender<ILoggingEvent>().apply { start() }
+            logger.addAppender(events)
+            try {
+                fake.request("/broken?day=1")
+                eventually(TIMEOUT) {
+                    val event = events.list.single { it.level == Level.WARN }
+                    event.formattedMessage shouldBe "Unhandled exception in /broken?day=1"
+                    event.keyValuePairs.associate { it.key to it.value } shouldBe
+                        mapOf(LogField.PATH to "/broken?day=1")
+                }
+            } finally {
+                logger.detachAppender(events)
+            }
         }
 
         test("a container subject publishes element structure and serves row data on request") {
@@ -374,6 +397,7 @@ class DataSourceEndToEndTest : FunSpec() {
     }
 
     private companion object {
+        const val BINDER = "com.caplin.integration.datasourcex.reactive.core.Binder"
         val TIMEOUT = 5.seconds
     }
 }

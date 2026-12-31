@@ -1,5 +1,6 @@
 package com.caplin.integration.datasourcex.reactive.api
 
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import java.time.Duration
 
 sealed class ActiveContainerConfig {
@@ -22,7 +23,7 @@ sealed class ActiveContainerConfig {
      * Please ensure that usernames provided to Liberator are appropriately URL Encoded if they are
      * to contain special characters - especially the `/` path separator.
      */
-    var objectMappings: Map<String, String>? = null
+    var objectMappings: Map<String, ObjectMappingToken>? = null
 
     /**
      * Whether rows should be inserted at the head or the tail of the container.

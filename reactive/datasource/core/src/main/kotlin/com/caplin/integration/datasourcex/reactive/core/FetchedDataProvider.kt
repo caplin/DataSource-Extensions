@@ -9,7 +9,8 @@ import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.util.ExactPath
-import com.caplin.integration.datasourcex.util.getLogger
+import com.caplin.integration.datasourcex.util.LogField
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlinx.coroutines.CancellationException
@@ -107,7 +108,7 @@ internal class PublisherOutlet<T : Any>(
 ) : FetchedSubject.Outlet<T> {
 
     private companion object {
-        private val logger = getLogger<PublisherOutlet<*>>()
+        private val logger = KotlinLogging.logger {}
     }
 
     override fun publishToAll(value: T) {
@@ -127,7 +128,16 @@ internal class PublisherOutlet<T : Any>(
     }
 
     override fun logFailedFetch(cause: Throwable?) {
-        if (cause != null) logger.warn(cause) { "Unhandled exception in $path" }
-        else logger.warn { "Found no value for $path" }
+        if (cause != null)
+            logger.atWarn {
+                message = "Unhandled exception in $path"
+                this.cause = cause
+                payload = mapOf(LogField.PATH to path.toString())
+            }
+        else
+            logger.atWarn {
+                message = "Found no value for $path"
+                payload = mapOf(LogField.PATH to path.toString())
+            }
     }
 }

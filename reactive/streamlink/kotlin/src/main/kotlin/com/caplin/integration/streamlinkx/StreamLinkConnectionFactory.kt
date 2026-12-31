@@ -3,6 +3,7 @@
 package com.caplin.integration.streamlinkx
 
 import com.caplin.integration.datasourcex.util.ExactPath
+import com.caplin.integration.datasourcex.util.LogField
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.streamlinkx.ContainerChange.Clear
@@ -311,7 +312,10 @@ private constructor(
                 send: Flow<Map<String, String>>,
             ): Flow<RecordEvent> {
                 val path = subject.path
-                kLogger.info { "Opening channel $path for $username" }
+                kLogger.atInfo {
+                    message = "Opening channel $path for $username"
+                    payload = mapOf(LogField.PATH to path.toString())
+                }
                 val receive = Channel<RecordEvent>()
 
                 val channel =
@@ -367,7 +371,10 @@ private constructor(
                     .onCompletion {
                         channel.closeChannel()
                         receive.close()
-                        kLogger.info { "Channel closed $path for $username" }
+                        kLogger.atInfo {
+                            message = "Channel closed $path for $username"
+                            payload = mapOf(LogField.PATH to path.toString())
+                        }
                     }
                     .launchIn(scope)
 
@@ -382,7 +389,10 @@ private constructor(
                 type: KClass<R & Any>,
             ): Flow<Event<R>> {
                 val path = subject.path
-                kLogger.info { "Opening channel $path for $username" }
+                kLogger.atInfo {
+                    message = "Opening channel $path for $username"
+                    payload = mapOf(LogField.PATH to path.toString())
+                }
                 val receive = Channel<Event<R>>()
 
                 val channel =
@@ -442,7 +452,10 @@ private constructor(
                     .onCompletion {
                         channel.closeChannel()
                         receive.close()
-                        kLogger.info { "Channel closed $path for $username" }
+                        kLogger.atInfo {
+                            message = "Channel closed $path for $username"
+                            payload = mapOf(LogField.PATH to path.toString())
+                        }
                     }
                     .launchIn(scope)
 
@@ -542,7 +555,10 @@ private constructor(
                 path: ExactPath,
                 block: (SendChannel<Event<T>>) -> SubscriptionListener,
             ): Flow<Event<T>> = callbackFlow {
-                kLogger.info { "Subscribing to subject $path for $username" }
+                kLogger.atInfo {
+                    message = "Subscribing to subject $path for $username"
+                    payload = mapOf(LogField.PATH to path.toString())
+                }
 
                 val handle =
                     subscribe(
@@ -552,7 +568,10 @@ private constructor(
 
                 awaitClose {
                     handle.unsubscribe()
-                    kLogger.info { "Unsubscribed from subject $path for $username" }
+                    kLogger.atInfo {
+                        message = "Unsubscribed from subject $path for $username"
+                        payload = mapOf(LogField.PATH to path.toString())
+                    }
                 }
             }
 

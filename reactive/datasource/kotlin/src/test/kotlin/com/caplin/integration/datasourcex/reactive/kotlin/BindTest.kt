@@ -23,6 +23,7 @@ import com.caplin.integration.datasourcex.reactive.api.DataSourceSettings
 import com.caplin.integration.datasourcex.reactive.api.InsertAt.HEAD
 import com.caplin.integration.datasourcex.reactive.api.Request
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.datasourcex.util.flow.ValueOrCompletion
 import com.caplin.integration.datasourcex.util.flow.ValueOrCompletion.Completion
@@ -770,7 +771,9 @@ class BindTest :
                         json {
                             namespace(
                                 AntPatternNamespace("/PRIVATE/{username}/{productPair}"),
-                                { objectMappings = mapOf("username" to "%u") },
+                                {
+                                    objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
+                                },
                             ) {
                                 captured = this
                                 MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
@@ -800,7 +803,9 @@ class BindTest :
                         json {
                             namespace(
                                 AntPatternNamespace("/PRIVATE/{username}/{productPair}"),
-                                { objectMappings = mapOf("username" to "%u") },
+                                {
+                                    objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
+                                },
                             ) {
                                 captured = this
                                 MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
@@ -832,7 +837,11 @@ class BindTest :
                                 ),
                                 {
                                     objectMappings =
-                                        mapOf("username" to "%u", "application" to "%{application}")
+                                        mapOf(
+                                            "username" to ObjectMappingToken.USER_ID,
+                                            "application" to
+                                                ObjectMappingToken.mappingData("application"),
+                                        )
                                 },
                             ) {
                                 captured = this

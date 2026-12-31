@@ -7,6 +7,7 @@ import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.reactive.api.Sort
 import com.caplin.integration.datasourcex.reactive.kotlin.bind
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import com.caplin.integration.datasourcex.util.batching
 import com.caplin.integration.datasourcex.util.store.Versioned
 import kotlin.time.Duration.Companion.seconds
@@ -109,7 +110,9 @@ class Samples {
                     json {
                         pattern(
                             pattern = "/{username}/example/subjectPattern/{myKey}",
-                            configure = { objectMappings = mapOf("username" to "%u") },
+                            configure = {
+                                objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
+                            },
                         ) {
                             val username: String by pathVariables
                             val myKey: String by pathVariables

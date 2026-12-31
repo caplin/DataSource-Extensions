@@ -4,8 +4,9 @@ import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
 import com.caplin.integration.datasourcex.util.ExactPath
+import com.caplin.integration.datasourcex.util.LogField
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
-import com.caplin.integration.datasourcex.util.getLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlinx.collections.immutable.PersistentMap
@@ -40,7 +41,7 @@ internal class Container<T : Any>(
     internal val scope: CoroutineScope,
 ) {
     private companion object {
-        val logger = getLogger<Container<*>>()
+        val logger = KotlinLogging.logger {}
     }
 
     private class Row<T>(val sequence: Long, val value: MutableStateFlow<T>)
@@ -56,7 +57,10 @@ internal class Container<T : Any>(
     }
 
     private val containerState: Flow<ContainerState<T>> = flow {
-        logger.info { "Creating container $containerPath" }
+        logger.atInfo {
+            message = "Creating container $containerPath"
+            payload = mapOf(LogField.CONTAINER_PATH to containerPath.toString())
+        }
         emit(ContainerState.Initialising)
         var rows = persistentMapOf<RowPath, Row<T>>()
         var inserted = 0L
@@ -107,14 +111,24 @@ internal class Container<T : Any>(
     }
         .onCompletion {
             if (it == null) {
-                logger.info { "Completing container $containerPath" }
+                logger.atInfo {
+                    message = "Completing container $containerPath"
+                    payload = mapOf(LogField.CONTAINER_PATH to containerPath.toString())
+                }
                 emit(ContainerState.Completed())
             } else if (it is CancellationException) {
-                logger.info { "Cancelling container $containerPath" }
+                logger.atInfo {
+                    message = "Cancelling container $containerPath"
+                    payload = mapOf(LogField.CONTAINER_PATH to containerPath.toString())
+                }
             }
         }
         .catch { e ->
-            logger.warn(e) { "Unhandled exception in container $containerPath" }
+            logger.atWarn {
+                message = "Unhandled exception in container $containerPath"
+                cause = e
+                payload = mapOf(LogField.CONTAINER_PATH to containerPath.toString())
+            }
             emit(ContainerState.Completed())
         }
         .shareIn(

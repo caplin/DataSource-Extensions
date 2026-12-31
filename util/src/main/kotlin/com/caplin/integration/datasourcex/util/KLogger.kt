@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory
  * A wrapper around [Logger] providing the ability to lazily build log lines using Kotlin native
  * string templating.
  */
+@Deprecated("Use io.github.oshai.kotlinlogging.KotlinLogging, which also supports fields.")
 @JvmInline
 value class KLogger(private val logger: Logger) {
 
@@ -77,4 +78,6 @@ value class KLogger(private val logger: Logger) {
 }
 
 /** Returns a [KLogger] instance for the specified class [T]. */
+@Deprecated("Use io.github.oshai.kotlinlogging.KotlinLogging, which also supports fields.")
+@Suppress("DEPRECATION")
 inline fun <reified T : Any> getLogger(): KLogger = KLogger(LoggerFactory.getLogger(T::class.java))

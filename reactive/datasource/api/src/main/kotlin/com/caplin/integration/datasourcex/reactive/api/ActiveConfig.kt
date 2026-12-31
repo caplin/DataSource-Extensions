@@ -1,5 +1,7 @@
 package com.caplin.integration.datasourcex.reactive.api
 
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
+
 sealed class ActiveConfig {
 
     /**
@@ -14,7 +16,7 @@ sealed class ActiveConfig {
      * Please ensure that usernames provided to Liberator are appropriately URL Encoded if they are
      * to contain special characters - especially the `/` path separator.
      */
-    var objectMappings: Map<String, String>? = null
+    var objectMappings: Map<String, ObjectMappingToken>? = null
 
     class Json : ActiveConfig()
 

@@ -9,6 +9,7 @@ import com.caplin.integration.datasourcex.reactive.api.FieldValue
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.reactive.api.Sort
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer.Outgoing
 import com.caplin.integration.datasourcex.util.SimpleDataSourceFactory
@@ -170,7 +171,7 @@ class RefinedLiberatorTest :
         }
         val byUser: ActiveContainerConfig.() -> Unit = {
             refined()
-            objectMappings = mapOf("user" to "%u")
+            objectMappings = mapOf("user" to ObjectMappingToken.USER_ID)
         }
         val typed: ActiveContainerConfig.() -> Unit = {
             refined()

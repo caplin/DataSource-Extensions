@@ -7,6 +7,7 @@ dependencies {
     api(project(":reactive:datasourcex-reactive-api"))
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core")
 
+    implementation(libs.kotlin.logging)
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
     implementation(libs.kotlin.collections.immutable)
     implementation("org.slf4j:slf4j-api")

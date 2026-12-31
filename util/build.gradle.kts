@@ -19,6 +19,7 @@ dependencies {
     // Spring Boot BOM.
     api("tools.jackson.core:jackson-databind")
     api("com.github.ben-manes.caffeine:caffeine")
+    implementation(libs.kotlin.logging)
     implementation("tools.jackson.module:jackson-module-kotlin")
     implementation(libs.zjsonpatch)
 

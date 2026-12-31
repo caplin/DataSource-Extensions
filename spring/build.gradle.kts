@@ -10,6 +10,7 @@ dependencies {
     api(project(":reactive:datasourcex-kotlin"))
     api("org.springframework:spring-messaging")
     api("io.projectreactor:reactor-core")
+    implementation(libs.kotlin.logging)
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("io.projectreactor.kotlin:reactor-kotlin-extensions")
     implementation("org.springframework.boot:spring-boot-starter")

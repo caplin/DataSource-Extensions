@@ -3,6 +3,7 @@ package samples
 import com.caplin.datasource.DataSource
 import com.caplin.integration.datasourcex.reactive.api.RecordType
 import com.caplin.integration.datasourcex.reactive.reactivestreams.Bind
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import java.time.Duration
 import reactor.core.publisher.Flux
 
@@ -26,7 +27,9 @@ class Samples {
                     json {
                         pattern(
                             pattern = "/example/{username}/subjectPattern/{myKey}",
-                            configure = { objectMappings = mapOf("username" to "%u") },
+                            configure = {
+                                objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
+                            },
                             supplier = {
                                 val username = pathVariables["username"]
                                 val myKey = pathVariables["myKey"]

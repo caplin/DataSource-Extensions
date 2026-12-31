@@ -100,7 +100,12 @@ class AntPatternNamespaceTest :
             AntPatternNamespace(
                     "/PRIVATE/{mapping1}/FX/{baseCurrency}/{termCurrency}/*/{mapping2}/**",
                 )
-                .getObjectMap(mapOf("mapping1" to "%u", "mapping2" to "%g"))
+                .getObjectMap(
+                    mapOf(
+                        "mapping1" to ObjectMappingToken.USER_ID,
+                        "mapping2" to ObjectMappingToken.PERSISTENT_SESSION_ID,
+                    ),
+                )
                 .run {
                     fromPattern shouldBeEqual "/PRIVATE/FX/%1/%2/%3/%4"
                     toPattern shouldBeEqual "/PRIVATE/%u/FX/%1/%2/%3/%g/%4"
@@ -109,23 +114,35 @@ class AntPatternNamespaceTest :
             AntPatternNamespace(
                     "/PRIVATE/{mapping1}/{mapping2}/FX/{baseCurrency}/{termCurrency}/*/**",
                 )
-                .getObjectMap(mapOf("mapping1" to "%u", "mapping2" to "%g"))
+                .getObjectMap(
+                    mapOf(
+                        "mapping1" to ObjectMappingToken.USER_ID,
+                        "mapping2" to ObjectMappingToken.PERSISTENT_SESSION_ID,
+                    ),
+                )
                 .run {
                     fromPattern shouldBeEqual "/PRIVATE/FX/%1/%2/%3/%4"
                     toPattern shouldBeEqual "/PRIVATE/%u/%g/FX/%1/%2/%3/%4"
                 }
 
             AntPatternNamespace("/post/{userId}/{sessionId}")
-                .getObjectMap(mapOf("userId" to "%u", "sessionId" to "%s"))
+                .getObjectMap(
+                    mapOf(
+                        "userId" to ObjectMappingToken.USER_ID,
+                        "sessionId" to ObjectMappingToken("%s"),
+                    ),
+                )
                 .run {
                     fromPattern shouldBeEqual "/post"
                     toPattern shouldBeEqual "/post/%u/%s"
                 }
 
-            AntPatternNamespace("/post/{userId}").getObjectMap(mapOf("userId" to "%u")).run {
-                fromPattern shouldBeEqual "/post"
-                toPattern shouldBeEqual "/post/%u"
-            }
+            AntPatternNamespace("/post/{userId}")
+                .getObjectMap(mapOf("userId" to ObjectMappingToken.USER_ID))
+                .run {
+                    fromPattern shouldBeEqual "/post"
+                    toPattern shouldBeEqual "/post/%u"
+                }
         }
 
         // Liberator reads `%{key}` from the session's mapping data, so a token that is not a
@@ -133,7 +150,12 @@ class AntPatternNamespaceTest :
         // maps exactly as `%u` does.
         test("object maps carry a %{key} token beside %u") {
             AntPatternNamespace("/PRIVATE/{username}/{application}/USER/SETTINGS")
-                .getObjectMap(mapOf("username" to "%u", "application" to "%{application}"))
+                .getObjectMap(
+                    mapOf(
+                        "username" to ObjectMappingToken.USER_ID,
+                        "application" to ObjectMappingToken.mappingData("application"),
+                    ),
+                )
                 .run {
                     fromPattern shouldBeEqual "/PRIVATE/USER/SETTINGS"
                     toPattern shouldBeEqual "/PRIVATE/%u/%{application}/USER/SETTINGS"

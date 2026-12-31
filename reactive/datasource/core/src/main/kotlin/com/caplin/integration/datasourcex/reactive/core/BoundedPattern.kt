@@ -1,6 +1,7 @@
 package com.caplin.integration.datasourcex.reactive.core
 
-import com.caplin.integration.datasourcex.util.getLogger
+import com.caplin.integration.datasourcex.util.LogField
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.regex.Pattern
 
 /**
@@ -10,7 +11,7 @@ import java.util.regex.Pattern
 internal class BoundedPattern(private val pattern: Pattern) {
     private companion object {
         const val MAX_READS = 1_000_000
-        val logger = getLogger<BoundedPattern>()
+        val logger = KotlinLogging.logger {}
     }
 
     @Volatile private var isStopped = false
@@ -29,7 +30,10 @@ internal class BoundedPattern(private val pattern: Pattern) {
 
     private fun stop(reason: String) {
         isStopped = true
-        logger.warn { "Stopped the regular expression '$pattern', because it $reason" }
+        logger.atWarn {
+            message = "Stopped the regular expression '$pattern', because it $reason"
+            payload = mapOf(LogField.REASON to reason)
+        }
     }
 
     private class TooManyReadsException : RuntimeException(null, null, false, false)

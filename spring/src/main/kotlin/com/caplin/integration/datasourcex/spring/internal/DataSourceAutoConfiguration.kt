@@ -11,8 +11,8 @@ import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer
 import com.caplin.integration.datasourcex.util.SimpleDataSourceFactory.createDataSource
 import com.caplin.integration.datasourcex.util.SimpleDataSourceFactory.createJackson2JsonHandler
 import com.caplin.integration.datasourcex.util.SimpleDataSourceFactory.createJackson3JsonHandler
-import com.caplin.integration.datasourcex.util.getLogger
 import com.fasterxml.jackson.databind.ObjectMapper as Jackson2ObjectMapper
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.nio.file.Paths
 import java.util.UUID
 import java.util.logging.Logger
@@ -29,7 +29,7 @@ import tools.jackson.databind.ObjectMapper as Jackson3ObjectMapper
 @EnableConfigurationProperties(DataSourceConfigurationProperties::class)
 internal class DataSourceAutoConfiguration {
 
-    private val logger = getLogger<DataSourceAutoConfiguration>()
+    private val logger = KotlinLogging.logger {}
 
     /** The unique part of the label. The label must be the same each time the starter uses it. */
     private val labelId = UUID.randomUUID()

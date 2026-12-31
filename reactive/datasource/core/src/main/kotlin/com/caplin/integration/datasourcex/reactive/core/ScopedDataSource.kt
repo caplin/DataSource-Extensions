@@ -1,7 +1,7 @@
 package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.datasource.DataSource
-import com.caplin.integration.datasourcex.util.getLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -14,7 +14,7 @@ internal constructor(
 ) : DataSource by dataSource, CoroutineScope by coroutineScope {
 
     companion object {
-        private val logger = getLogger<ScopedDataSource>()
+        private val logger = KotlinLogging.logger {}
 
         operator fun invoke(dataSource: DataSource, parentScope: CoroutineScope): ScopedDataSource =
             ScopedDataSource(
