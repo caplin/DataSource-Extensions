@@ -124,7 +124,7 @@ class LiberatorIntegrationTest :
             client.getContainer(Subject("book", "X")).filterIsUpdate().test(TIMEOUT) {
                 var change = awaitItem()
                 while (change !is Added) change = awaitItem()
-                change.path shouldBe "/book/X-items/1"
+                change.path.value shouldBe "/book/X-items/1"
                 client.record("book", "X-items", "1") shouldContain ("px" to "100")
                 cancelAndIgnoreRemainingEvents()
             }
@@ -153,7 +153,7 @@ class LiberatorIntegrationTest :
             client.getContainer(Subject("fetchedbook", "X")).filterIsUpdate().test(TIMEOUT) {
                 var change = awaitItem()
                 while (change !is Added) change = awaitItem()
-                change.path shouldBe "/fetchedbook/X-items/1"
+                change.path.value shouldBe "/fetchedbook/X-items/1"
                 client.record("fetchedbook", "X-items", "1") shouldContain ("px" to "100")
                 cancelAndIgnoreRemainingEvents()
             }

@@ -348,7 +348,7 @@ class FetchedLiberatorTest :
                     .completeExceptionally(
                         IllegalStateException("No connection"),
                     ) shouldBe true
-                awaitError()
+                awaitErrorEvent()
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -362,7 +362,7 @@ class FetchedLiberatorTest :
                 source.isManual = true
                 late.getSubject<Fields>(Subject("JSON", "hangs")).test(TIMEOUT) {
                     val _ = source.fetches.receive()
-                    awaitError()
+                    awaitErrorEvent()
                     cancelAndIgnoreRemainingEvents()
                 }
                 eventually(5.seconds) { source.cancelledCount.get() shouldBe 1 }
@@ -387,7 +387,7 @@ class FetchedLiberatorTest :
                         source.fetches
                             .receive()
                             .completeExceptionally(IllegalStateException("No connection"))
-                    awaitError()
+                    awaitErrorEvent()
                     cancelAndIgnoreRemainingEvents()
                 }
                 source.changes.emit(Versioned(price("11"), 2))
@@ -517,7 +517,7 @@ private fun StreamLinkConnection.rows(id: String, container: String = "BOOK"): F
         }
     }
 
-private suspend fun ReceiveTurbine<Event<Fields>>.awaitError() {
+private suspend fun ReceiveTurbine<Event<Fields>>.awaitErrorEvent() {
     while (true) if (awaitItem() is ErrorEvent) return
 }
 
