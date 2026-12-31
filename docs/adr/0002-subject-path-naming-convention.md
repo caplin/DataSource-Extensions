@@ -21,8 +21,12 @@ A variable, parameter or property has the name of the type that it holds. The na
 `Subject.path` writes the query parameters in the order of their names, and so does the TypeScript client. A receiver
 must not rely on this order, because another client can send a different order.
 
-- Two orders of the same parameters are two different requests. The library replies to each with its own `PathAndQuery`.
-- Two orders of the same parameters name the same Container. Both structures share its Rows.
+- DataSource treats two orders of the same parameters as two requests. When the parameters of an active binding are not
+  in the order of their names, the binding replies with a mapping to the sorted path. All the orders then share one
+  Subject, and the library calls the supplier once.
+- The sort changes only the order. It keeps the encoding and the repeated names.
+- A channel has no mapping message. Each order of the parameters is a separate channel.
+- We tested the mapping with an object mapping on a Liberator. The Liberator does not insert the username again.
 
 ## Consequences
 

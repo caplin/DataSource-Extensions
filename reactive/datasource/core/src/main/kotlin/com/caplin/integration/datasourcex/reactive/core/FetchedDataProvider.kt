@@ -42,6 +42,7 @@ internal class FetchedDataProvider<T : Any>(
 
     override fun onRequest(requestEvent: RequestEvent) {
         val path = PathAndQuery(requestEvent.subject)
+        if (publisher.mapToSortedQuery(path)) return
         lock.withLock {
             entries.getOrPut(path) { open(path) }.subject.onRequest(requestEvent.peer)
         }

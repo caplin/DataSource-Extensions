@@ -12,9 +12,9 @@ import java.util.SortedMap
  *   order.
  * @property queryParameters The query parameters parsed from the subject's optional trailing
  *   `?a=b&c=d`, or empty when there is no query.
- * @property requestedPath The string by which the peer requests the subject, with its query as
- *   sent. For a container, it has no filter and no sort, and its query parameters are in the order
- *   of their names. Several requests can share one container.
+ * @property requestedPath The string by which the peer requests the subject. Its query parameters
+ *   are in the order of their names, because the binding maps each other order to this order. For a
+ *   container, the string has no filter and no sort.
  */
 class Request(
     override val pathParameters: List<String>,

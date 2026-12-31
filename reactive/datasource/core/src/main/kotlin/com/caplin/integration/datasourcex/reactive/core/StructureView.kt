@@ -26,7 +26,7 @@ internal class InvalidRefinementException(cause: IllegalArgumentException) :
 internal fun ContainerConfig.viewOf(path: PathAndQuery): StructureView {
     val refinement = refinement?.takeIf { StructureRequest.isRefined(path) }
     return if (refinement == null)
-        StructureView(StructureRequest(ContainerPath.of(path), Filter.All, emptyList()))
+        StructureView(StructureRequest(ContainerPath(path), Filter.All, emptyList()))
     else
         try {
             StructureView(

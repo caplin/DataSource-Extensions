@@ -316,28 +316,25 @@ class RefinedContainerTest :
             rows("A", BOOK) shouldContainExactly listOf("1", "2", "4")
         }
 
-        test("two orders of the same query parameters share one container") {
-            var requests = 0
-            liberators.dataSource.bind(backgroundScope) {
-                activeContainer {
-                    record {
-                        pattern("/TRADES/{book}") {
-                            requests++
-                            events
-                        }
-                    }
-                }
+        bindings.forEach { (kind, bind) ->
+            test("$kind - an unsorted query is mapped to the sorted query") {
+                table["1"] = Versioned(mapOf("price" to "10"), 1)
+                bind { refine {} }
+                val unsorted = "$BOOK?sort=price:number:ascending&day=1"
+                val sorted = "$BOOK?day=1&sort=price:number:ascending"
+                liberators.request("A", unsorted)
+                settle()
+                liberators.received("A", unsorted) shouldContainExactly
+                    listOf(Received.Mapping(sorted))
+                queries.shouldBeEmpty()
+                liberators.request("A", sorted)
+                settle()
+                liberators.discard("A", unsorted)
+                upsert("2", "price" to "5")
+                settle()
+                liberators.structure("A", sorted) shouldContainExactly
+                    listOf("$BOOK-items/2?day=1", "$BOOK-items/1?day=1")
             }
-            liberators.request("A", "$BOOK?day=1&desk=2")
-            liberators.request("B", "$BOOK?desk=2&day=1")
-            settle()
-            requests shouldBe 1
-            upsert("1", "price" to "5")
-            settle()
-            liberators.structure("A", "$BOOK?day=1&desk=2") shouldContainExactly
-                listOf("$BOOK-items/1?day=1&desk=2")
-            liberators.structure("B", "$BOOK?desk=2&day=1") shouldContainExactly
-                listOf("$BOOK-items/1?day=1&desk=2")
         }
 
         test("the source receives the container's parameters without the refinement") {
@@ -352,7 +349,7 @@ class RefinedContainerTest :
                     }
                 }
             }
-            liberators.request("A", "$BOOK?day=1&filter=a%3D1%26b%3D2&desk=2")
+            liberators.request("A", "$BOOK?day=1&desk=2&filter=a%3D1%26b%3D2")
             settle()
             requested shouldContainExactly listOf(mapOf("day" to "1", "desk" to "2"))
         }

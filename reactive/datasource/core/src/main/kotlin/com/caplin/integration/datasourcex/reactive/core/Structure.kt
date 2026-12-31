@@ -140,6 +140,7 @@ internal class StructureDataProvider(
 
     override fun onRequest(requestEvent: RequestEvent) {
         val path = PathAndQuery(requestEvent.subject)
+        if (publisher.mapToSortedQuery(path)) return
         val opened: Entry
         lock.withLock {
             val existing = entries[path]

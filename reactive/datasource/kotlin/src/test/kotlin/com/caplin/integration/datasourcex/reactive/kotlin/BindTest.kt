@@ -792,9 +792,9 @@ class BindTest :
                     }
                 }
             }
-            dataProviderCaptor.onRequest("/QUERY/1?b=2&a=1")
+            dataProviderCaptor.onRequest("/QUERY/1?a=%31&b=2")
             delay(1.milliseconds)
-            captured!!.requestedPath shouldBeEqual PathAndQuery("/QUERY/1?b=2&a=1")
+            captured!!.requestedPath shouldBeEqual PathAndQuery("/QUERY/1?a=%31&b=2")
             captured.path shouldBeEqual PathAndQuery("/QUERY/1?a=1&b=2")
         }
 

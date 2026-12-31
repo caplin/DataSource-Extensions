@@ -9,6 +9,7 @@ import com.caplin.datasource.messaging.Message
 import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.container.ContainerMessage
 import com.caplin.datasource.messaging.json.JsonMessage
+import com.caplin.datasource.messaging.mapping.MappingMessage
 import com.caplin.datasource.messaging.record.GenericMessage
 import com.caplin.datasource.namespace.Namespace
 import com.caplin.datasource.publisher.CachingDataProvider
@@ -25,6 +26,8 @@ sealed interface Received {
     data class Image(val value: Any) : Received
 
     data class Update(val value: Any) : Received
+
+    data class Mapping(val target: String) : Received
 
     data object NotFound : Received
 }
@@ -124,6 +127,15 @@ class FakeLiberators {
             subscribed.getOrPut(message.subject, ::mutableSetOf) += peers
         }
 
+        fun publishMapping(message: MappingMessage) {
+            val peers = waiting.remove(message.subject).orEmpty()
+            peers.forEach {
+                received.getOrPut(it to message.subject, ::mutableListOf) +=
+                    Received.Mapping(contents.getValue(message)() as String)
+            }
+            subscribed.getOrPut(message.subject, ::mutableSetOf) += peers
+        }
+
         fun publishError(subject: String) {
             (waiting.remove(subject).orEmpty() + subscribed.remove(subject).orEmpty()).forEach {
                 received.getOrPut(it to subject, ::mutableListOf) += Received.NotFound
@@ -186,6 +198,12 @@ class FakeLiberators {
                     {
                         jsonMessage(firstArg(), secondArg())
                     }
+                every { createMappingMessage(any(), any()) } answers
+                    {
+                        val (from, to) = firstArg<String>() to secondArg<String>()
+                        mockk<MappingMessage> { every { subject } returns from }
+                            .also { contents[it] = { to } }
+                    }
                 every { createSubjectErrorEvent(any(), any()) } answers
                     {
                         errorEvent(firstArg(), secondArg())
@@ -196,6 +214,7 @@ class FakeLiberators {
                 subjects.publishToSubscribed(firstArg())
             }
         every { publishInitialMessage(any()) } answers { subjects.publishInitial(firstArg()) }
+        every { publishMappingMessage(any()) } answers { subjects.publishMapping(firstArg()) }
         every { publishSubjectErrorEvent(any()) } answers
             {
                 subjects.publishError(firstArg<SubjectErrorEvent>().subject)
@@ -210,12 +229,23 @@ class FakeLiberators {
                     {
                         jsonMessage(firstArg(), secondArg<Any>().toString())
                     }
+                every { createMappingMessage(any(), any()) } answers
+                    {
+                        val (from, to) = firstArg<String>() to secondArg<String>()
+                        mockk<MappingMessage> { every { subject } returns from }
+                            .also { contents[it] = { to } }
+                    }
                 every { createSubjectErrorEvent(any(), any()) } answers
                     {
                         errorEvent(firstArg(), secondArg())
                     }
             }
-        every { publish(any()) } answers { subjects.publishCached(firstArg()) }
+        every { publish(any()) } answers
+            {
+                val message = firstArg<Message>()
+                if (message is MappingMessage) subjects.publishMapping(message)
+                else subjects.publishCached(message)
+            }
         every { publishSubjectErrorEvent(any()) } answers
             {
                 subjects.publishError(firstArg<SubjectErrorEvent>().subject)

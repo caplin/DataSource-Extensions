@@ -36,14 +36,18 @@ The `IngressToken` constants of the Spring starter do not change.
 
 ### Requests
 
-- `Request` and `ChannelRequest` have a new property and constructor parameter, `requestedPath`. It is the path as the
-  peer sent it. The `path` of the request has its query parameters in the order of their names.
+- `Request` and `ChannelRequest` have a new property and constructor parameter, `requestedPath`. It is the path with
+  the encoding that the peer sent. The `path` of the request has the encoding of the library.
 - `pathVariables` is a `Map` in place of a `LinkedHashMap`. The entries keep the order of the pattern.
+
+### Query parameters
+
+When a client requests an active subject with query parameters that are not in the order of their names, the binding
+sends a mapping to the sorted subject. The Liberator then requests that subject. The library calls the supplier once for
+all the orders of the same parameters. Channels do not change.
 
 ### Containers
 
-- Two subjects with the same query parameters in different orders share one container. The library calls the supplier
-  once for them.
 - The query of a container goes after the key in the subject of a row: `/TRADES/X-items/7?day=1`.
 
 ### Versions

@@ -166,6 +166,8 @@ private constructor(
                 }
 
                 override fun onRequest(request: RequestEvent) {
+                    if (publisher.mapToSortedQuery(PathAndQuery(request.subject))) return
+
                     fun publishMapping(value: Subject) {
                         publisher.publishMappingMessage(
                             publisher.messageFactory.createMappingMessage(
@@ -809,6 +811,7 @@ private constructor(
                 override fun onRequest(subject: String): Unit =
                     with(publisher) {
                         val path = RowPath(PathAndQuery(subject))
+                        if (mapToSortedQuery(path.pathAndQuery)) return
                         val containerPath = path.containerPath(config.rowPathSuffix)
 
                         val container = containers[containerPath]
@@ -893,6 +896,7 @@ private constructor(
 
                 override fun onRequest(subject: String) {
                     val path = PathAndQuery(subject)
+                    if (publisher.mapToSortedQuery(path)) return
                     check(!subscriptions.containsKey(path)) {
                         "Multiple subscriptions to the same subject ($path)"
                     }

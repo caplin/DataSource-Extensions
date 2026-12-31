@@ -51,7 +51,12 @@ internal class StructureRequest(
                     parseSort(it, fieldTypes)
                 }
             return StructureRequest(
-                ContainerPath.of(PathAndQuery("${path.path}?${others.joinToString("&")}")),
+                ContainerPath(
+                    PathAndQuery(
+                        "${path.path}" +
+                            if (others.isEmpty()) "" else others.joinToString("&", prefix = "?"),
+                    ),
+                ),
                 FilterParser(fieldTypes).parse(valueOf(FILTER)),
                 sorts + defaultOrder.filter { order -> sorts.none { it.field == order.field } },
             )

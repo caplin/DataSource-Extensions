@@ -294,12 +294,12 @@ class RefinementTest :
 
         test("the Subject of a row holds the query of the container after the key") {
             listOf("/TRADES/X", "/TRADES/X?day=1/2&desk=3").forEach { path ->
-                val container = ContainerPath.of(PathAndQuery(path))
+                val container = ContainerPath(PathAndQuery(path))
                 val row = container.rowPath("a/b?c", "-items")
                 row.containerPath("-items") shouldBe container
                 row.key shouldBe "a/b?c"
             }
-            ContainerPath.of(PathAndQuery("/TRADES/X?desk=2&day=1")).rowPath("7", "-items") shouldBe
+            ContainerPath(PathAndQuery("/TRADES/X?day=1&desk=2")).rowPath("7", "-items") shouldBe
                 RowPath(PathAndQuery("/TRADES/X-items/7?day=1&desk=2"))
         }
 

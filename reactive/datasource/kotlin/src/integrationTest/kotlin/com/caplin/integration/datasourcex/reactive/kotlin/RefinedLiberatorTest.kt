@@ -425,6 +425,37 @@ class RefinedLiberatorTest :
                     }
                 }
 
+                test("a client that sends an unsorted query receives the sorted subject") {
+                    val unsorted =
+                        object : Subject {
+                            override val pathParameters = listOf(kind, "USER", "BOOK")
+                            override val queryParameters =
+                                sortedMapOf(reverseOrder(), "filter" to "Bid==5.01", "desk" to "7")
+                        }
+                    val book = OpenBook(this, client, unsorted)
+                    eventually(20.seconds) {
+                        book.paths() shouldBe listOf("/$kind/USER/joe/BOOK-items/7?desk=7")
+                    }
+                    book.job.cancel()
+                    val row =
+                        object : Subject {
+                            override val pathParameters = listOf(kind, "READONLY-items", "7")
+                            override val queryParameters =
+                                sortedMapOf(reverseOrder<String>(), "b" to "1", "a" to "2")
+                        }
+                    val rowBook =
+                        OpenBook(
+                            this,
+                            client,
+                            Subject(listOf(kind, "READONLY"), mapOf("a" to "2", "b" to "1")),
+                        )
+                    eventually(20.seconds) { rowBook.paths().size shouldBe RECORDS.size }
+                    withTimeout(20.seconds) {
+                        client.getSubject(row).filterIsUpdate().first() shouldBe RECORDS[7]
+                    }
+                    rowBook.job.cancel()
+                }
+
                 test("the limit, the default order and the declared type") {
                     val id = "$kind-typed"
                     val rows =

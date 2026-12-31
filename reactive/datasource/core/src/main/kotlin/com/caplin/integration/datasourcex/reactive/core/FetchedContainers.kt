@@ -260,6 +260,7 @@ internal class FetchedContainers<T : Any>(
 
             override fun onRequest(requestEvent: RequestEvent) {
                 val path = RowPath(PathAndQuery(requestEvent.subject))
+                if (publisher.mapToSortedQuery(path.pathAndQuery)) return
                 val containerPath = path.containerPath(config.rowPathSuffix)
                 lock.withLock {
                     val rows = rowsByContainer.getOrPut(containerPath) { hashMapOf() }
