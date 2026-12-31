@@ -5,6 +5,7 @@ import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.Filter
 import com.caplin.integration.datasourcex.reactive.api.Sort
 import com.caplin.integration.datasourcex.util.PathAndQuery
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.net.URLDecoder
 
 /** A request for the structure of the Container at [path]. */
@@ -21,6 +22,7 @@ internal class StructureRequest(
     override fun toString() = "$path filtered by $filter and sorted by $sorts"
 
     companion object {
+        private val logger = KotlinLogging.logger {}
         private const val FILTER = "filter"
         private const val SORT = "sort"
         private val REQUEST_TYPES =
@@ -71,7 +73,12 @@ internal class StructureRequest(
             val type =
                 fieldTypes[field]?.takeIf { it.isDeclared }
                     ?: REQUEST_TYPES[parts[1]]
-                    ?: FieldType.TEXT
+                    ?: FieldType.TEXT.also {
+                        logger.atWarn {
+                            message =
+                                "Unknown sort type \"${parts[1]}\" for $field. Sorting it as text"
+                        }
+                    }
             require(parts[2] == "ascending" || parts[2] == "descending") {
                 "\"${parts[2]}\" is not a sort order"
             }
