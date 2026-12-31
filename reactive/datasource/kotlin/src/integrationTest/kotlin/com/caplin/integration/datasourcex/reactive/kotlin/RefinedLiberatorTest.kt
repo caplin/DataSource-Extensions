@@ -119,6 +119,11 @@ class RefinedLiberatorTest :
                 DefaultContainerConfig(adapterConfig = fields(), baseImage = it)
             } ?: DefaultContainerConfig(adapterConfig = fields())
         val liberator = install(LiberatorContainerExtension(containerConfig))
+        val secondConfig =
+            System.getenv("LIBERATOR_BASE_IMAGE")?.let {
+                DefaultContainerConfig(adapterConfig = fields(), baseImage = it)
+            } ?: DefaultContainerConfig(adapterConfig = fields())
+        val secondLiberator = install(LiberatorContainerExtension(secondConfig))
 
         val tables = ConcurrentHashMap<String, Rows>()
         fun table(id: String) =
@@ -158,13 +163,9 @@ class RefinedLiberatorTest :
                 Peer(
                     name = "refined",
                     outgoing =
-                        listOf(
-                            Outgoing(
-                                liberator.containerState.host,
-                                liberator.dataSourcePort,
-                                true,
-                            ),
-                        ),
+                        listOf(liberator, secondLiberator).map {
+                            Outgoing(it.containerState.host, it.dataSourcePort, true)
+                        },
                     extraConfig = fields().reader().readText(),
                 ),
             )
@@ -285,10 +286,14 @@ class RefinedLiberatorTest :
 
         val client = liberator.connect("joe")
         autoClose(client)
+        val secondClient = secondLiberator.connect("jane")
+        autoClose(secondClient)
         beforeSpec {
             withTimeout(60.seconds) {
-                client.awaitConnected()
-                client.awaitServiceUp(SERVICE)
+                listOf(client, secondClient).forEach {
+                    it.awaitConnected()
+                    it.awaitServiceUp(SERVICE)
+                }
             }
         }
 
@@ -330,6 +335,38 @@ class RefinedLiberatorTest :
                         shows(1, 2, 4, 5, 6, 8, 10, 16)
                         rows.remove("16")
                         shows(1, 2, 4, 5, 6, 8, 10)
+                    }
+                }
+
+                test(
+                    "a second Liberator receives the current refined structure, then its changes",
+                ) {
+                    val rows = table("$kind-peers")
+                    listOf("20" to "1", "21" to "2", "22" to "3").forEach { (key, ask) ->
+                        rows.put(key, mapOf("FullName" to "PEER", "Ask" to ask))
+                    }
+                    val id = listOf("$kind-peers")
+                    val sort = "Ask:number:ascending"
+                    open(id, "FullName=PEER", sort) {
+                        val first = this
+                        first.shows(20, 21, 22)
+                        rows.set(20, "Ask", "9")
+                        rows.set(21, "FullName", "OTHER")
+                        first.shows(22, 20)
+
+                        open(id, "FullName=PEER", sort, secondClient) {
+                            val second = this
+                            second.shows(22, 20)
+                            rows.set(20, "Ask", "0")
+                            rows.set(21, "FullName", "PEER")
+                            rows.remove("22")
+                            first.shows(20, 21)
+                            second.shows(20, 21)
+                        }
+
+                        // The first Liberator keeps its structure when the second discards it.
+                        rows.set(20, "Ask", "5")
+                        first.shows(21, 20)
                     }
                 }
 
