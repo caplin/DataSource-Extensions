@@ -32,9 +32,15 @@ internal class DataSourcePayloadReturnValueHandler(
     ): Mono<Void> {
         val responseRef = getResponseReference(message)
         checkNotNull(responseRef) { "Missing '$RESPONSE_HEADER'" }
-        responseRef.set(
-            if (returnValue == null) emptyFlow() else getContent(returnValue, returnType).asFlow(),
-        )
+        @Suppress("UNCHECKED_CAST")
+        val response =
+            when (returnValue) {
+                null -> emptyFlow()
+                // A conversion to a Publisher would lose the coroutine context, which has the MDC.
+                is Flow<*> -> returnValue as Flow<Any>
+                else -> getContent(returnValue, returnType).asFlow()
+            }
+        responseRef.set(response)
         return Mono.empty()
     }
 

@@ -171,23 +171,22 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
                     subscriptions
                         .computeIfAbsent(PathAndQuery(request.subject)) { path ->
-                            val state = flow {
-                                emitAll(supplier(namespace.request(path)))
-                            }
-                                .catch { throwable ->
-                                    logger.atWarn {
-                                        message = "Unhandled exception in $path"
-                                        cause = throwable
-                                        payload = mapOf(LogField.PATH to path.toString())
+                            val state =
+                                flowWithPath(path) { supplier(namespace.request(path)) }
+                                    .catch { throwable ->
+                                        logger.atWarn {
+                                            message = "Unhandled exception in $path"
+                                            cause = throwable
+                                            payload = mapOf(LogField.PATH to path.toString())
+                                        }
+                                        subscriptions.remove(path)
+                                        publisher.publishNotFound(path)
                                     }
-                                    subscriptions.remove(path)
-                                    publisher.publishNotFound(path)
-                                }
-                                .stateIn(
-                                    dataSource,
-                                    started = SharingStarted.WhileSubscribed(),
-                                    null,
-                                )
+                                    .stateIn(
+                                        dataSource,
+                                        started = SharingStarted.WhileSubscribed(),
+                                        null,
+                                    )
                             val job =
                                 state.filterNotNull().onEach(::publishMapping).launchIn(dataSource)
 
@@ -503,7 +502,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                         namespace.extractQueryParameters(path),
                                         fromClientChannel.consumeAsFlow(),
                                     )
-                                emitAll(supplier(request))
+                                emitAll(flowWithPath(path) { supplier(request) })
                             }
                                 .onEach { value ->
                                     channel.sendMessage(channel.createMessage(value))
@@ -617,7 +616,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                         namespace.extractQueryParameters(path),
                                         fromClientChannel.consumeAsFlow(),
                                     )
-                                emitAll(supplier(request))
+                                emitAll(flowWithPath(path) { supplier(request) })
                             }
                                 .onEach { value -> channel.send(toJsonValue(value)) }
                                 .onCompletion { throwable ->
@@ -887,7 +886,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                     check(!subscriptions.containsKey(path)) {
                         "Multiple subscriptions to the same subject ($path)"
                     }
-                    flow { emitAll(createFlow(path)) }
+                    flowWithPath(path) { createFlow(path) }
                         .map { t -> publisher.cachedMessageFactory.createMessage(path, t) }
                         .onEach { message -> publisher.publish(message) }
                         .onCompletion { throwable ->

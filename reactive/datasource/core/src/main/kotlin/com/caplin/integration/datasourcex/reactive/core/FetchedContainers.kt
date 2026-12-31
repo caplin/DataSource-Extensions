@@ -152,12 +152,13 @@ internal class FetchedContainers<T : Any>(
             val self = currentCoroutineContext().job
             val failure =
                 try {
-                    val source = supplier(path)
+                    val source = withPath(path.pathAndQuery) { supplier(path) }
                     coroutineScope {
                         // The start is undispatched, because the changes must have a subscriber
                         // before the keys are read.
                         launch(start = CoroutineStart.UNDISPATCHED) {
-                            source.changes().collect { lock.withLock { onChange(it) } }
+                            flowWithPath(path.pathAndQuery) { source.changes() }
+                                .collect { lock.withLock { onChange(it) } }
                         }
                         val _ = this@Container.source.complete(source)
                     }
@@ -203,7 +204,10 @@ internal class FetchedContainers<T : Any>(
                     row.latest == null || row.removal != null && wasCurrent -> {}
                     // The Row was removed while the Container was closed.
                     isKeySetComplete -> row.fail(null)
-                    !wasCurrent -> row.refresh { source.fetch(key) }
+                    !wasCurrent ->
+                        row.refresh {
+                            withPath(rowPath.pathAndQuery) { source.fetch(key) }
+                        }
                 }
             }
         }
@@ -217,7 +221,11 @@ internal class FetchedContainers<T : Any>(
             structures
                 .mapNotNull { it.versionOf(key) }
                 .reduceOrNull { first, second -> if (second.isNewerThan(first)) second else first }
-                ?.let { version -> row.attach(version) { source.fetch(key) } }
+                ?.let { version ->
+                    row.attach(version) {
+                        withPath(rowPath.pathAndQuery) { source.fetch(key) }
+                    }
+                }
         }
 
         private fun onChange(change: Versioned<RowEvent<T>>) {
@@ -291,7 +299,7 @@ internal class FetchedContainers<T : Any>(
             lock.withLock { container.add(open) }
             val limit = config.limit()
             val query = view.request.toQuery(limit, config.fieldTypes)
-            val keys = readKeys(source, query)
+            val keys = readKeys(path, source, query)
             lock.withLock {
                 structure.open(open.onKeys(keys, limit))
                 open.replayEarlyChanges()
@@ -339,10 +347,11 @@ internal class FetchedContainers<T : Any>(
 
     /** Reads in a separate coroutine. A read that blocks then does not delay the timeout. */
     private suspend fun readKeys(
+        path: PathAndQuery,
         source: FetchedContainer<T>,
         query: ContainerQuery,
     ): Map<String, RowVersion> {
-        val keys = scope.async { source.keys(query) }
+        val keys = scope.async { withPath(path) { source.keys(query) } }
         try {
             return withTimeoutOrNull(config.rowRequestTimeout.toKotlinDuration()) { keys.await() }
                 ?: throw TimeoutException("Found no keys in ${config.rowRequestTimeout}")

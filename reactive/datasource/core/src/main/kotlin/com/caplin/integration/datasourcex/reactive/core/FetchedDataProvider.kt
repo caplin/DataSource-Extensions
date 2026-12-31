@@ -79,14 +79,15 @@ internal class FetchedDataProvider<T : Any>(
         val self = currentCoroutineContext().job
         val failure: Throwable? =
             try {
-                val source = supplier(path)
+                val source = withPath(path) { supplier(path) }
                 coroutineScope {
                     // The start is undispatched, because the changes must have a subscriber before
                     // the fetch starts.
                     launch(start = CoroutineStart.UNDISPATCHED) {
-                        source.changes().collect { lock.withLock { subject.onChange(it) } }
+                        flowWithPath(path) { source.changes() }
+                            .collect { lock.withLock { subject.onChange(it) } }
                     }
-                    lock.withLock { subject.attach(null, source.fetch) }
+                    lock.withLock { subject.attach(null) { withPath(path, source.fetch) } }
                 }
                 null
             } catch (e: CancellationException) {

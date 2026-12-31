@@ -65,7 +65,7 @@ internal class Container<T : Any>(
         var rows = persistentMapOf<RowPath, Row<T>>()
         var inserted = 0L
 
-        flow { emitAll(supplier(containerPath)) }
+        flowWithPath(containerPath.pathAndQuery) { supplier(containerPath) }
             .onStart { emit(ContainerEvent.Bulk(emptyList())) }
             .bufferingDebounce(config.structureDebounce)
             .collect { containerEvents ->

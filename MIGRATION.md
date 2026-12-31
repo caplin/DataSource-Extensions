@@ -53,6 +53,10 @@ results of `StoreWriter` change from `Long` to `Version`.
 `KLogger` and `getLogger` are deprecated. Use `io.github.oshai:kotlin-logging-jvm`. The log events of the libraries have
 fields, such as `path`. `LogField` lists their names.
 
+While a supplier, its `Flow`, or a function of a `Fetched` source runs, the MDC has the requested path as `path`. The
+log events of the adapter can then show it, for example with `%X{path}` in a Logback pattern. Code that the adapter
+starts in another coroutine scope or on another thread does not have the value.
+
 ## 2.x (Spring Boot 3.5) → 3.x (Spring Boot 4.0)
 
 Version `3.x` targets **Spring Boot 4.0** and makes **Jackson 3** (`tools.jackson.*`) the default

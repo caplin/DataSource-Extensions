@@ -29,13 +29,18 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain as shouldContainText
 import io.mockk.verify
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
+import org.slf4j.MDC
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.WebApplicationType
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration
@@ -147,6 +152,19 @@ class DataSourceEndToEndTest : FunSpec() {
             } finally {
                 logger.detachAppender(events)
             }
+        }
+
+        test("the log context of a method has the path while its flow and its fetch run") {
+            val flow = "/context/flow?day=1"
+            val fetched = "/context/fetched?day=1"
+            fake.request(flow)
+            fake.request(fetched)
+            eventually(TIMEOUT) {
+                fake.publishedJson shouldContain (flow to mapOf("method" to flow, "source" to flow))
+                fake.publishedJsonImages shouldContain
+                    (fetched to """{"method":"$fetched","source":"$fetched"}""")
+            }
+            MDC.get(LogField.PATH) shouldBe null
         }
 
         test("a container subject publishes element structure and serves row data on request") {
@@ -307,6 +325,28 @@ class DataSourceEndToEndTest : FunSpec() {
         @DataMessageMapping("/ticks")
         fun ticks(): Flow<Any> =
             flowOf(mapOf("seq" to "1"), mapOf("seq" to "2"), mapOf("seq" to "3"))
+
+        @DataMessageMapping("/context/flow")
+        fun contextOfFlow(): Flow<Any> {
+            val path = MDC.get(LogField.PATH)
+            return flow {
+                withContext(Dispatchers.IO) { delay(1.milliseconds) }
+                emit(mapOf("method" to path, "source" to MDC.get(LogField.PATH)))
+                awaitCancellation()
+            }
+        }
+
+        @DataMessageMapping("/context/fetched")
+        fun contextOfFetched(): Fetched<Any> {
+            val path = MDC.get(LogField.PATH)
+            return Fetched(
+                fetch = {
+                    withContext(Dispatchers.IO) { delay(1.milliseconds) }
+                    Versioned(mapOf("method" to path, "source" to MDC.get(LogField.PATH)), 1)
+                },
+                changes = { flow { awaitCancellation() } },
+            )
+        }
 
         @DataMessageMapping("/broken") fun broken(): Flow<Any> = flow { error("boom") }
 
