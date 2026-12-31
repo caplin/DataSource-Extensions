@@ -1,6 +1,6 @@
 package com.caplin.integration.datasourcex.reactive.core
 
-import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
+import com.caplin.integration.datasourcex.reactive.api.ContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.Filter
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.ObjectMap
@@ -23,15 +23,19 @@ internal class InvalidRefinementException(cause: IllegalArgumentException) :
     RuntimeException(cause.message, cause)
 
 /** Returns the view that [path] requests. */
-internal fun ActiveContainerConfig.viewOf(path: PathAndQuery): StructureView =
-    if (!isRefined || !StructureRequest.isRefined(path))
+internal fun ContainerConfig.viewOf(path: PathAndQuery): StructureView {
+    val refinement = refinement?.takeIf { StructureRequest.isRefined(path) }
+    return if (refinement == null)
         StructureView(StructureRequest(ContainerPath.of(path), Filter.All, emptyList()))
     else
         try {
-            StructureView(StructureRequest.parse(path, fieldTypes, defaultOrder))
+            StructureView(
+                StructureRequest.parse(path, refinement.fieldTypes, refinement.defaultOrder),
+            )
         } catch (e: IllegalArgumentException) {
             throw InvalidRefinementException(e)
         }
+}
 
 /**
  * The part of the service configuration that routes the requests with a query. The include pattern

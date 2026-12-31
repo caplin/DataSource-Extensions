@@ -63,21 +63,22 @@ class Samples {
                         fetchedPattern(
                             pattern = "/trades/{book}",
                             configure = {
-                                isRefined = true
                                 limit = { 500 }
-                                fieldTypes =
-                                    mapOf(
-                                        "price" to FieldType.DECIMAL,
-                                        "executionTime" to FieldType.INSTANT,
-                                    )
-                                defaultOrder =
-                                    listOf(
-                                        Sort(
-                                            "executionTime",
-                                            FieldType.INSTANT,
-                                            isDescending = true,
-                                        ),
-                                    )
+                                refine {
+                                    fieldTypes =
+                                        mapOf(
+                                            "price" to FieldType.DECIMAL,
+                                            "executionTime" to FieldType.INSTANT,
+                                        )
+                                    defaultOrder =
+                                        listOf(
+                                            Sort(
+                                                "executionTime",
+                                                FieldType.INSTANT,
+                                                isDescending = true,
+                                            ),
+                                        )
+                                }
                             },
                             keys = { query -> trades.find(pathVariables.getValue("book"), query) },
                             fetch = { id -> trades.load(id) },

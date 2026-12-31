@@ -1,6 +1,4 @@
-public abstract class com/caplin/integration/datasourcex/reactive/api/ActiveConfig {
-	public final fun getObjectMappings ()Ljava/util/Map;
-	public final fun setObjectMappings (Ljava/util/Map;)V
+public abstract class com/caplin/integration/datasourcex/reactive/api/ActiveConfig : com/caplin/integration/datasourcex/reactive/api/SubjectConfig {
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/ActiveConfig$Json : com/caplin/integration/datasourcex/reactive/api/ActiveConfig {
@@ -19,31 +17,13 @@ public final class com/caplin/integration/datasourcex/reactive/api/ActiveConfig$
 	public final fun setRecordType (Lcom/caplin/integration/datasourcex/reactive/api/RecordType;)V
 }
 
-public abstract class com/caplin/integration/datasourcex/reactive/api/ActiveContainerConfig {
+public abstract class com/caplin/integration/datasourcex/reactive/api/ActiveContainerConfig : com/caplin/integration/datasourcex/reactive/api/ContainerConfig {
 	public static final field Companion Lcom/caplin/integration/datasourcex/reactive/api/ActiveContainerConfig$Companion;
 	public static final field ITEMS_SUFFIX_DEFAULT Ljava/lang/String;
 	public static final field ROW_REQUEST_TIMEOUT_DEFAULT J
 	public static final field STRUCTURE_DEBOUNCE_DEFAULT J
-	public final fun getDefaultOrder ()Ljava/util/List;
-	public final fun getFieldTypes ()Ljava/util/Map;
-	public final fun getInsertAt ()Lcom/caplin/integration/datasourcex/reactive/api/InsertAt;
-	public final fun getLimit ()Lkotlin/jvm/functions/Function0;
-	public final fun getObjectMappings ()Ljava/util/Map;
-	public final fun getRefinerPrefix ()Ljava/lang/String;
-	public final fun getRowPathSuffix ()Ljava/lang/String;
 	public final fun getRowRequestTimeout ()Ljava/time/Duration;
-	public final fun getStructureDebounce ()Ljava/time/Duration;
-	public final fun isRefined ()Z
-	public final fun setDefaultOrder (Ljava/util/List;)V
-	public final fun setFieldTypes (Ljava/util/Map;)V
-	public final fun setInsertAt (Lcom/caplin/integration/datasourcex/reactive/api/InsertAt;)V
-	public final fun setLimit (Lkotlin/jvm/functions/Function0;)V
-	public final fun setObjectMappings (Ljava/util/Map;)V
-	public final fun setRefined (Z)V
-	public final fun setRefinerPrefix (Ljava/lang/String;)V
-	public final fun setRowPathSuffix (Ljava/lang/String;)V
 	public final fun setRowRequestTimeout (Ljava/time/Duration;)V
-	public final fun setStructureDebounce (Ljava/time/Duration;)V
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/ActiveContainerConfig$Companion {
@@ -95,11 +75,9 @@ public final class com/caplin/integration/datasourcex/reactive/api/BroadcastEven
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract class com/caplin/integration/datasourcex/reactive/api/ChannelConfig {
+public abstract class com/caplin/integration/datasourcex/reactive/api/ChannelConfig : com/caplin/integration/datasourcex/reactive/api/SubjectConfig {
 	public final fun getChannelType ()Lcom/caplin/integration/datasourcex/reactive/api/ChannelType;
-	public final fun getObjectMappings ()Ljava/util/Map;
 	public final fun setChannelType (Lcom/caplin/integration/datasourcex/reactive/api/ChannelType;)V
-	public final fun setObjectMappings (Ljava/util/Map;)V
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/ChannelConfig$Json : com/caplin/integration/datasourcex/reactive/api/ChannelConfig {
@@ -115,11 +93,12 @@ public final class com/caplin/integration/datasourcex/reactive/api/ChannelConfig
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/ChannelRequest : com/caplin/integration/datasourcex/util/Subject {
-	public fun <init> (Ljava/util/List;Ljava/util/LinkedHashMap;Ljava/util/SortedMap;Ljava/lang/Object;)V
+	public fun <init> (Ljava/util/List;Ljava/util/Map;Ljava/util/SortedMap;Ljava/lang/Object;Lcom/caplin/integration/datasourcex/util/PathAndQuery;)V
 	public fun getPathParameters ()Ljava/util/List;
-	public final fun getPathVariables ()Ljava/util/LinkedHashMap;
+	public final fun getPathVariables ()Ljava/util/Map;
 	public fun getQueryParameters ()Ljava/util/SortedMap;
 	public final fun getReceive ()Ljava/lang/Object;
+	public final fun getRequestedPath ()Lcom/caplin/integration/datasourcex/util/PathAndQuery;
 }
 
 public abstract interface class com/caplin/integration/datasourcex/reactive/api/ChannelRequestSupplier {
@@ -178,6 +157,20 @@ public abstract interface class com/caplin/integration/datasourcex/reactive/api/
 	public abstract fun invoke (Ljava/lang/Object;)V
 }
 
+public abstract class com/caplin/integration/datasourcex/reactive/api/ContainerConfig : com/caplin/integration/datasourcex/reactive/api/SubjectConfig {
+	public final fun getInsertAt ()Lcom/caplin/integration/datasourcex/reactive/api/InsertAt;
+	public final fun getLimit ()Lkotlin/jvm/functions/Function0;
+	public final fun getRefinement ()Lcom/caplin/integration/datasourcex/reactive/api/Refinement;
+	public final fun getRowPathSuffix ()Ljava/lang/String;
+	public final fun getStructureDebounce ()Ljava/time/Duration;
+	public final fun refine (Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
+	public final fun setInsertAt (Lcom/caplin/integration/datasourcex/reactive/api/InsertAt;)V
+	public final fun setLimit (Lkotlin/jvm/functions/Function0;)V
+	public final fun setRefinement (Lcom/caplin/integration/datasourcex/reactive/api/Refinement;)V
+	public final fun setRowPathSuffix (Ljava/lang/String;)V
+	public final fun setStructureDebounce (Ljava/time/Duration;)V
+}
+
 public abstract interface class com/caplin/integration/datasourcex/reactive/api/ContainerEvent {
 }
 
@@ -234,16 +227,23 @@ public abstract interface class com/caplin/integration/datasourcex/reactive/api/
 	public abstract fun invoke (Lcom/caplin/integration/datasourcex/reactive/api/Request;Lcom/caplin/integration/datasourcex/reactive/api/ContainerQuery;)Ljava/lang/Object;
 }
 
-public final class com/caplin/integration/datasourcex/reactive/api/DataSourceSettings {
-	public static final field INSTANCE Lcom/caplin/integration/datasourcex/reactive/api/DataSourceSettings;
-	public static final fun getDecodeUsernameObjectMappings ()Z
-	public static final fun setDecodeUsernameObjectMappings (Z)V
-}
-
 public final class com/caplin/integration/datasourcex/reactive/api/Fetched {
 	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
 	public final fun getChanges ()Lkotlin/jvm/functions/Function0;
 	public final fun getFetch ()Lkotlin/jvm/functions/Function1;
+}
+
+public abstract class com/caplin/integration/datasourcex/reactive/api/FetchedConfig : com/caplin/integration/datasourcex/reactive/api/SubjectConfig {
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/FetchedConfig$Json : com/caplin/integration/datasourcex/reactive/api/FetchedConfig {
+	public fun <init> ()V
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/FetchedConfig$Record : com/caplin/integration/datasourcex/reactive/api/FetchedConfig {
+	public fun <init> ()V
+	public final fun getRecordType ()Lcom/caplin/integration/datasourcex/reactive/api/RecordType;
+	public final fun setRecordType (Lcom/caplin/integration/datasourcex/reactive/api/RecordType;)V
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/FetchedContainer {
@@ -251,6 +251,21 @@ public final class com/caplin/integration/datasourcex/reactive/api/FetchedContai
 	public final fun getChanges ()Lkotlin/jvm/functions/Function0;
 	public final fun getFetch ()Lkotlin/jvm/functions/Function2;
 	public final fun getKeys ()Lkotlin/jvm/functions/Function2;
+}
+
+public abstract class com/caplin/integration/datasourcex/reactive/api/FetchedContainerConfig : com/caplin/integration/datasourcex/reactive/api/ContainerConfig {
+	public final fun getKeysTimeout ()Ljava/time/Duration;
+	public final fun setKeysTimeout (Ljava/time/Duration;)V
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/FetchedContainerConfig$Json : com/caplin/integration/datasourcex/reactive/api/FetchedContainerConfig {
+	public fun <init> ()V
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/FetchedContainerConfig$Record : com/caplin/integration/datasourcex/reactive/api/FetchedContainerConfig {
+	public fun <init> ()V
+	public final fun getRowRecordType ()Lcom/caplin/integration/datasourcex/reactive/api/RecordType;
+	public final fun setRowRecordType (Lcom/caplin/integration/datasourcex/reactive/api/RecordType;)V
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/FieldType {
@@ -388,11 +403,22 @@ public final class com/caplin/integration/datasourcex/reactive/api/RecordType : 
 	public static fun values ()[Lcom/caplin/integration/datasourcex/reactive/api/RecordType;
 }
 
+public final class com/caplin/integration/datasourcex/reactive/api/Refinement {
+	public fun <init> ()V
+	public final fun getDefaultOrder ()Ljava/util/List;
+	public final fun getFieldTypes ()Ljava/util/Map;
+	public final fun getRefinerPrefix ()Ljava/lang/String;
+	public final fun setDefaultOrder (Ljava/util/List;)V
+	public final fun setFieldTypes (Ljava/util/Map;)V
+	public final fun setRefinerPrefix (Ljava/lang/String;)V
+}
+
 public final class com/caplin/integration/datasourcex/reactive/api/Request : com/caplin/integration/datasourcex/util/Subject {
-	public fun <init> (Ljava/util/List;Ljava/util/LinkedHashMap;Ljava/util/SortedMap;)V
+	public fun <init> (Ljava/util/List;Ljava/util/Map;Ljava/util/SortedMap;Lcom/caplin/integration/datasourcex/util/PathAndQuery;)V
 	public fun getPathParameters ()Ljava/util/List;
-	public final fun getPathVariables ()Ljava/util/LinkedHashMap;
+	public final fun getPathVariables ()Ljava/util/Map;
 	public fun getQueryParameters ()Ljava/util/SortedMap;
+	public final fun getRequestedPath ()Lcom/caplin/integration/datasourcex/util/PathAndQuery;
 }
 
 public abstract interface class com/caplin/integration/datasourcex/reactive/api/RequestSupplier {
@@ -442,5 +468,12 @@ public final class com/caplin/integration/datasourcex/reactive/api/Sort {
 	public fun hashCode ()I
 	public final fun isDescending ()Z
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class com/caplin/integration/datasourcex/reactive/api/SubjectConfig {
+	public final fun getDecodeUsernameObjectMappings ()Z
+	public final fun getObjectMappings ()Ljava/util/Map;
+	public final fun setDecodeUsernameObjectMappings (Z)V
+	public final fun setObjectMappings (Ljava/util/Map;)V
 }
 

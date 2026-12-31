@@ -3,7 +3,7 @@
 A client can filter and sort a Container with the Refiner module, which runs in Transformer. Refiner requests every Row
 of the Container and keeps the Rows in memory. For a Fetched container, these requests cause a fetch of every Row.
 
-We add a setting, `isRefined`, to an Active container. A peer can then request the Container with a filter and an order,
+We add a block of settings, `refinement`, to an Active container. A peer can then request the Container with a filter and an order,
 and the library calculates the structure. The setting is available for Cached and Fetched containers. The Rows keep their
 Subjects. The structures of a Container therefore share the Rows.
 
@@ -74,4 +74,4 @@ still publishes the values of its Rows with the `CachingPublisher`, which sends 
   `structureDebounce` allows.
 - A structure of a Fetched container keeps the Version and the position of each Row that it read.
 - A Container that serves many different filters has a structure in memory for each open Subject.
-- An endpoint of the Spring starter has no `isRefined` setting.
+- An endpoint of the Spring starter has no `refinement` setting.

@@ -157,7 +157,7 @@ object Active : FunctionProvider {
                     fetchedFunctions(
                         binderProperty,
                         adapterProperty,
-                        configureParameter,
+                        ClassName(apiPackageName, "FetchedConfig", configClassName.simpleName),
                         MemberName(
                             binderClassName,
                             "bindFetchedActive${configClassName.simpleName}",

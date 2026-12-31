@@ -157,7 +157,7 @@ class FetchedLiberatorTest :
                         )
                     }
                     record {
-                        pattern("/CACHEDBOOK/{id}", { isRefined = true }) { cachedRows }
+                        pattern("/CACHEDBOOK/{id}", { refine {} }) { cachedRows }
                         fetchedPattern(
                             "/BOOK/{id}",
                             keys = { table(pathVariables.getValue("id")).keys() },

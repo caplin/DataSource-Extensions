@@ -22,12 +22,16 @@ import com.squareup.kotlinpoet.WildcardTypeName
 internal fun fetchedFunctions(
     binderProperty: PropertySpec,
     adapterProperty: PropertySpec,
-    configureParameter: ParameterSpec,
+    configClassName: ClassName,
     bindFunction: MemberName,
     valueTypeName: TypeName,
     publisherType: PublisherType,
     isContainer: Boolean,
 ): List<FunSpec> {
+    val configureParameter =
+        ParameterSpec.builder("configure", configBlockClassName.parameterizedBy(configClassName))
+            .defaultValue("ConfigBlock {}")
+            .build()
     val isSuspending = publisherType == PublisherType.Kotlin
     val versioned = versionedClassName.parameterizedBy(valueTypeName)
     val keyVersions = MAP.parameterizedBy(STRING, rowVersionClassName)

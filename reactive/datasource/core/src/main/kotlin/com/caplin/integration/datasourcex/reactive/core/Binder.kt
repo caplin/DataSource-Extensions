@@ -33,13 +33,16 @@ import com.caplin.integration.datasourcex.reactive.api.ChannelConfig
 import com.caplin.integration.datasourcex.reactive.api.ChannelRequest
 import com.caplin.integration.datasourcex.reactive.api.ChannelType
 import com.caplin.integration.datasourcex.reactive.api.ConfigBlock
+import com.caplin.integration.datasourcex.reactive.api.ContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
-import com.caplin.integration.datasourcex.reactive.api.DataSourceSettings
 import com.caplin.integration.datasourcex.reactive.api.Fetched
+import com.caplin.integration.datasourcex.reactive.api.FetchedConfig
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.RecordType
 import com.caplin.integration.datasourcex.reactive.api.Request
 import com.caplin.integration.datasourcex.reactive.api.ServiceConfig
+import com.caplin.integration.datasourcex.reactive.api.SubjectConfig
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.Companion.addIncludeNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.ObjectMap
@@ -88,21 +91,16 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     }
 
     /**
-     * Returns a copy of this namespace that leaves username object-mapping path variables
-     * (`%u`/`%U`) un-decoded when [DataSourceSettings.decodeUsernameObjectMappings] is disabled,
-     * since Liberator injects them without URL-encoding. Any explicitly-provided rawPathVariables
-     * are preserved. Returns the namespace unchanged otherwise.
+     * Returns a copy of this namespace that does not decode the path variables that Liberator fills
+     * with a username, unless [SubjectConfig.decodeUsernameObjectMappings] is `true`.
      */
     private fun AntPatternNamespace.withUsernameDecoding(
-        objectMappings: Map<String, ObjectMappingToken>?,
-    ): AntPatternNamespace =
-        if (DataSourceSettings.decodeUsernameObjectMappings || objectMappings.isNullOrEmpty()) this
-        else
-            copy(
-                rawPathVariables =
-                    rawPathVariables +
-                        objectMappings.filterValues(ObjectMappingToken::isUsername).keys,
-            )
+        config: SubjectConfig,
+    ): AntPatternNamespace {
+        val usernames = config.objectMappings.orEmpty().filterValues(ObjectMappingToken::isUsername)
+        return if (config.decodeUsernameObjectMappings || usernames.isEmpty()) this
+        else copy(rawPathVariables = rawPathVariables + usernames.keys)
+    }
 
     /** Decomposes [path] into a [Request] using this namespace's extraction rules. */
     private fun AntPatternNamespace.request(path: PathAndQuery): Request =
@@ -110,6 +108,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
             extractPathParameters(path.path),
             extractPathVariables(path.path),
             extractQueryParameters(path),
+            path,
         )
 
     private data class ServiceInfo(
@@ -143,7 +142,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         supplier: suspend (Request) -> Flow<Subject>,
     ) {
         val config = with(configure) { ActiveConfig.Mapping().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind("active mapping", namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
 
@@ -210,7 +209,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         supplier: suspend (Request) -> Flow<Any>,
     ) {
         val config = with(configure) { ActiveConfig.Json().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind("active JSON", namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
 
@@ -227,7 +226,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         supplier: suspend (Request) -> Flow<Map<String, String>>,
     ) {
         val config = with(configure) { ActiveConfig.Record().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind("active record", namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
 
@@ -239,11 +238,11 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     }
 
     fun bindFetchedActiveJson(
-        configure: ConfigBlock<ActiveConfig.Json>,
+        configure: ConfigBlock<FetchedConfig.Json>,
         namespace: AntPatternNamespace,
         supplier: suspend (Request) -> Fetched<Any>,
     ) {
-        val config = with(configure) { ActiveConfig.Json().apply { invoke() } }
+        val config = with(configure) { FetchedConfig.Json().apply { invoke() } }
         with(JsonContext(dataSource)) {
             bindFetchedActive(
                 "fetched JSON",
@@ -257,11 +256,11 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     }
 
     fun bindFetchedActiveRecord(
-        configure: ConfigBlock<ActiveConfig.Record>,
+        configure: ConfigBlock<FetchedConfig.Record>,
         namespace: AntPatternNamespace,
         supplier: suspend (Request) -> Fetched<Map<String, String>>,
     ) {
-        val config = with(configure) { ActiveConfig.Record().apply { invoke() } }
+        val config = with(configure) { FetchedConfig.Record().apply { invoke() } }
         with(RecordContext(images = true, config.recordType)) {
             bindFetchedActive(
                 "fetched record",
@@ -277,11 +276,11 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     private fun <T : Any> bindFetchedActive(
         description: String,
         namespace: AntPatternNamespace,
-        config: ActiveConfig,
+        config: FetchedConfig,
         supplier: suspend (Request) -> Fetched<T>,
         createImage: MessageFactory.(path: PathAndQuery, value: T) -> Message,
     ) {
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind(description, namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
         // This publisher reports the discard of each peer. ActivePublisher reports only the last.
@@ -301,7 +300,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         supplier: suspend (Request) -> Flow<ContainerEvent<Any>>,
     ) {
         val config = with(configure) { ActiveContainerConfig.Json().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         with(JsonContext(dataSource)) {
             bindContainers(
                 namespace,
@@ -320,7 +319,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         supplier: suspend (Request) -> Flow<ContainerEvent<Map<String, String>>>,
     ) {
         val config = with(configure) { ActiveContainerConfig.Record().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         with(RecordContext(config.rowImages, config.rowRecordType)) {
             bindContainers(
                 namespace,
@@ -334,12 +333,12 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     }
 
     fun bindFetchedActiveContainerJson(
-        configure: ConfigBlock<ActiveContainerConfig.Json>,
+        configure: ConfigBlock<FetchedContainerConfig.Json>,
         namespace: AntPatternNamespace,
         supplier: suspend (Request) -> FetchedContainer<Any>,
     ) {
-        val config = with(configure) { ActiveContainerConfig.Json().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val config = with(configure) { FetchedContainerConfig.Json().apply { invoke() } }
+        val namespace = namespace.withUsernameDecoding(config)
         with(JsonContext(dataSource)) {
             bindFetchedContainers(namespace, config, supplier, ::readerOf) { path, value ->
                 createImage(path, value)
@@ -348,12 +347,12 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     }
 
     fun bindFetchedActiveContainerRecord(
-        configure: ConfigBlock<ActiveContainerConfig.Record>,
+        configure: ConfigBlock<FetchedContainerConfig.Record>,
         namespace: AntPatternNamespace,
         supplier: suspend (Request) -> FetchedContainer<Map<String, String>>,
     ) {
-        val config = with(configure) { ActiveContainerConfig.Record().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val config = with(configure) { FetchedContainerConfig.Record().apply { invoke() } }
+        val namespace = namespace.withUsernameDecoding(config)
         with(RecordContext(images = true, config.rowRecordType)) {
             bindFetchedContainers(namespace, config, supplier, ::recordReader) { path, value ->
                 createMessage(path, value)
@@ -363,7 +362,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
     private fun <T : Any> bindFetchedContainers(
         namespace: AntPatternNamespace,
-        config: ActiveContainerConfig,
+        config: FetchedContainerConfig,
         supplier: suspend (Request) -> FetchedContainer<T>,
         readerOf: (T) -> FieldReader,
         createImage: MessageFactory.(path: PathAndQuery, value: T) -> Message,
@@ -385,7 +384,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     private fun registerContainer(
         what: String,
         namespace: AntPatternNamespace,
-        config: ActiveContainerConfig,
+        config: ContainerConfig,
     ): AntPatternNamespace {
         val rowNamespace =
             AntPatternNamespace("${namespace.pattern}${config.rowPathSuffix}/{itemId}")
@@ -394,10 +393,12 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
         serviceInfo?.registerNamespace(rowNamespace, emptyMap())
-        if (config.isRefined) {
+        config.refinement?.let { refinement ->
             serviceInfo?.registerQueries(namespace, config.objectMappings)
             serviceInfo?.registerQueries(rowNamespace, emptyMap())
-            config.refinerPrefix?.let { bindRefinerMapping(it, namespace, config.objectMappings) }
+            refinement.refinerPrefix?.let {
+                bindRefinerMapping(it, namespace, config.objectMappings)
+            }
         }
         return rowNamespace
     }
@@ -420,7 +421,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         supplier: suspend (ChannelRequest<Flow<Map<String, String>>>) -> Flow<Map<String, String>>,
     ) {
         val config = with(configure) { ChannelConfig.Record().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind("record channel", namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
 
@@ -501,6 +502,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                         namespace.extractPathVariables(path.path),
                                         namespace.extractQueryParameters(path),
                                         fromClientChannel.consumeAsFlow(),
+                                        path,
                                     )
                                 emitAll(flowWithPath(path) { supplier(request) })
                             }
@@ -546,7 +548,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         supplier: suspend (ChannelRequest<Flow<R>>) -> Flow<Any>,
     ) {
         val config = with(configure) { ChannelConfig.Json().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind("JSON channel", namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
 
@@ -615,6 +617,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                         namespace.extractPathVariables(path.path),
                                         namespace.extractQueryParameters(path),
                                         fromClientChannel.consumeAsFlow(),
+                                        path,
                                     )
                                 emitAll(flowWithPath(path) { supplier(request) })
                             }

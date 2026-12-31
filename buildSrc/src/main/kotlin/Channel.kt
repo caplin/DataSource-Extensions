@@ -119,7 +119,7 @@ object Channel : FunctionProvider {
                         CodeBlock.of("%N(request)", channelRequestSupplierParameter)
                     else
                         CodeBlock.of(
-                            "%N.asFlow(with(%N) { %T(request.pathParameters, request.pathVariables, request.queryParameters, %N.asPublisher(request.receive)).invoke() })",
+                            "%N.asFlow(with(%N) { %T(request.pathParameters, request.pathVariables, request.queryParameters, %N.asPublisher(request.receive), request.requestedPath).invoke() })",
                             adapterProperty,
                             channelRequestSupplierParameter,
                             channelRequestReceiveType,

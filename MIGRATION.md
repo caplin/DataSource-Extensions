@@ -31,6 +31,15 @@ objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
 
 The `IngressToken` constants of the Spring starter do not change.
 
+`DataSourceSettings` is removed. Set `decodeUsernameObjectMappings` in the configuration of each binding. The Spring
+property `caplin.datasource.decode-username-object-mappings` does not change.
+
+### Requests
+
+- `Request` and `ChannelRequest` have a new property and constructor parameter, `requestedPath`. It is the path as the
+  peer sent it. The `path` of the request has its query parameters in the order of their names.
+- `pathVariables` is a `Map` in place of a `LinkedHashMap`. The entries keep the order of the pattern.
+
 ### Containers
 
 - Two subjects with the same query parameters in different orders share one container. The library calls the supplier

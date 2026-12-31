@@ -2,9 +2,9 @@ package com.caplin.integration.datasourcex.spring.internal
 
 import com.caplin.datasource.Service
 import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig.Companion.ITEMS_SUFFIX_DEFAULT
-import com.caplin.integration.datasourcex.reactive.api.DataSourceSettings
 import com.caplin.integration.datasourcex.reactive.api.RecordType
 import com.caplin.integration.datasourcex.reactive.api.Request
+import com.caplin.integration.datasourcex.reactive.api.SubjectConfig
 import com.caplin.integration.datasourcex.reactive.kotlin.Bind
 import com.caplin.integration.datasourcex.reactive.kotlin.bind
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
@@ -72,8 +72,6 @@ internal class DataSourceServerBootstrap(
         checkNotNull(dataSource.extraConfiguration.jsonHandler) {
             "No JsonHandler found on DataSource"
         }
-
-        DataSourceSettings.decodeUsernameObjectMappings = decodeUsernameObjectMappings
 
         val endpoints = getEndpoints()
         val services = mutableMapOf<String, Service>()
@@ -204,6 +202,11 @@ internal class DataSourceServerBootstrap(
         }
     }
 
+    private fun SubjectConfig.mapObjects(endpoint: Endpoint) {
+        objectMappings = endpoint.objectMappings
+        decodeUsernameObjectMappings = this@DataSourceServerBootstrap.decodeUsernameObjectMappings
+    }
+
     /**
      * Returns the endpoints with the most specific pattern first. DataSource gives each request to
      * the first publisher whose namespace matches the subject. Streams and channels are both
@@ -308,7 +311,7 @@ internal class DataSourceServerBootstrap(
                     payloadType,
                     {
                         channelType = requestType.channelType
-                        objectMappings = endpoint.objectMappings
+                        mapObjects(endpoint)
                     },
                 ) {
                     endpoint.respond(path, pathVariables, receive)
@@ -320,7 +323,7 @@ internal class DataSourceServerBootstrap(
                     endpoint.pattern,
                     {
                         channelType = requestType.channelType
-                        objectMappings = endpoint.objectMappings
+                        mapObjects(endpoint)
                         recordType = getRecordType(requestType.type)
                     },
                 ) {
@@ -333,14 +336,14 @@ internal class DataSourceServerBootstrap(
         when (val type = endpoint.requestType.type) {
             MAPPING ->
                 mapping {
-                    pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
+                    pattern(endpoint.pattern, { mapObjects(endpoint) }) {
                         endpoint.respond(path, pathVariables).cast()
                     }
                 }
 
             JSON ->
                 json {
-                    pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
+                    pattern(endpoint.pattern, { mapObjects(endpoint) }) {
                         endpoint.respond(path, pathVariables)
                     }
                 }
@@ -351,7 +354,7 @@ internal class DataSourceServerBootstrap(
                     pattern(
                         endpoint.pattern,
                         {
-                            objectMappings = endpoint.objectMappings
+                            mapObjects(endpoint)
                             recordType = getRecordType(type)
                         },
                     ) {
@@ -365,7 +368,7 @@ internal class DataSourceServerBootstrap(
         val type = endpoint.requestType.type
         if (type == JSON)
             json {
-                pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
+                pattern(endpoint.pattern, { mapObjects(endpoint) }) {
                     endpoint.respond(path, pathVariables).cast()
                 }
             }
@@ -374,7 +377,7 @@ internal class DataSourceServerBootstrap(
                 pattern(
                     endpoint.pattern,
                     {
-                        objectMappings = endpoint.objectMappings
+                        mapObjects(endpoint)
                         rowRecordType = getRecordType(type)
                     },
                 ) {
@@ -387,7 +390,7 @@ internal class DataSourceServerBootstrap(
         val type = endpoint.requestType.type
         if (type == JSON)
             json {
-                fetchedPattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
+                fetchedPattern(endpoint.pattern, { mapObjects(endpoint) }) {
                     endpoint.source(this)
                 }
             }
@@ -396,7 +399,7 @@ internal class DataSourceServerBootstrap(
                 fetchedPattern(
                     endpoint.pattern,
                     {
-                        objectMappings = endpoint.objectMappings
+                        mapObjects(endpoint)
                         recordType = getRecordType(type)
                     },
                 ) {
@@ -409,7 +412,7 @@ internal class DataSourceServerBootstrap(
         val type = endpoint.requestType.type
         if (type == JSON)
             json {
-                fetchedPattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
+                fetchedPattern(endpoint.pattern, { mapObjects(endpoint) }) {
                     endpoint.source(this)
                 }
             }
@@ -418,7 +421,7 @@ internal class DataSourceServerBootstrap(
                 fetchedPattern(
                     endpoint.pattern,
                     {
-                        objectMappings = endpoint.objectMappings
+                        mapObjects(endpoint)
                         rowRecordType = getRecordType(type)
                     },
                 ) {

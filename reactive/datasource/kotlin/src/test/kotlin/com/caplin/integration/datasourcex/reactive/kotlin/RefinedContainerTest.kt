@@ -1,6 +1,6 @@
 package com.caplin.integration.datasourcex.reactive.kotlin
 
-import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
+import com.caplin.integration.datasourcex.reactive.api.ContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
@@ -62,7 +62,7 @@ class RefinedContainerTest :
             liberators.structure(peer, subject).map { it.removePrefix("$BOOK-items/") }
 
         val bindings =
-            mapOf<String, TestScope.(ActiveContainerConfig.Record.() -> Unit) -> Unit>(
+            mapOf<String, TestScope.(ContainerConfig.() -> Unit) -> Unit>(
                 "Cached" to
                     { configure ->
                         liberators.dataSource.bind(backgroundScope) {
@@ -123,7 +123,7 @@ class RefinedContainerTest :
             context(kind) {
                 test("a filter and a sort decide the rows and their order") {
                     rowsOf("10", "9", "100", "2")
-                    bind { isRefined = true }
+                    bind { refine {} }
                     val subject = "$BOOK?filter=price%3E5&sort=price:number:ascending"
                     liberators.request("A", subject)
                     settle()
@@ -136,7 +136,7 @@ class RefinedContainerTest :
 
                 test("an update inserts, moves and removes rows without a query") {
                     rowsOf("10", "20", "30")
-                    bind { isRefined = true }
+                    bind { refine {} }
                     val subject = "$BOOK?filter=price%3E5&sort=price:number:ascending"
                     liberators.request("A", subject)
                     settle()
@@ -158,7 +158,7 @@ class RefinedContainerTest :
 
                 test("a value that keeps the position publishes only the row") {
                     rowsOf("10", "20")
-                    bind { isRefined = true }
+                    bind { refine {} }
                     val subject = "$BOOK?sort=price:number:ascending"
                     liberators.request("A", subject)
                     settle()
@@ -170,7 +170,7 @@ class RefinedContainerTest :
 
                 test("a late peer receives the current order") {
                     rowsOf("10", "20", "30")
-                    bind { isRefined = true }
+                    bind { refine {} }
                     val subject = "$BOOK?sort=price:number:descending"
                     liberators.request("A", subject)
                     settle()
@@ -188,7 +188,7 @@ class RefinedContainerTest :
 
                 test("the plain and the refined structures are open at the same time") {
                     rowsOf("30", "10")
-                    bind { isRefined = true }
+                    bind { refine {} }
                     val subject = "$BOOK?sort=price:number:ascending"
                     liberators.request("A", BOOK)
                     settle()
@@ -210,7 +210,7 @@ class RefinedContainerTest :
                     rowsOf("10", "20", "30")
                     var limit = 2
                     bind {
-                        isRefined = true
+                        refine {}
                         this.limit = { limit }
                     }
                     liberators.request("A", BOOK)
@@ -230,9 +230,12 @@ class RefinedContainerTest :
                     table["2"] = Versioned(mapOf("side" to "A", "at" to "2026-01-02T00:00:00Z"), 1)
                     table["3"] = Versioned(mapOf("side" to "B", "at" to "2026-01-03T00:00:00Z"), 1)
                     bind {
-                        isRefined = true
-                        fieldTypes = mapOf("at" to FieldType.INSTANT)
-                        defaultOrder = listOf(Sort("at", FieldType.INSTANT, isDescending = true))
+                        refine {}
+                        refine {
+                            fieldTypes = mapOf("at" to FieldType.INSTANT)
+                            defaultOrder =
+                                listOf(Sort("at", FieldType.INSTANT, isDescending = true))
+                        }
                     }
                     liberators.request("A", "$BOOK?filter=side%3DB")
                     liberators.request("A", "$BOOK?sort=side:text:ascending")
@@ -245,7 +248,7 @@ class RefinedContainerTest :
                 test("a new row goes to the head when the binding inserts at the head") {
                     rowsOf("1", "1")
                     bind {
-                        isRefined = true
+                        refine {}
                         insertAt = InsertAt.HEAD
                     }
                     liberators.request("A", "$BOOK?filter=price%3D1")
@@ -257,7 +260,7 @@ class RefinedContainerTest :
 
                 test("a container with a query serves its rows") {
                     rowsOf("10", "2")
-                    bind { isRefined = true }
+                    bind { refine {} }
                     val subject = "$BOOK?day=1&filter=price%3E5"
                     liberators.request("A", subject)
                     settle()
@@ -271,7 +274,7 @@ class RefinedContainerTest :
 
                 test("a request that is not valid receives NotFound") {
                     rowsOf("1")
-                    bind { isRefined = true }
+                    bind { refine {} }
                     liberators.request("A", "$BOOK?sort=price")
                     settle()
                     liberators.received("A", "$BOOK?sort=price") shouldContainExactly
@@ -342,7 +345,7 @@ class RefinedContainerTest :
             liberators.dataSource.bind(backgroundScope) {
                 activeContainer {
                     record {
-                        pattern("/TRADES/{book}", { isRefined = true }) {
+                        pattern("/TRADES/{book}", { refine {} }) {
                             requested += queryParameters
                             events
                         }
@@ -356,9 +359,11 @@ class RefinedContainerTest :
 
         test("the query holds the filter, the sorts and the limit") {
             bindings.getValue("Fetched")(this) {
-                isRefined = true
+                refine {}
                 limit = { 500 }
-                fieldTypes = mapOf("price" to FieldType.DECIMAL, "other" to FieldType.INSTANT)
+                refine {
+                    fieldTypes = mapOf("price" to FieldType.DECIMAL, "other" to FieldType.INSTANT)
+                }
             }
             liberators.request("A", BOOK)
             liberators.request("A", "$BOOK?filter=book%3DX&sort=price:text:descending")
@@ -375,7 +380,7 @@ class RefinedContainerTest :
 
         test("a reopened refined Fetched container fetches the rows that can have missed changes") {
             table["1"] = Versioned(mapOf("price" to "10"), 1)
-            bindings.getValue("Fetched")(this) { isRefined = true }
+            bindings.getValue("Fetched")(this) { refine {} }
             liberators.request("A", BOOK)
             liberators.request("A", "$BOOK-items/1")
             settle()

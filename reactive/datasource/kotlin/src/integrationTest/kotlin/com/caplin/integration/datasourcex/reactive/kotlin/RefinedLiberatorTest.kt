@@ -1,6 +1,6 @@
 package com.caplin.integration.datasourcex.reactive.kotlin
 
-import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
+import com.caplin.integration.datasourcex.reactive.api.ContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
@@ -163,26 +163,29 @@ class RefinedLiberatorTest :
             )
         autoClose(dataSource)
 
-        val refined: ActiveContainerConfig.() -> Unit = {
-            isRefined = true
-            refinerPrefix = "/FILTER"
-            fieldTypes =
-                mapOf("Currency" to FieldType.custom("currency_pair") { it }.matching(::isPair))
+        val refined: ContainerConfig.() -> Unit = {
+            refine {
+                refinerPrefix = "/FILTER"
+                fieldTypes =
+                    mapOf("Currency" to FieldType.custom("currency_pair") { it }.matching(::isPair))
+            }
         }
-        val byUser: ActiveContainerConfig.() -> Unit = {
+        val byUser: ContainerConfig.() -> Unit = {
             refined()
             objectMappings = mapOf("user" to ObjectMappingToken.USER_ID)
         }
-        val typed: ActiveContainerConfig.() -> Unit = {
+        val typed: ContainerConfig.() -> Unit = {
             refined()
             limit = { 4 }
             insertAt = InsertAt.HEAD
-            fieldTypes =
-                mapOf(
-                    "at" to FieldType.INSTANT,
-                    "tenor" to FieldType.ordered("tenor", "1W", "1M", "3M", "1Y"),
-                )
-            defaultOrder = listOf(Sort("at", FieldType.INSTANT, isDescending = true))
+            refine {
+                fieldTypes =
+                    mapOf(
+                        "at" to FieldType.INSTANT,
+                        "tenor" to FieldType.ordered("tenor", "1W", "1M", "3M", "1Y"),
+                    )
+                defaultOrder = listOf(Sort("at", FieldType.INSTANT, isDescending = true))
+            }
         }
 
         dataSource.bind {

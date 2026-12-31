@@ -19,11 +19,11 @@ import com.caplin.datasource.publisher.DataProvider
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Remove
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
-import com.caplin.integration.datasourcex.reactive.api.DataSourceSettings
 import com.caplin.integration.datasourcex.reactive.api.InsertAt.HEAD
 import com.caplin.integration.datasourcex.reactive.api.Request
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.ObjectMappingToken
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.datasourcex.util.flow.ValueOrCompletion
 import com.caplin.integration.datasourcex.util.flow.ValueOrCompletion.Completion
@@ -747,80 +747,56 @@ class BindTest :
             }
         }
 
-        test("decodeUsernameObjectMappings defaults to false") {
-            DataSourceSettings.decodeUsernameObjectMappings shouldBeEqual false
-        }
-
-        suspend fun withUsernameDecoding(enabled: Boolean, block: suspend () -> Unit) {
-            val original = DataSourceSettings.decodeUsernameObjectMappings
-            DataSourceSettings.decodeUsernameObjectMappings = enabled
-            try {
-                block()
-            } finally {
-                DataSourceSettings.decodeUsernameObjectMappings = original
-            }
-        }
-
-        test(
-            "Json - username object-mapping variables are left un-decoded when decoding is disabled",
-        ) {
-            withUsernameDecoding(enabled = false) {
-                var captured: Request? = null
-                dataSource.bind(scope = backgroundScope) {
-                    active {
-                        json {
-                            namespace(
-                                AntPatternNamespace("/PRIVATE/{username}/{productPair}"),
+        test("each binding decides whether to decode a username") {
+            val captured = mutableListOf<Request>()
+            dataSource.bind(scope = backgroundScope) {
+                active {
+                    json {
+                        listOf("RAW" to false, "DECODED" to true).forEach { (name, isDecoded) ->
+                            pattern(
+                                "/$name/{username}/{productPair}",
                                 {
                                     objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
+                                    decodeUsernameObjectMappings = isDecoded
                                 },
                             ) {
-                                captured = this
+                                captured += this
                                 MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
                             }
                         }
                     }
                 }
-
-                dataProviderCaptor.onRequest("/PRIVATE/john%2Fdoe/EUR%2FUSD")
-                delay(1.milliseconds)
-
-                // The username (mapped from %u) is injected raw by Liberator, so it is not decoded,
-                // while
-                // the ordinary path variable still is.
-                captured!!.pathVariables shouldBeEqual
-                    mapOf("username" to "john%2Fdoe", "productPair" to "EUR/USD")
-                // pathParameters holds every path segment, URL-decoded, regardless of the pattern.
-                captured!!.pathParameters shouldBeEqual listOf("PRIVATE", "john/doe", "EUR/USD")
             }
+
+            dataProviders[0].onRequest("/RAW/john%2Fdoe/EUR%2FUSD")
+            dataProviders[1].onRequest("/DECODED/john%2Fdoe/EUR%2FUSD")
+            delay(1.milliseconds)
+
+            captured.map { it.pathVariables } shouldBeEqual
+                listOf(
+                    mapOf("username" to "john%2Fdoe", "productPair" to "EUR/USD"),
+                    mapOf("username" to "john/doe", "productPair" to "EUR/USD"),
+                )
+            // pathParameters holds every path segment, URL-decoded, regardless of the pattern.
+            captured.first().pathParameters shouldBeEqual listOf("RAW", "john/doe", "EUR/USD")
         }
 
-        test("Json - username object-mapping variables are decoded when decoding is enabled") {
-            withUsernameDecoding(enabled = true) {
-                var captured: Request? = null
-                dataSource.bind(scope = backgroundScope) {
-                    active {
-                        json {
-                            namespace(
-                                AntPatternNamespace("/PRIVATE/{username}/{productPair}"),
-                                {
-                                    objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
-                                },
-                            ) {
-                                captured = this
-                                MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
-                            }
+        test("a request has the path as the peer sent it") {
+            var captured: Request? = null
+            dataSource.bind(scope = backgroundScope) {
+                active {
+                    json {
+                        pattern("/QUERY/{id}") {
+                            captured = this
+                            MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
                         }
                     }
                 }
-
-                dataProviderCaptor.onRequest("/PRIVATE/john%2Fdoe/EUR%2FUSD")
-                delay(1.milliseconds)
-
-                // With decoding enabled the username is URL-decoded like any other path variable.
-                captured!!.pathVariables shouldBeEqual
-                    mapOf("username" to "john/doe", "productPair" to "EUR/USD")
             }
+            dataProviderCaptor.onRequest("/QUERY/1?b=2&a=1")
+            delay(1.milliseconds)
+            captured!!.requestedPath shouldBeEqual PathAndQuery("/QUERY/1?b=2&a=1")
+            captured.path shouldBeEqual PathAndQuery("/QUERY/1?a=1&b=2")
         }
 
         // Liberator substitutes an empty segment when the session's mapping data has no such key.

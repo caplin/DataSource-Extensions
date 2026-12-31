@@ -152,7 +152,7 @@ object ActiveContainer : FunctionProvider {
                 fetchedFunctions(
                     binderProperty,
                     adapterProperty,
-                    configureParameter,
+                    ClassName(apiPackageName, "FetchedContainerConfig", configClassName.simpleName),
                     MemberName(
                         binderClassName,
                         "bindFetchedActiveContainer${configClassName.simpleName}",

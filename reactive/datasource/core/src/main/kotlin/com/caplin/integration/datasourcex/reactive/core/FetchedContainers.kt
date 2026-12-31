@@ -6,10 +6,10 @@ import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
-import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.util.PathAndQuery
@@ -42,7 +42,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal class FetchedContainers<T : Any>(
     private val scope: CoroutineScope,
-    private val config: ActiveContainerConfig,
+    private val config: FetchedContainerConfig,
     private val supplier: suspend (path: ContainerPath) -> FetchedContainer<T>,
     private val readerOf: (T) -> FieldReader,
     private val createImage: MessageFactory.(path: PathAndQuery, value: T) -> Message,
@@ -298,7 +298,7 @@ internal class FetchedContainers<T : Any>(
             val source = container.source.await()
             lock.withLock { container.add(open) }
             val limit = config.limit()
-            val query = view.request.toQuery(limit, config.fieldTypes)
+            val query = view.request.toQuery(limit, config.refinement?.fieldTypes.orEmpty())
             val keys = readKeys(path, source, query)
             lock.withLock {
                 structure.open(open.onKeys(keys, limit))
@@ -353,8 +353,8 @@ internal class FetchedContainers<T : Any>(
     ): Map<String, RowVersion> {
         val keys = scope.async { withPath(path) { source.keys(query) } }
         try {
-            return withTimeoutOrNull(config.rowRequestTimeout.toKotlinDuration()) { keys.await() }
-                ?: throw TimeoutException("Found no keys in ${config.rowRequestTimeout}")
+            return withTimeoutOrNull(config.keysTimeout.toKotlinDuration()) { keys.await() }
+                ?: throw TimeoutException("Found no keys in ${config.keysTimeout}")
         } finally {
             keys.cancel()
         }

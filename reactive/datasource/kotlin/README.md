@@ -42,7 +42,7 @@ the same time in one query.
 
 ## Refined containers
 
-When `isRefined` is `true`, a peer can request an active container with a filter and an order. The binding calculates the
+When the configuration of the binding calls `refine`, a peer can request an active container with a filter and an order. The binding calculates the
 structure, and keeps it in order as the rows change.
 
 @sample samples.Samples.refined
@@ -75,11 +75,13 @@ for a field. `FieldType.ordered` sorts the values in the order of a list. `Field
 adapter calculates:
 
 ```kotlin
-fieldTypes =
-    mapOf(
-        "State" to FieldType.ordered("orderState", "New", "Working", "Filled", "Cancelled"),
-        "Tenor" to FieldType.custom("tenor") { text -> daysIn(text) },
-    )
+refine {
+    fieldTypes =
+        mapOf(
+            "State" to FieldType.ordered("orderState", "New", "Working", "Filled", "Cancelled"),
+            "Tenor" to FieldType.custom("tenor") { text -> daysIn(text) },
+        )
+}
 ```
 
 The operators `<`, `<=`, `>` and `>=` use the same order. The declared type replaces the type in the request.
