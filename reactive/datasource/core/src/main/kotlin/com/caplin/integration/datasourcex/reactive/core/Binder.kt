@@ -53,6 +53,7 @@ import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.locks.ReentrantLock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -64,19 +65,15 @@ import kotlinx.coroutines.channels.onSuccess
 import kotlinx.coroutines.channels.produce
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.produceIn
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.whileSelect
 
@@ -85,12 +82,14 @@ private constructor(
     val dataSource: ScopedDataSource,
     private val decodeUsernameObjectMappings: Boolean,
     private val serviceInfo: ServiceInfo?,
+    /** The namespaces of the Containers. All the services of one binding share the list. */
+    private val containerNamespaces: MutableList<AntPatternNamespace>,
 ) {
 
     constructor(
         dataSource: ScopedDataSource,
         decodeUsernameObjectMappings: Boolean = false,
-    ) : this(dataSource, decodeUsernameObjectMappings, null)
+    ) : this(dataSource, decodeUsernameObjectMappings, null, CopyOnWriteArrayList())
 
     private companion object {
         private val logger = KotlinLogging.logger {}
@@ -124,7 +123,7 @@ private constructor(
         val objectMaps: MutableList<ObjectMap> = mutableListOf(),
     )
 
-    private data class MappingInfo(val state: StateFlow<Subject?>, val job: Job)
+    private class MappingInfo(val target: MappingTarget, val job: Job)
 
     private data class ChannelInfo<R : Any>(val job: Job, val fromClientChannel: Channel<R>) {
         fun cancel() {
@@ -139,7 +138,7 @@ private constructor(
                 "is currently being configured."
         }
         val serviceInfo = ServiceInfo(Service.named(serviceConfig.name), serviceConfig)
-        block(Binder(dataSource, decodeUsernameObjectMappings, serviceInfo))
+        block(Binder(dataSource, decodeUsernameObjectMappings, serviceInfo, containerNamespaces))
         serviceInfo.finalise(dataSource)
     }
 
@@ -169,18 +168,13 @@ private constructor(
                 override fun onRequest(request: RequestEvent) {
                     if (publisher.mapToSortedQuery(PathAndQuery(request.subject))) return
 
-                    fun publishMapping(value: Subject) {
-                        publisher.publishMappingMessage(
-                            publisher.messageFactory.createMappingMessage(
-                                request.subject,
-                                value.path.value,
-                            ),
-                        )
-                    }
-
                     subscriptions
                         .computeIfAbsent(PathAndQuery(request.subject)) { path ->
-                            val state =
+                            val target =
+                                MappingTarget(publisher, path) { target ->
+                                    containerNamespaces.any { it.match(target.path) }
+                                }
+                            val job =
                                 flowWithPath(path) { supplier(namespace.request(path)) }
                                     .catch { throwable ->
                                         logger.atWarn {
@@ -191,19 +185,13 @@ private constructor(
                                         subscriptions.remove(path)
                                         publisher.publishError(path, throwable)
                                     }
-                                    .stateIn(
-                                        dataSource,
-                                        started = SharingStarted.WhileSubscribed(),
-                                        null,
-                                    )
-                            val job =
-                                state.filterNotNull().onEach(::publishMapping).launchIn(dataSource)
+                                    .onEach { target.set(it.path) }
+                                    .launchIn(dataSource)
 
-                            MappingInfo(state, job)
+                            MappingInfo(target, job)
                         }
-                        .state
-                        .value
-                        ?.let(::publishMapping)
+                        .target
+                        .publish()
                 }
 
                 override fun onDiscard(discard: DiscardEvent) {
@@ -399,6 +387,7 @@ private constructor(
         val rowNamespace = with(ServiceRoute) { config.rowNamespace(namespace) }
         logBind(what, namespace, config.objectMappings)
         logBind("container row", rowNamespace)
+        val _ = containerNamespaces.add(namespace)
         serviceInfo?.register(ServiceRoute.of(namespace, config), config)
         config.refinement?.refinerPrefix?.let {
             bindRefinerMapping(it, namespace, config.objectMappings)

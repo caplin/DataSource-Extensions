@@ -8,6 +8,13 @@ sealed class ActiveConfig : SubjectConfig() {
         var recordType: RecordType = RecordType.GENERIC
     }
 
+    /**
+     * The settings of a mapping. The target of a mapping can change.
+     *
+     * When the new target is a Container, the library removes the Rows of the previous target from
+     * the peers. The library recognises only a Container that the same `bind` call binds. For
+     * another Container, a peer can keep the Rows of the previous target.
+     */
     class Mapping : ActiveConfig() {
         /**
          * The prefix of the Subjects of the Refiner module that the binding also serves, or `null`.
