@@ -8,8 +8,6 @@ import com.caplin.integration.datasourcex.reactive.core.Binder
 import com.caplin.integration.datasourcex.reactive.core.IFlowAdapter
 import com.caplin.integration.datasourcex.reactive.core.ScopedDataSource
 import java.util.function.Consumer
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.reactive.asFlow
 import kotlinx.coroutines.reactive.asPublisher
@@ -35,14 +33,39 @@ class Bind internal constructor(private val binder: Binder) {
         /** DSL entrypoint for binding [Publisher] streams to [DataSource] endpoints. */
         @JvmStatic
         fun using(dataSource: DataSource, bind: Consumer<Bind>) {
-            using(dataSource) { bind.accept(this) }
+            using(dataSource, decodeUsernameObjectMappings = false, bind)
         }
 
-        /** DSL entrypoint for binding [Publisher] streams to [DataSource] endpoints. */
-        @OptIn(DelicateCoroutinesApi::class)
+        /**
+         * DSL entrypoint for binding [Publisher] streams to [DataSource] endpoints.
+         *
+         * @param decodeUsernameObjectMappings whether the bindings URL-decode the path variables
+         *   that Liberator fills with a username (`%u` or `%U`). Liberator does not encode a
+         *   username.
+         */
+        @JvmStatic
+        fun using(
+            dataSource: DataSource,
+            decodeUsernameObjectMappings: Boolean,
+            bind: Consumer<Bind>,
+        ) {
+            using(dataSource, decodeUsernameObjectMappings) { bind.accept(this) }
+        }
+
+        /**
+         * DSL entrypoint for binding [Publisher] streams to [DataSource] endpoints.
+         *
+         * @param decodeUsernameObjectMappings whether the bindings URL-decode the path variables
+         *   that Liberator fills with a username (`%u` or `%U`). Liberator does not encode a
+         *   username.
+         */
         @JvmSynthetic
-        fun using(dataSource: DataSource, bind: Bind.() -> Unit) {
-            Bind(Binder(ScopedDataSource(dataSource, GlobalScope))).also(bind)
+        fun using(
+            dataSource: DataSource,
+            decodeUsernameObjectMappings: Boolean = false,
+            bind: Bind.() -> Unit,
+        ) {
+            Bind(Binder(ScopedDataSource(dataSource), decodeUsernameObjectMappings)).also(bind)
         }
     }
 
@@ -124,6 +147,48 @@ class Bind internal constructor(private val binder: Binder) {
     @JvmSynthetic
     fun activeContainer(activeContainer: BindActiveContainer.() -> Unit) {
         BindActiveContainer(binder, Adapter).also(activeContainer::invoke)
+    }
+
+    /**
+     * Configure bindings for subjects that are fetched again for each late peer.
+     *
+     * This should be used for data that the source can read again, such as the data of a database.
+     * The binding serves on demand. It keeps the version of each value, and discards the value.
+     */
+    fun fetched(fetched: Consumer<BindFetched>) {
+        fetched { fetched.accept(this) }
+    }
+
+    /**
+     * Configure bindings for subjects that are fetched again for each late peer.
+     *
+     * This should be used for data that the source can read again, such as the data of a database.
+     * The binding serves on demand. It keeps the version of each value, and discards the value.
+     */
+    @JvmSynthetic
+    fun fetched(fetched: BindFetched.() -> Unit) {
+        BindFetched(binder, Adapter).also(fetched::invoke)
+    }
+
+    /**
+     * Configure bindings for containers that are fetched again for each late peer.
+     *
+     * This should be used for data that the source can read again, such as the data of a database.
+     * The binding serves on demand. It keeps the version of each value, and discards the value.
+     */
+    fun fetchedContainer(fetchedContainer: Consumer<BindFetchedContainer>) {
+        fetchedContainer { fetchedContainer.accept(this) }
+    }
+
+    /**
+     * Configure bindings for containers that are fetched again for each late peer.
+     *
+     * This should be used for data that the source can read again, such as the data of a database.
+     * The binding serves on demand. It keeps the version of each value, and discards the value.
+     */
+    @JvmSynthetic
+    fun fetchedContainer(fetchedContainer: BindFetchedContainer.() -> Unit) {
+        BindFetchedContainer(binder, Adapter).also(fetchedContainer::invoke)
     }
 
     /**

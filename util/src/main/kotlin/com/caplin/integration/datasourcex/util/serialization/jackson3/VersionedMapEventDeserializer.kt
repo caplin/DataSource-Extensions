@@ -22,7 +22,7 @@ internal class VersionedMapEventDeserializer :
             node.get("key")?.let { ctxt.readTreeAsValue(it, Any::class.java) }
                 ?: throw DatabindException.from(p, "Missing key field for VersionedMapEvent")
         val version =
-            node.get("version")?.takeIf { it.isIntegralNumber }?.asLong()
+            node.get("version")?.toVersionOrNull()
                 ?: throw DatabindException.from(
                     p,
                     "Missing or non-integral version field for VersionedMapEvent",

@@ -40,7 +40,7 @@ internal class FlowStoreCache<K : Any, V : Any>(private val cache: Cache<K, Cach
     @IgnorableReturnValue
     fun putIfNewer(key: K, candidate: CacheEntry<V>): CacheEntry<V> =
         cache.asMap().merge(key, candidate) { old, new ->
-            if (old.version >= candidate.version) old else new
+            if (new.version.isNewerThan(old.version)) new else old
         }!!
 
     /**

@@ -1,6 +1,7 @@
 package com.caplin.integration.datasourcex.util.serialization.fory
 
 import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent
+import com.caplin.integration.datasourcex.util.store.Version
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.apache.fory.Fory
@@ -27,5 +28,11 @@ class VersionedMapEventSerializationTest :
             val bytes = fory.serialize(event)
             val deserialized = fory.deserialize(bytes)
             deserialized shouldBe event
+        }
+
+        test("a version with several parts") {
+            val event: VersionedMapEvent<String, String> =
+                VersionedMapEvent.Upsert("key", "value", Version(7, 3))
+            fory.deserialize(fory.serialize(event)) shouldBe event
         }
     })

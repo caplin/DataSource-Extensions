@@ -4,7 +4,9 @@ import com.caplin.integration.datasourcex.util.flow.MapEvent.EntryEvent
 import com.caplin.integration.datasourcex.util.flow.MapEvent.EntryEvent.Removed
 import com.caplin.integration.datasourcex.util.flow.MapEvent.EntryEvent.Upsert
 import com.caplin.integration.datasourcex.util.flow.MapEvent.Populated
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.Int.Companion.MAX_VALUE
+import kotlin.concurrent.withLock
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
@@ -193,7 +195,7 @@ private class FlowMapImpl<K : Any, V : Any>(initialMap: PersistentMap<K, V>) :
         val isClear: Boolean = false,
     )
 
-    private val writeLock = Any()
+    private val writeLock = ReentrantLock()
     @Volatile private var currentMap: PersistentMap<K, V> = initialMap
 
     private val signal =
@@ -297,26 +299,24 @@ private class FlowMapImpl<K : Any, V : Any>(initialMap: PersistentMap<K, V>) :
     }
         .distinctUntilChanged()
 
-    override fun put(key: K, value: V): V? =
-        synchronized(writeLock) {
-            val cur = currentMap
-            val oldValue = cur[key]
-            if (oldValue == value) return@synchronized oldValue
-            val next = cur.put(key, value)
-            currentMap = next
-            signal.tryEmit(FlowMapEvent(next, listOf(Upsert(key, oldValue, value))))
-            oldValue
-        }
+    override fun put(key: K, value: V): V? = writeLock.withLock {
+        val cur = currentMap
+        val oldValue = cur[key]
+        if (oldValue == value) return@withLock oldValue
+        val next = cur.put(key, value)
+        currentMap = next
+        signal.tryEmit(FlowMapEvent(next, listOf(Upsert(key, oldValue, value))))
+        oldValue
+    }
 
-    override fun remove(key: K): V? =
-        synchronized(writeLock) {
-            val cur = currentMap
-            val oldValue = cur[key] ?: return@synchronized null
-            val next = cur.remove(key)
-            currentMap = next
-            signal.tryEmit(FlowMapEvent(next, listOf(Removed(key, oldValue))))
-            oldValue
-        }
+    override fun remove(key: K): V? = writeLock.withLock {
+        val cur = currentMap
+        val oldValue = cur[key] ?: return@withLock null
+        val next = cur.remove(key)
+        currentMap = next
+        signal.tryEmit(FlowMapEvent(next, listOf(Removed(key, oldValue))))
+        oldValue
+    }
 
     override val entries: Set<Map.Entry<K, V>>
         get() = currentMap.entries
@@ -344,28 +344,26 @@ private class FlowMapImpl<K : Any, V : Any>(initialMap: PersistentMap<K, V>) :
 
     override fun toString(): String = currentMap.toString()
 
-    override fun putAll(from: Map<out K, V>) =
-        synchronized(writeLock) {
-            val cur = currentMap
-            val events = from.mapNotNull { (key, newValue) ->
-                val oldValue = cur[key]
-                if (newValue != oldValue) Upsert(key, oldValue, newValue) else null
-            }
-            if (events.isEmpty()) return@synchronized
-            val next = cur.putAll(from)
-            currentMap = next
-            signal.tryEmit(FlowMapEvent(next, events))
+    override fun putAll(from: Map<out K, V>) = writeLock.withLock {
+        val cur = currentMap
+        val events = from.mapNotNull { (key, newValue) ->
+            val oldValue = cur[key]
+            if (newValue != oldValue) Upsert(key, oldValue, newValue) else null
         }
+        if (events.isEmpty()) return@withLock
+        val next = cur.putAll(from)
+        currentMap = next
+        signal.tryEmit(FlowMapEvent(next, events))
+    }
 
-    override fun clear() =
-        synchronized(writeLock) {
-            val cur = currentMap
-            if (cur.isEmpty()) return@synchronized
-            val events = cur.map { Removed(it.key, it.value) }
-            val next = cur.clear()
-            currentMap = next
-            signal.tryEmit(FlowMapEvent(next, events, isClear = true))
-        }
+    override fun clear() = writeLock.withLock {
+        val cur = currentMap
+        if (cur.isEmpty()) return@withLock
+        val events = cur.map { Removed(it.key, it.value) }
+        val next = cur.clear()
+        currentMap = next
+        signal.tryEmit(FlowMapEvent(next, events, isClear = true))
+    }
 }
 
 suspend fun <K : Any, V : Any> Flow<MapEvent<K, V>>.flowMapIn(

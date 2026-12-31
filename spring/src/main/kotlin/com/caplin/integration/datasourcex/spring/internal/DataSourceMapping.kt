@@ -27,5 +27,7 @@ internal sealed interface RequestType {
          * `false` when the method returns a single value. That value is current until the discard.
          */
         val isUpdating: Boolean,
+        /** `true` when the method returns a `Fetched` or a `FetchedContainer`. */
+        val isFetched: Boolean = false,
     ) : RequestType
 }

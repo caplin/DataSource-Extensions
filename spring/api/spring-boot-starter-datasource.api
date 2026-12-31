@@ -1,3 +1,13 @@
+public final class com/caplin/integration/datasourcex/spring/BindingSettings {
+	public static final field Companion Lcom/caplin/integration/datasourcex/spring/BindingSettings$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/Class;Lcom/caplin/integration/datasourcex/reactive/api/ConfigBlock;)V
+	public final fun getPattern ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/Class;
+}
+
+public final class com/caplin/integration/datasourcex/spring/BindingSettings$Companion {
+}
+
 public final class com/caplin/integration/datasourcex/spring/DataSourceConfigurationProperties {
 	public fun <init> (Lcom/caplin/integration/datasourcex/spring/DataSourceConfigurationProperties$Provided;Lcom/caplin/integration/datasourcex/spring/DataSourceConfigurationProperties$Managed;)V
 	public fun <init> (Lcom/caplin/integration/datasourcex/spring/DataSourceConfigurationProperties$Provided;Lcom/caplin/integration/datasourcex/spring/DataSourceConfigurationProperties$Managed;Z)V
@@ -49,6 +59,11 @@ public final class com/caplin/integration/datasourcex/spring/DataSourceConfigura
 	public final fun getConfigurationFile ()Lorg/springframework/core/io/Resource;
 	public final fun getRemoteLabelPattern ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/spring/FetchedSources {
+	public static final fun fetched (Ljava/util/function/Supplier;Ljava/util/function/Supplier;)Lcom/caplin/integration/datasourcex/reactive/api/Fetched;
+	public static final fun fetchedContainer (Ljava/util/function/Function;Ljava/util/function/Function;Ljava/util/function/Supplier;)Lcom/caplin/integration/datasourcex/reactive/api/FetchedContainer;
 }
 
 public abstract interface annotation class com/caplin/integration/datasourcex/spring/annotations/DataMessageMapping : java/lang/annotation/Annotation {

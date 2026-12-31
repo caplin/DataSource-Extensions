@@ -51,19 +51,21 @@ interface Subject {
 
         /** The subject's string form, rendered from its path parts and query parameters. */
         @JvmStatic
-        val Subject.path: String
+        val Subject.path: PathAndQuery
             get() = buildPath(pathParameters, queryParameters)
 
         fun buildPath(
             pathParameters: List<String>,
             queryParameters: SortedMap<String, String>,
-        ): String {
+        ): PathAndQuery {
             val path = pathParameters.joinToString(separator = "/", prefix = "/") { it.encode() }
-            if (queryParameters.isEmpty()) return path
-            return queryParameters.entries.joinToString(separator = "&", prefix = "$path?") {
-                (name, value) ->
-                "${name.encode()}=${value.encode()}"
-            }
+            if (queryParameters.isEmpty()) return PathAndQuery(path)
+            return PathAndQuery(
+                queryParameters.entries.joinToString(separator = "&", prefix = "$path?") {
+                    (name, value) ->
+                    "${name.encode()}=${value.encode()}"
+                },
+            )
         }
 
         private fun String.encode(): String =

@@ -21,6 +21,9 @@ interface AsyncFlowStore<K : Any, V : Any> {
     fun valueFlow(key: K): Flow<V?>
 
     suspend fun get(key: K): V?
+
+    /** Does the same as [get], and also returns the version of the value. */
+    suspend fun getVersioned(key: K): Versioned<V>?
 }
 
 /**
@@ -51,7 +54,10 @@ internal class AsyncFlowStoreImpl<K : Any, V : Any>(private val store: AbstractF
 
     override fun valueFlow(key: K): Flow<V?> = store.valueFlow(key)
 
-    override suspend fun get(key: K): V? = store.getSuspending(key)
+    override suspend fun get(key: K): V? = store.getSuspending(key)?.valueOrNull()
+
+    override suspend fun getVersioned(key: K): Versioned<V>? =
+        store.getSuspending(key)?.versionedOrNull()
 }
 
 internal class AsyncMutableFlowStoreImpl<K : Any, V : Any, T>(
@@ -67,7 +73,10 @@ internal class AsyncMutableFlowStoreImpl<K : Any, V : Any, T>(
 
     override fun valueFlow(key: K): Flow<V?> = store.valueFlow(key)
 
-    override suspend fun get(key: K): V? = store.getSuspending(key)
+    override suspend fun get(key: K): V? = store.getSuspending(key)?.valueOrNull()
+
+    override suspend fun getVersioned(key: K): Versioned<V>? =
+        store.getSuspending(key)?.versionedOrNull()
 
     override suspend fun get(key: K, tx: T): V? = withContext(dispatcher) { store.get(key, tx) }
 

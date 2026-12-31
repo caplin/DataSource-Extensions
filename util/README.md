@@ -21,7 +21,8 @@ transformations.
 | `FlowStore` / `MutableFlowStore` | A store-backed map exposing a delta-only stream plus a read-through, Caffeine-bounded cache. Built with `flowStore` / `flowStoreIn` / `mutableFlowStore`. |
 | `AsyncFlowStore` / `AsyncMutableFlowStore` | Suspending views of the stores whose reads/writes dispatch the store I/O themselves. |
 | `Store` / `StoreReader` / `StoreWriter` | The SPI you implement to back a `MutableFlowStore`; mutations enlist on the caller's transaction and publish on commit. |
-| `TxContext` / `Versioned` | The transaction handle a write enlists on, and a value paired with the store-assigned version. |
+| `TxContext` | The transaction handle a write enlists on. |
+| `Versioned` / `Version` | A value paired with its version. A version has one number for each source of the value. |
 
 ### Flow operators
 
@@ -57,6 +58,7 @@ transformations.
 
 | Component | Description |
 | --- | --- |
+| `batching` | Collects the keys of concurrent callers and loads them together, for example in one query. |
 | `AntPatternNamespace` | A `Namespace` matching subjects by Ant-style patterns, with path-variable extraction. |
 | `SimpleDataSourceFactory` / `SimpleDataSourceConfig` | Build a `DataSource` from a simplified config for tests and examples. |
 | `KLogger` | An slf4j `Logger` wrapper with lazily-evaluated message lambdas. |

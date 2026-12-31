@@ -40,21 +40,23 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
     // Blocking on a miss; the caller dispatches it, as with the transactional operations.
     override fun get(key: K): V? = readThrough(key)?.valueOrNull()
 
+    override fun getVersioned(key: K): Versioned<V>? = readThrough(key)?.versionedOrNull()
+
     private fun readThrough(key: K): CacheEntry<V>? = cache.getOrLoad(key, loader::load)
 
     // Suspending [get] for the [async] view: a cache hit returns inline; only a miss is dispatched.
-    internal suspend fun getSuspending(key: K): V? {
+    internal suspend fun getSuspending(key: K): CacheEntry<V>? {
         cache.getIfPresent(key)?.let {
-            return it.valueOrNull()
+            return it
         }
-        return withContext(dispatcher) { cache.getOrLoad(key, loader::load) }?.valueOrNull()
+        return withContext(dispatcher) { cache.getOrLoad(key, loader::load) }
     }
 
     override fun asFlow(
         query: () -> Map<K, Versioned<V>>,
         predicate: (K, V) -> Boolean,
     ): Flow<VersionedMapEvent<K, V>> = flow {
-        val highest = HashMap<K, Long>() // keys in view -> last version emitted
+        val highest = hashMapOf<K, Version>() // keys in view -> last version emitted
         signal
             .onSubscription {
                 val snapshot = withContext(dispatcher) { query() }
@@ -65,7 +67,7 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
             }
             .collect { event ->
                 val baseline = highest[event.key]
-                if (baseline != null && event.version <= baseline) return@collect
+                if (baseline != null && !event.version.isNewerThan(baseline)) return@collect
                 when (event) {
                     is VersionedMapEvent.Upsert ->
                         if (predicate(event.key, event.value)) {
@@ -85,15 +87,16 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
     }
 
     override fun valueFlow(key: K): Flow<V?> = flow {
-        var highest = Long.MIN_VALUE
+        var highest: Version? = null
         signal
             .onSubscription {
                 val initial = withContext(dispatcher) { readThrough(key) }
-                highest = initial?.version ?: Long.MIN_VALUE
+                highest = initial?.version
                 this@flow.emit(initial?.valueOrNull())
             }
             .collect { event ->
-                if (event.key == key && event.version > highest) {
+                val baseline = highest
+                if (event.key == key && (baseline == null || event.version.isNewerThan(baseline))) {
                     highest = event.version
                     this@flow.emit(event.toEntry().valueOrNull())
                 }
@@ -102,11 +105,14 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
         .distinctUntilChanged()
 }
 
-private fun <V> CacheEntry<V>.valueOrNull(): V? =
+internal fun <V> CacheEntry<V>.valueOrNull(): V? =
     when (this) {
         is Live -> value
         is Tombstone -> null
     }
+
+internal fun <V : Any> CacheEntry<V>.versionedOrNull(): Versioned<V>? =
+    valueOrNull()?.let { Versioned(it, version) }
 
 internal fun <V : Any> VersionedMapEvent<*, V>.toEntry(): CacheEntry<V> =
     when (this) {

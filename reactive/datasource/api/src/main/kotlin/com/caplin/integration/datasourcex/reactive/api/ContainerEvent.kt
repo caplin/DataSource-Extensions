@@ -1,5 +1,7 @@
 package com.caplin.integration.datasourcex.reactive.api
 
+import com.caplin.datasource.SubjectStatus
+
 sealed interface ContainerEvent<out T : Any> {
 
     /** Send a number of updates in one. This may be more efficient on the wire. */
@@ -25,6 +27,22 @@ sealed interface ContainerEvent<out T : Any> {
         override fun toString(): String {
             return "Bulk(events=$events)"
         }
+    }
+
+    /**
+     * Removes every Row, and shows a message, for example when a search finds too many Rows to
+     * list. The peers receive the [status] with the [message]. A later Row removes the message.
+     */
+    class Empty
+    @JvmOverloads
+    constructor(val message: String, val status: SubjectStatus = SubjectStatus.Ok) :
+        ContainerEvent<Nothing> {
+        override fun equals(other: Any?): Boolean =
+            this === other || (other is Empty && message == other.message && status == other.status)
+
+        override fun hashCode(): Int = 31 * message.hashCode() + status.hashCode()
+
+        override fun toString(): String = "Empty(message='$message', status=$status)"
     }
 
     sealed interface RowEvent<out T : Any> : ContainerEvent<T> {

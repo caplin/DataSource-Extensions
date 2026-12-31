@@ -1,9 +1,9 @@
 import com.squareup.kotlinpoet.ANY
-import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier.INLINE
+import com.squareup.kotlinpoet.KModifier.NOINLINE
 import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterSpec
@@ -26,26 +26,6 @@ object Channel : FunctionProvider {
     ): Functions {
 
         val r = TypeVariableName("R", ANY)
-
-        val flowParameter =
-            ParameterSpec.builder("flow", flowClassName.parameterizedBy(parameterTypeName)).build()
-
-        val receivedFlowParameter =
-            ParameterSpec.builder(
-                    "flow",
-                    flowClassName.parameterizedBy(
-                        if (parameterTypeName == ANY) r else parameterTypeName,
-                    ),
-                )
-                .build()
-
-        ParameterSpec.builder(
-                "supplier",
-                pathSupplierClassName.parameterizedBy(
-                    flowClassName.parameterizedBy(parameterTypeName),
-                ),
-            )
-            .build()
 
         val receiveType =
             ParameterSpec("receiveType", Class::class.asClassName().parameterizedBy(r))
@@ -71,29 +51,48 @@ object Channel : FunctionProvider {
                 ),
             )
 
+        val receivedPublisher =
+            publisherType.className.parameterizedBy(
+                if (parameterTypeName == ANY) r else parameterTypeName,
+            )
+        val sentPublisher = publisherType.className.parameterizedBy(projectedParameterTypeName)
+
         val channelSupplierParameter =
             ParameterSpec.builder(
                     "supplier",
-                    channelSupplierClassName.parameterizedBy(
-                        publisherType.className.parameterizedBy(
-                            if (parameterTypeName == ANY) r else parameterTypeName,
-                        ),
-                        publisherType.className.parameterizedBy(projectedParameterTypeName),
-                    ),
+                    if (publisherType.isSuspending)
+                        LambdaTypeName.get(
+                                parameters =
+                                    listOf(
+                                        ParameterSpec.builder("receive", receivedPublisher).build(),
+                                    ),
+                                returnType = sentPublisher,
+                            )
+                            .copy(suspending = true)
+                    else channelSupplierClassName.parameterizedBy(receivedPublisher, sentPublisher),
                 )
                 .build()
 
         val channelRequestSupplierParameter =
             ParameterSpec.builder(
                     "supplier",
-                    channelRequestSupplierClassName.parameterizedBy(
-                        publisherType.className.parameterizedBy(
-                            if (parameterTypeName == ANY) r else parameterTypeName,
+                    if (publisherType.isSuspending)
+                        LambdaTypeName.get(
+                                receiver = channelRequestReceiveType,
+                                returnType = sentPublisher,
+                            )
+                            .copy(suspending = true)
+                    else
+                        channelRequestSupplierClassName.parameterizedBy(
+                            receivedPublisher,
+                            sentPublisher,
                         ),
-                        publisherType.className.parameterizedBy(projectedParameterTypeName),
-                    ),
                 )
                 .build()
+
+        /** An inline function can pass on a parameter of a function type only when it is noinline. */
+        fun ParameterSpec.forInline() =
+            if (publisherType.isSuspending) toBuilder().addModifiers(NOINLINE).build() else this
 
         val byNamespaceFunction =
             FunSpec.builder("namespace")
@@ -107,21 +106,27 @@ object Channel : FunctionProvider {
                 .addParameter(configureParameter)
                 .addParameter(channelRequestSupplierParameter)
                 .addCode(
-                    """
-                    %N.%N(%N, %N,%L) { request -> %N.asFlow(with(%N) { %T(request.pathParameters, request.pathVariables, request.queryParameters, %N.asPublisher(request.receive)).invoke() }) }
-                    """
-                        .trimIndent(),
+                    "%N.%N(%N, %N,%L) { request -> ",
                     binderProperty,
                     bindFunction,
                     configureParameter,
                     antNamespaceParameter,
                     if (parameterTypeName == ANY) CodeBlock.of(" %N,", receiveType)
                     else CodeBlock.of(""),
-                    adapterProperty,
-                    channelRequestSupplierParameter,
-                    channelRequestReceiveType,
-                    adapterProperty,
                 )
+                .addCode(
+                    if (publisherType.isSuspending)
+                        CodeBlock.of("%N(request)", channelRequestSupplierParameter)
+                    else
+                        CodeBlock.of(
+                            "%N.asFlow(with(%N) { %T(request.pathParameters, request.pathVariables, request.queryParameters, %N.asPublisher(request.receive), request.requestedPath).invoke() })",
+                            adapterProperty,
+                            channelRequestSupplierParameter,
+                            channelRequestReceiveType,
+                            adapterProperty,
+                        ),
+                )
+                .addCode(" }")
                 .build()
 
         val byNamespaceReifiedFunction =
@@ -135,7 +140,7 @@ object Channel : FunctionProvider {
                         }
                     }
                     .addParameter(configureParameter)
-                    .addParameter(channelRequestSupplierParameter)
+                    .addParameter(channelRequestSupplierParameter.forInline())
                     .addCode(
                         """
                         %N(%N, %T::class.java, %N, %N)
@@ -188,7 +193,7 @@ object Channel : FunctionProvider {
                         }
                     }
                     .addParameter(configureParameter)
-                    .addParameter(channelRequestSupplierParameter)
+                    .addParameter(channelRequestSupplierParameter.forInline())
                     .addCode(
                         """
                         %N(%N, %T::class.java, %N, %N)
@@ -202,133 +207,6 @@ object Channel : FunctionProvider {
                     )
                     .build()
             else null
-
-        val receiveTypeCode =
-            if (parameterTypeName == ANY) CodeBlock.of(" %N,", receiveType) else CodeBlock.of("")
-
-        val pathVariablesChannelSupplierParameter =
-            ParameterSpec.builder(
-                    "supplier",
-                    pathVariablesChannelSupplierClassName.parameterizedBy(
-                        publisherType.className.parameterizedBy(
-                            if (parameterTypeName == ANY) r else parameterTypeName,
-                        ),
-                        publisherType.className.parameterizedBy(projectedParameterTypeName),
-                    ),
-                )
-                .build()
-
-        val deprecatedAnnotation =
-            AnnotationSpec.builder(Deprecated::class)
-                .addMember(
-                    "%S",
-                    "Use the supplier overload taking a ChannelRequest, which also carries query parameters.",
-                )
-                .build()
-
-        val suppressDeprecationAnnotation =
-            AnnotationSpec.builder(Suppress::class).addMember("%S", "DEPRECATION").build()
-
-        val byNamespaceDeprecatedFunction =
-            FunSpec.builder("namespace")
-                .addAnnotation(deprecatedAnnotation)
-                .addAnnotation(suppressDeprecationAnnotation)
-                .addParameter(antNamespaceParameter)
-                .apply {
-                    if (parameterTypeName == ANY) {
-                        addTypeVariable(r)
-                        addParameter(receiveType)
-                    }
-                }
-                .addParameter(configureParameter)
-                .addParameter(pathVariablesChannelSupplierParameter)
-                .addCode(
-                    "%N(%N,%L %N, %T { %N(path, pathVariables, receive) })",
-                    byNamespaceFunction,
-                    antNamespaceParameter,
-                    receiveTypeCode,
-                    configureParameter,
-                    channelRequestSupplierClassName,
-                    pathVariablesChannelSupplierParameter,
-                )
-                .build()
-
-        val byNamespaceReifiedDeprecatedFunction =
-            if (parameterTypeName == ANY)
-                FunSpec.builder("namespace")
-                    .addAnnotation(deprecatedAnnotation)
-                    .addAnnotation(suppressDeprecationAnnotation)
-                    .addModifiers(INLINE)
-                    .addTypeVariable(r.copy(reified = true))
-                    .addParameter(antNamespaceParameter)
-                    .addParameter(configureParameter)
-                    .addParameter(pathVariablesChannelSupplierParameter)
-                    .addCode(
-                        "%N(%N, %T::class.java, %N, %N)",
-                        byNamespaceDeprecatedFunction,
-                        antNamespaceParameter,
-                        r,
-                        configureParameter,
-                        pathVariablesChannelSupplierParameter,
-                    )
-                    .build()
-            else null
-
-        val byPatternDeprecatedFunction =
-            FunSpec.builder("pattern")
-                .addAnnotation(deprecatedAnnotation)
-                .addAnnotation(suppressDeprecationAnnotation)
-                .addParameter(patternParameter)
-                .apply {
-                    if (parameterTypeName == ANY) {
-                        addTypeVariable(r)
-                        addParameter(receiveType)
-                    }
-                }
-                .addParameter(configureParameter)
-                .addParameter(pathVariablesChannelSupplierParameter)
-                .addCode(
-                    """
-                    val namespace = %T(%N)
-                    %N(namespace,%L %N, %N)
-                    """
-                        .trimIndent(),
-                    antPatternNamespaceClassName,
-                    patternParameter,
-                    byNamespaceDeprecatedFunction,
-                    receiveTypeCode,
-                    configureParameter,
-                    pathVariablesChannelSupplierParameter,
-                )
-                .build()
-
-        val byPatternReifiedDeprecatedFunction =
-            if (parameterTypeName == ANY)
-                FunSpec.builder("pattern")
-                    .addAnnotation(deprecatedAnnotation)
-                    .addAnnotation(suppressDeprecationAnnotation)
-                    .addModifiers(INLINE)
-                    .addTypeVariable(r.copy(reified = true))
-                    .addParameter(patternParameter)
-                    .addParameter(configureParameter)
-                    .addParameter(pathVariablesChannelSupplierParameter)
-                    .addCode(
-                        "%N(%N, %T::class.java, %N, %N)",
-                        byPatternDeprecatedFunction,
-                        patternParameter,
-                        r,
-                        configureParameter,
-                        pathVariablesChannelSupplierParameter,
-                    )
-                    .build()
-            else null
-
-        val flowSupplierParameter =
-            ParameterSpec.builder(
-                    "supplier",
-                    LambdaTypeName.get(null, listOf(receivedFlowParameter), flowParameter.type),
-                )
-                .build()
 
         val byPathFunction =
             FunSpec.builder("path")
@@ -370,7 +248,7 @@ object Channel : FunctionProvider {
                         }
                     }
                     .addParameter(configureParameter)
-                    .addParameter(channelSupplierParameter)
+                    .addParameter(channelSupplierParameter.forInline())
                     .addCode(
                         """
                         %N(%N, %T::class.java, %N, %N)
@@ -380,7 +258,7 @@ object Channel : FunctionProvider {
                         pathParameter,
                         r,
                         configureParameter,
-                        flowSupplierParameter,
+                        channelSupplierParameter,
                     )
                     .build()
             else null
@@ -389,12 +267,8 @@ object Channel : FunctionProvider {
             listOfNotNull(
                 byNamespaceFunction,
                 byNamespaceReifiedFunction,
-                byNamespaceDeprecatedFunction,
-                byNamespaceReifiedDeprecatedFunction,
                 byPatternFunction,
                 byPatternReifiedFunction,
-                byPatternDeprecatedFunction,
-                byPatternReifiedDeprecatedFunction,
                 byPathFunction,
                 byPathReifiedFunction,
             ),

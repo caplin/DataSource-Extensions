@@ -2,12 +2,15 @@ package com.caplin.integration.datasourcex.spring.internal
 
 import com.caplin.integration.datasourcex.reactive.api.ChannelType
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
+import com.caplin.integration.datasourcex.reactive.api.Fetched
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.JSON
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_TYPE1
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.Subject
 import java.lang.reflect.AnnotatedElement
 import java.lang.reflect.Method
@@ -142,7 +145,7 @@ internal open class DataSourceMessageHandler :
     suspend fun invoke(
         mapping: DataSourceMapping,
         handlerMethod: HandlerMethod,
-        path: String,
+        path: PathAndQuery,
         pathVariables: Map<String, String>,
         payload: Flow<Any> = emptyFlow(),
     ): Flow<Any> {
@@ -152,7 +155,7 @@ internal open class DataSourceMessageHandler :
                 setLeaveMutable(true)
                 setHeader(
                     DestinationPatternsMessageCondition.LOOKUP_DESTINATION_HEADER,
-                    routeMatcher.parseRoute(path),
+                    routeMatcher.parseRoute(path.value),
                 )
                 setHeader(
                     DestinationVariableMethodArgumentResolver.DESTINATION_TEMPLATE_VARIABLES_HEADER,
@@ -183,7 +186,9 @@ internal open class DataSourceMessageHandler :
     private fun getRequestType(handler: HandlerMethod): RequestType {
         val type = handler.getMethodAnnotation(DataMessageMapping::class.java)?.type ?: JSON
         val returnType = reactiveAdapterRegistry.resolveElementType(handler.returnType)!!.kotlin
-        val isContainer = ContainerEvent::class.isSuperclassOf(returnType)
+        val isFetchedContainer = FetchedContainer::class.isSuperclassOf(returnType)
+        val isFetched = isFetchedContainer || Fetched::class.isSuperclassOf(returnType)
+        val isContainer = isFetchedContainer || ContainerEvent::class.isSuperclassOf(returnType)
         val annotation = "Methods annotated with @${DataMessageMapping::class.simpleName}"
 
         when (type) {
@@ -194,9 +199,9 @@ internal open class DataSourceMessageHandler :
 
             RECORD_GENERIC,
             RECORD_TYPE1 ->
-                check(isContainer || Map::class.isSuperclassOf(returnType)) {
+                check(isContainer || isFetched || Map::class.isSuperclassOf(returnType)) {
                     "$annotation with a type of $type must return a Map or stream of Maps (or " +
-                        "ContainerEvent)"
+                        "ContainerEvent, Fetched or FetchedContainer)"
                 }
 
             JSON -> {}
@@ -213,15 +218,24 @@ internal open class DataSourceMessageHandler :
             require(responseCardinality > 0) {
                 "No receive, no response is not supported - ${handler.method}"
             }
-            return RequestType.Stream(type, isContainer, isUpdating = responseCardinality > 1)
+            check(!isFetched || responseCardinality == 1) {
+                "Methods must return a single ${returnType.simpleName}, and not a stream of them - " +
+                    "${handler.method}"
+            }
+            return RequestType.Stream(
+                type,
+                isContainer,
+                isUpdating = responseCardinality > 1,
+                isFetched = isFetched,
+            )
         }
 
         require(requestCardinality == 1 || responseCardinality > 0) {
             "Multi receive, single/no response is not supported - return an empty stream if " +
                 "required - ${handler.method}"
         }
-        check(!isContainer) {
-            "Methods returning ${ContainerEvent::class.simpleName} are not supported for channels"
+        check(!isContainer && !isFetched) {
+            "Methods returning ${returnType.simpleName} are not supported for channels"
         }
         check(type != MAPPING) { "$annotation with a type of $type cannot accept a payload" }
         return RequestType.Channel(

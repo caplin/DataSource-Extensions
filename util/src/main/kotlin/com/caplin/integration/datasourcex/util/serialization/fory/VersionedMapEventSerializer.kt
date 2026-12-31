@@ -1,6 +1,7 @@
 package com.caplin.integration.datasourcex.util.serialization.fory
 
 import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent
+import com.caplin.integration.datasourcex.util.store.Version
 import org.apache.fory.config.Config
 import org.apache.fory.context.ReadContext
 import org.apache.fory.context.WriteContext
@@ -20,12 +21,12 @@ internal class VersionedMapEventSerializer(config: Config, type: Class<Versioned
                 writeContext.writeByte(Type.UPSERT.ordinal.toByte())
                 writeContext.writeRef(value.key)
                 writeContext.writeRef(value.value)
-                writeContext.writeRef(value.version)
+                writeContext.writeRef(value.version.toLongArray())
             }
             is VersionedMapEvent.Removed -> {
                 writeContext.writeByte(Type.REMOVED.ordinal.toByte())
                 writeContext.writeRef(value.key)
-                writeContext.writeRef(value.version)
+                writeContext.writeRef(value.version.toLongArray())
             }
         }
     }
@@ -35,12 +36,12 @@ internal class VersionedMapEventSerializer(config: Config, type: Class<Versioned
             Type.UPSERT -> {
                 val key = readContext.readRef() as Any
                 val value = readContext.readRef() as Any
-                val version = readContext.readRef() as Long
+                val version = Version(*readContext.readRef() as LongArray)
                 VersionedMapEvent.Upsert(key, value, version)
             }
             Type.REMOVED -> {
                 val key = readContext.readRef() as Any
-                val version = readContext.readRef() as Long
+                val version = Version(*readContext.readRef() as LongArray)
                 VersionedMapEvent.Removed(key, version)
             }
         }

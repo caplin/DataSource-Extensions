@@ -8,6 +8,13 @@ The domain language for a library that wraps Caplin's DataSource SDK with reacti
 A hierarchical path identifying a resource clients can subscribe to, e.g. `/fx/gbpusd`.
 _Avoid_: topic, channel (a Channel is a distinct concept), endpoint
 
+**Path**:
+The string form of a Subject without its query, e.g. `/fx/gbpusd`. A Namespace matches a Path.
+
+**Path and query**:
+The string by which a Peer requests a Subject, with its query, e.g. `/fx/gbpusd?tenor=1M`. A sender writes the query parameters in the order of their names. A receiver must accept any order.
+_Avoid_: subject string, full path, exact path (an exact pattern is a different concept)
+
 **Liberator**:
 The Caplin gateway clients connect through. It routes messages, authenticates, and applies object-maps at subscription time.
 
@@ -29,17 +36,39 @@ _Avoid_: subject pattern, glob
 **Object mapping**:
 A placeholder-to-token substitution the Liberator applies to a Subject at subscription time (e.g. mapping `%u` to the requesting user's id).
 
+**Object mapping token**:
+The text that the Liberator replaces with a value of the session, e.g. `%u` for the username.
+_Avoid_: placeholder (the name in the Namespace that the token fills)
+
 ## Binding
 
 **Bind**:
 To wire a source of data to a Namespace so the library serves it over DataSource. The four binding shapes below are the core vocabulary.
 
 **Active**:
-A binding that serves a Subject on demand: each subscribing peer gets its own subscription to the source, torn down when that peer discards.
+A binding that serves a Subject on demand. The peers of a Subject share one subscription to the source. The subscription starts with the first request and ends when the last peer discards. An Active binding is Cached or Fetched.
 _Avoid_: on-demand, pull, request-response
 
 **Active container**:
 An Active binding for a Container: it serves the structure (which Rows exist) as a stream of changes; peers request each Row separately.
+
+**Cached**:
+The default mode of an Active binding or Active container. The library keeps the latest value of each Subject and sends it to a late peer. Separate from a cached Broadcast.
+
+**Fetched**:
+The mode of an Active binding or Active container in which the library keeps only the Version of each Subject. The library reads the value from the source again for each late peer.
+_Avoid_: uncached (the Liberator still caches), pass-through
+
+**Refined**:
+Describes an Active container that a peer can request with a filter and an order. The library calculates each structure and keeps it in order as the Rows change.
+_Avoid_: filtered, sorted (each names only half of the function), Refiner (the Transformer module)
+
+**Late peer**:
+A peer that requests a Subject while another peer already has it.
+
+**Version**:
+The position of a value in the history of its sources, as one number for each source. The library compares Versions to find the newer value. A value paired with its Version is Versioned.
+_Avoid_: timestamp, revision
 
 **Channel**:
 A bidirectional binding — the peer both sends messages to and receives messages from the server over one Subject.
@@ -68,6 +97,10 @@ _Avoid_: redirect, remap
 **Container**:
 A DataSource collection of Rows addressed by one Subject. A peer requests the container to learn its structure, then requests each Row.
 _Avoid_: table, list, grid
+
+**Structure**:
+The Rows that a requested Container lists, and their order. A Refined container has one structure for each filter and order that a peer requests.
+_Avoid_: list (a List is a separate DataSource message type)
 
 **Row**:
 A single keyed entry in a Container, served at a Subject derived from the container's path.

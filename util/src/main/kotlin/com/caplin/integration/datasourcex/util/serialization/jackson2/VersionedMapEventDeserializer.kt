@@ -23,7 +23,7 @@ internal class VersionedMapEventDeserializer :
             node.get("key")?.let { p.codec.treeToValue(it, Any::class.java) }
                 ?: throw JsonMappingException.from(p, "Missing key field for VersionedMapEvent")
         val version =
-            node.get("version")?.takeIf { it.isIntegralNumber }?.asLong()
+            node.get("version")?.toVersionOrNull()
                 ?: throw JsonMappingException.from(
                     p,
                     "Missing or non-integral version field for VersionedMapEvent",

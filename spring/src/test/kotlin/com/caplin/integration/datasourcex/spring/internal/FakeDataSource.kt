@@ -1,6 +1,7 @@
 package com.caplin.integration.datasourcex.spring.internal
 
 import com.caplin.datasource.DataSource
+import com.caplin.datasource.SubjectError
 import com.caplin.datasource.channel.JsonChannel
 import com.caplin.datasource.channel.JsonChannelListener
 import com.caplin.datasource.messaging.CachedMessageFactory
@@ -8,12 +9,15 @@ import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.container.ContainerMessage
 import com.caplin.datasource.messaging.json.JsonChannelMessage
 import com.caplin.datasource.messaging.record.GenericMessage
+import com.caplin.datasource.namespace.Namespace
 import com.caplin.datasource.publisher.ActivePublisher
 import com.caplin.datasource.publisher.CachingDataProvider
 import com.caplin.datasource.publisher.CachingPublisher
+import com.caplin.datasource.publisher.CompatibilityPublisher
 import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
+import com.caplin.integration.datasourcex.util.SimpleDataSourceFactory
 import io.mockk.every
 import io.mockk.mockk
 import java.util.concurrent.CopyOnWriteArrayList
@@ -30,7 +34,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class FakeDataSource {
 
     private val cachingProviders = mutableListOf<Pair<AntPatternNamespace, CachingDataProvider>>()
-    private val mappingProviders = mutableListOf<Pair<AntPatternNamespace, DataProvider>>()
+    private val mappingProviders = mutableListOf<Pair<Namespace, DataProvider>>()
     private val channelListeners = mutableListOf<Pair<AntPatternNamespace, JsonChannelListener>>()
 
     private val channelSends = mutableMapOf<String, MutableList<Any>>()
@@ -47,6 +51,9 @@ class FakeDataSource {
     /** Subjects a `SubjectError` (e.g. NotFound) was published for. */
     val erroredSubjects = CopyOnWriteArrayList<String>()
 
+    /** Each `subject to error` that was published, in order. */
+    val errors = CopyOnWriteArrayList<Pair<String, SubjectError>>()
+
     private val cachedMessageFactory =
         mockk<CachedMessageFactory>(relaxed = true) {
             every { createJsonMessage(any(), any()) } answers
@@ -59,12 +66,24 @@ class FakeDataSource {
             every { createSubjectErrorEvent(any(), any(), *anyVararg()) } answers
                 {
                     erroredSubjects += firstArg<String>()
+                    errors += firstArg<String>() to secondArg<SubjectError>()
                     mockk(relaxed = true)
                 }
         }
 
+    /** Each `subject to json` published as a JSON image of a Fetched binding, in order. */
+    val publishedJsonImages = CopyOnWriteArrayList<Pair<String, String>>()
+
+    @Suppress("DEPRECATION")
     private val messageFactory =
         mockk<MessageFactory>(relaxed = true) {
+            every { createJsonImageMessage(any(), any()) } answers
+                {
+                    publishedJsonImages += firstArg<String>() to secondArg<String>()
+                    mockk(relaxed = true)
+                }
+            every { createGenericMessage(any()) } answers { genericMessage(firstArg()) }
+            every { createContainerMessage(any()) } answers { containerMessage(firstArg()) }
             every { createMappingMessage(any(), any()) } answers
                 {
                     publishedMappings += firstArg<String>() to secondArg<String>()
@@ -73,6 +92,7 @@ class FakeDataSource {
             every { createSubjectErrorEvent(any(), any(), *anyVararg()) } answers
                 {
                     erroredSubjects += firstArg<String>()
+                    errors += firstArg<String>() to secondArg<SubjectError>()
                     mockk(relaxed = true)
                 }
         }
@@ -87,8 +107,15 @@ class FakeDataSource {
             every { messageFactory } returns this@FakeDataSource.messageFactory
         }
 
+    private val compatibilityPublisher =
+        mockk<CompatibilityPublisher>(relaxed = true) {
+            every { messageFactory } returns this@FakeDataSource.messageFactory
+        }
+
     val dataSource: DataSource =
         mockk(relaxed = true) {
+            every { extraConfiguration.jsonHandler } returns
+                SimpleDataSourceFactory.defaultJackson3JsonHandler
             every { createCachingPublisher(any(), any()) } answers
                 {
                     val provider = secondArg<CachingDataProvider>()
@@ -102,6 +129,13 @@ class FakeDataSource {
                     provider.setPublisher(activePublisher)
                     mappingProviders += firstArg<AntPatternNamespace>() to provider
                     activePublisher
+                }
+            every { createCompatibilityPublisher(any(), any()) } answers
+                {
+                    val provider = secondArg<DataProvider>()
+                    provider.setPublisher(compatibilityPublisher)
+                    mappingProviders += firstArg<Namespace>() to provider
+                    compatibilityPublisher
                 }
             every { addJsonChannelListener(any(), any()) } answers
                 {

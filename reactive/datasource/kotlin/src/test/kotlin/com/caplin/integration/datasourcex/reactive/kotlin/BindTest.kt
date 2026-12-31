@@ -3,22 +3,28 @@
 package com.caplin.integration.datasourcex.reactive.kotlin
 
 import com.caplin.datasource.DataSource
+import com.caplin.datasource.Peer
 import com.caplin.datasource.SubjectError.NotFound
+import com.caplin.datasource.SubjectError.Unavailable
 import com.caplin.datasource.SubjectErrorEvent
 import com.caplin.datasource.messaging.CachedMessageFactory
+import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.container.ContainerMessage
 import com.caplin.datasource.messaging.json.JsonMessage
 import com.caplin.datasource.messaging.record.GenericMessage
+import com.caplin.datasource.namespace.Namespace
 import com.caplin.datasource.publisher.CachingDataProvider
 import com.caplin.datasource.publisher.CachingPublisher
+import com.caplin.datasource.publisher.CompatibilityPublisher
+import com.caplin.datasource.publisher.DataProvider
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Remove
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
-import com.caplin.integration.datasourcex.reactive.api.DataSourceSettings
 import com.caplin.integration.datasourcex.reactive.api.InsertAt.HEAD
 import com.caplin.integration.datasourcex.reactive.api.Request
-import com.caplin.integration.datasourcex.reactive.api.RequestSupplier
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.datasourcex.util.flow.ValueOrCompletion
 import com.caplin.integration.datasourcex.util.flow.ValueOrCompletion.Completion
@@ -36,6 +42,7 @@ import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
 import java.time.Duration
@@ -61,9 +68,24 @@ class BindTest :
             dataProviders.first()
         }
 
-        val containerDataProviderCaptor: CachingDataProvider by ReadOnlyProperty { _, _ ->
-            dataProviders.drop(1).first()
-        }
+        val structureProvider = slot<DataProvider>()
+        val peer = mockk<Peer>()
+
+        fun requestContainer(subject: String) =
+            structureProvider.captured.onRequest(
+                mockk {
+                    every { this@mockk.subject } returns subject
+                    every { this@mockk.peer } returns peer
+                },
+            )
+
+        fun discardContainer(subject: String) =
+            structureProvider.captured.onDiscard(
+                mockk {
+                    every { this@mockk.subject } returns subject
+                    every { this@mockk.peer } returns peer
+                },
+            )
 
         val containerMessages = LoadingList<ContainerMessage> { mockk(relaxUnitFun = true) }
         val genericMessages = LoadingList<GenericMessage> { mockk(relaxUnitFun = true) }
@@ -72,7 +94,6 @@ class BindTest :
 
         val cachedMessageFactory =
             mockk<CachedMessageFactory> {
-                every { createContainerMessage(any()) } answers { containerMessages.next() }
                 every { createGenericMessage(any()) } answers { genericMessages.next() }
                 every { createJsonMessage(any(), any()) } answers { jsonMessages.next() }
                 every { createSubjectErrorEvent(any(), any()) } answers
@@ -88,8 +109,35 @@ class BindTest :
                 every { publish(any()) } just Runs
             }
 
+        val messageFactory =
+            mockk<MessageFactory> {
+                every { createContainerMessage(any()) } answers { containerMessages.next() }
+                every { createSubjectErrorEvent(any(), any()) } answers
+                    {
+                        subjectErrorEvents.next()
+                    }
+            }
+
+        val structurePublisher =
+            mockk<CompatibilityPublisher> {
+                every { this@mockk.messageFactory } returns messageFactory
+                every { publishSubjectErrorEvent(any()) } just Runs
+                every { publishInitialMessage(any()) } just Runs
+                every { publishToSubscribedPeers(any()) } just Runs
+            }
+
         val dataSource =
             mockk<DataSource> {
+                every {
+                    createCompatibilityPublisher(
+                        any<Namespace>(),
+                        capture(structureProvider),
+                    )
+                } answers
+                    {
+                        secondArg<DataProvider>().setPublisher(structurePublisher)
+                        structurePublisher
+                    }
                 every {
                     createCachingPublisher(any<AntPatternNamespace>(), capture(dataProviders))
                 } answers
@@ -104,26 +152,27 @@ class BindTest :
                 String,
                 MutableSharedFlow<ValueOrCompletion<ContainerEvent<Map<String, String>>>>,
             >()
-        val genericContainerFunction: RequestSupplier<Flow<ContainerEvent<Map<String, String>>>> =
-            RequestSupplier {
+        val genericContainerFunction:
+            suspend Request.() -> Flow<ContainerEvent<Map<String, String>>> =
+            {
                 MutableSharedFlow<ValueOrCompletion<ContainerEvent<Map<String, String>>>>()
-                    .also { requestedContainerSubjects[path] = it }
+                    .also { requestedContainerSubjects[path.value] = it }
                     .dematerialize()
             }
 
         val requestedGenericSubjects =
             ConcurrentHashMap<String, MutableSharedFlow<ValueOrCompletion<Map<String, String>>>>()
-        val genericSubjectFunction: RequestSupplier<Flow<Map<String, String>>> = RequestSupplier {
+        val genericSubjectFunction: suspend Request.() -> Flow<Map<String, String>> = {
             MutableSharedFlow<ValueOrCompletion<Map<String, String>>>()
-                .also { requestedGenericSubjects[path] = it }
+                .also { requestedGenericSubjects[path.value] = it }
                 .dematerialize()
         }
 
         val requestedJsonSubjects =
             mutableMapOf<String, MutableSharedFlow<ValueOrCompletion<Any>>>()
-        val jsonSubjectFunction: RequestSupplier<Flow<Any>> = RequestSupplier {
+        val jsonSubjectFunction: suspend Request.() -> Flow<Any> = {
             MutableSharedFlow<ValueOrCompletion<Any>>()
-                .also { requestedJsonSubjects[path] = it }
+                .also { requestedJsonSubjects[path.value] = it }
                 .dematerialize()
         }
 
@@ -140,24 +189,24 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
 
             delay(10.milliseconds)
 
-            verify(exactly = 0) { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify(exactly = 0) { messageFactory.createContainerMessage("/SUBJECT/1") }
 
             delay(1.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
 
             val message = containerMessages.single()
 
             verify(exactly = 0) { message.addElement(any()) }
             verify(exactly = 0) { message.insertElement(any(), any()) }
 
-            verify { cachingPublisher.publish(message) }
+            verify { structurePublisher.publishInitialMessage(message) }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
         }
 
         test("Generic Container - Default add and removals") {
@@ -167,7 +216,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
 
             delay(1.milliseconds)
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -179,18 +228,18 @@ class BindTest :
 
             sharedFlow.emitUpdate(Upsert(key = "2", value = mapOf("1" to "x", "2" to "y")))
 
-            verify(exactly = 0) { cachingPublisher.publish(any()) }
+            verify(exactly = 0) { structurePublisher.publishInitialMessage(any()) }
             delay(50.milliseconds)
 
-            verify(exactly = 0) { cachingPublisher.publish(any()) }
+            verify(exactly = 0) { structurePublisher.publishInitialMessage(any()) }
             delay(51.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
                     containerMessage.addElement("/SUBJECT/1-items/1")
                     containerMessage.addElement("/SUBJECT/1-items/2")
-                    cachingPublisher.publish(containerMessage)
+                    structurePublisher.publishInitialMessage(containerMessage)
                 }
             }
 
@@ -226,12 +275,12 @@ class BindTest :
 
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
-                    containerMessage.addElement("/SUBJECT/1-items/3")
                     containerMessage.removeElement("/SUBJECT/1-items/2")
-                    cachingPublisher.publish(containerMessage)
+                    containerMessage.addElement("/SUBJECT/1-items/3")
+                    structurePublisher.publishToSubscribedPeers(containerMessage)
                 }
             }
 
@@ -247,7 +296,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             dataProviderCaptor.onDiscard("/SUBJECT/1-items/1")
             dataProviderCaptor.onDiscard("/SUBJECT/1-items/2")
             dataProviderCaptor.onDiscard("/SUBJECT/1-items/3")
@@ -266,7 +315,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -280,16 +329,16 @@ class BindTest :
 
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
-                    containerMessage.insertElement("/SUBJECT/1-items/1", 0)
-                    containerMessage.insertElement("/SUBJECT/1-items/2", 0)
-                    cachingPublisher.publish(containerMessage)
+                    containerMessage.addElement("/SUBJECT/1-items/2")
+                    containerMessage.addElement("/SUBJECT/1-items/1")
+                    structurePublisher.publishInitialMessage(containerMessage)
                 }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             delay(1.milliseconds)
         }
 
@@ -306,7 +355,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -320,21 +369,21 @@ class BindTest :
 
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
-                    containerMessage.insertElement("/SUBJECT/1-items/1", 0)
-                    containerMessage.insertElement("/SUBJECT/1-items/2", 0)
-                    cachingPublisher.publish(containerMessage)
+                    containerMessage.addElement("/SUBJECT/1-items/2")
+                    containerMessage.addElement("/SUBJECT/1-items/1")
+                    structurePublisher.publishInitialMessage(containerMessage)
                 }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             // Resubscribe
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -348,17 +397,17 @@ class BindTest :
 
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
 
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
-                    containerMessage.insertElement("/SUBJECT/1-items/1", 0)
-                    containerMessage.insertElement("/SUBJECT/1-items/2", 0)
-                    cachingPublisher.publish(containerMessage)
+                    containerMessage.addElement("/SUBJECT/1-items/2")
+                    containerMessage.addElement("/SUBJECT/1-items/1")
+                    structurePublisher.publishInitialMessage(containerMessage)
                 }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             delay(1.milliseconds)
         }
 
@@ -369,7 +418,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -381,7 +430,7 @@ class BindTest :
             sharedFlow.emitUpdate(Remove(key = "1"))
             delay(100.milliseconds)
 
-            verify(exactly = 0) { cachingPublisher.publish(any()) }
+            verify(exactly = 0) { structurePublisher.publishInitialMessage(any()) }
 
             sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
             delay(50.milliseconds)
@@ -392,11 +441,11 @@ class BindTest :
             sharedFlow.emitUpdate(Remove(key = "1"))
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             containerMessages.last().also { containerMessage ->
                 verifyOrder {
                     containerMessage.addElement("/SUBJECT/1-items/2")
-                    cachingPublisher.publish(containerMessage)
+                    structurePublisher.publishToSubscribedPeers(containerMessage)
                 }
             }
 
@@ -407,11 +456,11 @@ class BindTest :
                 verify { cachingPublisher.publish(genericMessage) }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             dataProviderCaptor.onDiscard("/SUBJECT/1-items/2")
             delay(1.milliseconds)
 
-            confirmVerified(cachedMessageFactory)
+            confirmVerified(cachedMessageFactory, messageFactory)
         }
 
         test("Generic Container - Cleanup on error") {
@@ -421,7 +470,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -442,12 +491,12 @@ class BindTest :
 
             sharedFlow.subscriptionCount.value shouldBeEqual 0
 
-            verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
+            verify { messageFactory.createSubjectErrorEvent("/SUBJECT/1", Unavailable) }
             subjectErrorEvents.last().also { subjectErrorEvent ->
-                verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
+                verify { structurePublisher.publishSubjectErrorEvent(subjectErrorEvent) }
             }
 
-            confirmVerified(cachedMessageFactory)
+            confirmVerified(cachedMessageFactory, messageFactory)
         }
 
         test("Generic Container - Cleanup on complete") {
@@ -457,7 +506,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -476,17 +525,17 @@ class BindTest :
             sharedFlow.emit(Completion())
             delay(1.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
             verify { cachedMessageFactory.createGenericMessage("/SUBJECT/1-items/1") }
 
             sharedFlow.subscriptionCount.value shouldBeEqual 0
 
-            verify { cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
+            verify { messageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
             subjectErrorEvents.last().also { subjectErrorEvent ->
-                verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
+                verify { structurePublisher.publishSubjectErrorEvent(subjectErrorEvent) }
             }
 
-            confirmVerified(cachedMessageFactory)
+            confirmVerified(cachedMessageFactory, messageFactory)
         }
 
         test("Generic Container - Row request without container request") {
@@ -512,7 +561,7 @@ class BindTest :
                 }
             }
 
-            containerDataProviderCaptor.onRequest("/SUBJECT/1")
+            requestContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
             requestedContainerSubjects.keys shouldContain "/SUBJECT/1"
@@ -523,7 +572,7 @@ class BindTest :
             sharedFlow.emitUpdate(Upsert(key = "1", value = mapOf()))
             delay(101.milliseconds)
 
-            verify { cachedMessageFactory.createContainerMessage("/SUBJECT/1") }
+            verify { messageFactory.createContainerMessage("/SUBJECT/1") }
 
             dataProviderCaptor.onRequest("/SUBJECT/1-items/2")
             delay(9000.milliseconds)
@@ -537,10 +586,10 @@ class BindTest :
                 verify { cachingPublisher.publishSubjectErrorEvent(subjectErrorEvent) }
             }
 
-            containerDataProviderCaptor.onDiscard("/SUBJECT/1")
+            discardContainer("/SUBJECT/1")
             delay(1.milliseconds)
 
-            confirmVerified(cachedMessageFactory)
+            confirmVerified(cachedMessageFactory, messageFactory)
         }
 
         test("Generic Record - Publish and complete") {
@@ -627,7 +676,7 @@ class BindTest :
             sharedFlow.subscriptionCount.value shouldBeEqual 0
 
             verify {
-                cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound)
+                cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", Unavailable)
                 cachingPublisher.publishSubjectErrorEvent(subjectErrorEvents.first())
             }
         }
@@ -691,7 +740,7 @@ class BindTest :
             delay(1.milliseconds)
 
             captured!!.also { request ->
-                request.path shouldBeEqual "/QUERY/EUR%2FUSD?location=ONSHORE&tenor=SPOT"
+                request.path.value shouldBeEqual "/QUERY/EUR%2FUSD?location=ONSHORE&tenor=SPOT"
                 request.pathVariables shouldBeEqual mapOf("productPair" to "EUR/USD")
                 request.pathParameters shouldBeEqual listOf("QUERY", "EUR/USD")
                 request.queryParameters shouldBeEqual
@@ -699,76 +748,55 @@ class BindTest :
             }
         }
 
-        test("decodeUsernameObjectMappings defaults to false") {
-            DataSourceSettings.decodeUsernameObjectMappings shouldBeEqual false
-        }
-
-        suspend fun withUsernameDecoding(enabled: Boolean, block: suspend () -> Unit) {
-            val original = DataSourceSettings.decodeUsernameObjectMappings
-            DataSourceSettings.decodeUsernameObjectMappings = enabled
-            try {
-                block()
-            } finally {
-                DataSourceSettings.decodeUsernameObjectMappings = original
-            }
-        }
-
-        test(
-            "Json - username object-mapping variables are left un-decoded when decoding is disabled",
-        ) {
-            withUsernameDecoding(enabled = false) {
-                var captured: Request? = null
-                dataSource.bind(scope = backgroundScope) {
+        test("each bind call decides whether to decode a username") {
+            val captured = mutableListOf<Request>()
+            listOf("RAW" to false, "DECODED" to true).forEach { (name, isDecoded) ->
+                dataSource.bind(backgroundScope, decodeUsernameObjectMappings = isDecoded) {
                     active {
                         json {
-                            namespace(
-                                AntPatternNamespace("/PRIVATE/{username}/{productPair}"),
-                                { objectMappings = mapOf("username" to "%u") },
+                            pattern(
+                                "/$name/{username}/{productPair}",
+                                {
+                                    objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
+                                },
                             ) {
-                                captured = this
+                                captured += this
                                 MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
                             }
                         }
                     }
                 }
-
-                dataProviderCaptor.onRequest("/PRIVATE/john%2Fdoe/EUR%2FUSD")
-                delay(1.milliseconds)
-
-                // The username (mapped from %u) is injected raw by Liberator, so it is not decoded,
-                // while
-                // the ordinary path variable still is.
-                captured!!.pathVariables shouldBeEqual
-                    mapOf("username" to "john%2Fdoe", "productPair" to "EUR/USD")
-                // pathParameters holds every path segment, URL-decoded, regardless of the pattern.
-                captured!!.pathParameters shouldBeEqual listOf("PRIVATE", "john/doe", "EUR/USD")
             }
+
+            dataProviders[0].onRequest("/RAW/john%2Fdoe/EUR%2FUSD")
+            dataProviders[1].onRequest("/DECODED/john%2Fdoe/EUR%2FUSD")
+            delay(1.milliseconds)
+
+            captured.map { it.pathVariables } shouldBeEqual
+                listOf(
+                    mapOf("username" to "john%2Fdoe", "productPair" to "EUR/USD"),
+                    mapOf("username" to "john/doe", "productPair" to "EUR/USD"),
+                )
+            // pathParameters holds every path segment, URL-decoded, regardless of the pattern.
+            captured.first().pathParameters shouldBeEqual listOf("RAW", "john/doe", "EUR/USD")
         }
 
-        test("Json - username object-mapping variables are decoded when decoding is enabled") {
-            withUsernameDecoding(enabled = true) {
-                var captured: Request? = null
-                dataSource.bind(scope = backgroundScope) {
-                    active {
-                        json {
-                            namespace(
-                                AntPatternNamespace("/PRIVATE/{username}/{productPair}"),
-                                { objectMappings = mapOf("username" to "%u") },
-                            ) {
-                                captured = this
-                                MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
-                            }
+        test("a request has the path as the peer sent it") {
+            var captured: Request? = null
+            dataSource.bind(scope = backgroundScope) {
+                active {
+                    json {
+                        pattern("/QUERY/{id}") {
+                            captured = this
+                            MutableSharedFlow<ValueOrCompletion<Any>>().dematerialize()
                         }
                     }
                 }
-
-                dataProviderCaptor.onRequest("/PRIVATE/john%2Fdoe/EUR%2FUSD")
-                delay(1.milliseconds)
-
-                // With decoding enabled the username is URL-decoded like any other path variable.
-                captured!!.pathVariables shouldBeEqual
-                    mapOf("username" to "john/doe", "productPair" to "EUR/USD")
             }
+            dataProviderCaptor.onRequest("/QUERY/1?a=%31&b=2")
+            delay(1.milliseconds)
+            captured!!.requestedPath shouldBeEqual PathAndQuery("/QUERY/1?a=%31&b=2")
+            captured.path shouldBeEqual PathAndQuery("/QUERY/1?a=1&b=2")
         }
 
         // Liberator substitutes an empty segment when the session's mapping data has no such key.
@@ -785,7 +813,11 @@ class BindTest :
                                 ),
                                 {
                                     objectMappings =
-                                        mapOf("username" to "%u", "application" to "%{application}")
+                                        mapOf(
+                                            "username" to ObjectMappingToken.USER_ID,
+                                            "application" to
+                                                ObjectMappingToken.mappingData("application"),
+                                        )
                                 },
                             ) {
                                 captured = this

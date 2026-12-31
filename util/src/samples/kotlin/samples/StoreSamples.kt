@@ -4,6 +4,7 @@ import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent
 import com.caplin.integration.datasourcex.util.store.FlowStore
 import com.caplin.integration.datasourcex.util.store.Store
 import com.caplin.integration.datasourcex.util.store.TxContext
+import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import com.caplin.integration.datasourcex.util.store.mutableFlowStore
 import com.github.benmanes.caffeine.cache.Caffeine
@@ -46,7 +47,7 @@ class StoreSamples {
                 .fetchOne("select balance, version from account where id = ? for update", key)
                 ?.toVersioned(key)
 
-        override fun write(key: String, value: Account, tx: TxContext<Configuration>): Long =
+        override fun write(key: String, value: Account, tx: TxContext<Configuration>): Version =
             tx.transaction
                 .dsl()
                 .fetchOne(
@@ -60,16 +61,16 @@ class StoreSamples {
                     key,
                     value.balance,
                 )!!
-                .get("version", Long::class.java)
+                .let { Version(it.get("version", Long::class.java)) }
 
-        override fun delete(key: String, tx: TxContext<Configuration>): Long =
+        override fun delete(key: String, tx: TxContext<Configuration>): Version =
             tx.transaction
                 .dsl()
                 .fetchOne(
                     "delete from account where id = ? returning nextval('account_version') as version",
                     key,
                 )!!
-                .get("version", Long::class.java)
+                .let { Version(it.get("version", Long::class.java)) }
 
         private fun Record.toVersioned(key: String): Versioned<Account> =
             Versioned(
@@ -94,8 +95,7 @@ class StoreSamples {
             )
 
         // Install the publishing listener once on the DSLContext; transactions opened from it run
-        // the
-        // store's buffered commit/rollback actions in their commit/rollback callbacks.
+        // the store's buffered commit/rollback actions in their commit/rollback callbacks.
         val dsl =
             rootDsl
                 .configuration()

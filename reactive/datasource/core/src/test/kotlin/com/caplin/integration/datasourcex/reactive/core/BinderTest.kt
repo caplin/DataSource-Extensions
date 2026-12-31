@@ -32,6 +32,7 @@ class BinderTest :
                         }
                     every { createService(any()) } just Runs
                     every { createCachingPublisher(any(), any()) } returns publisher
+                    every { createCompatibilityPublisher(any(), any()) } returns mockk()
                 }
             val binder = Binder(mockDataSource)
 
@@ -63,8 +64,7 @@ class BinderTest :
             provider.captured.setPublisher(publisher)
 
             // The supplier completes before onRequest returns, so the completion handler must find
-            // the
-            // entry already in the map. Otherwise a dead job is left behind and the subject is
+            // the entry already in the map. Otherwise a dead job is left behind and the subject is
             // permanently unrequestable.
             provider.captured.onRequest("/prices/1")
 

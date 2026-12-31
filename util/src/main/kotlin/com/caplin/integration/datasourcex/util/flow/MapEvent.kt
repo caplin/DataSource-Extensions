@@ -206,7 +206,7 @@ fun <K : Any, V : Any> Flow<EntryEvent<K, V>>.runningFoldToMap(): Flow<Map<K, V>
 fun <K : Any, V : Any> Flow<MapEvent<K, V>>.conflateKeys() = channelFlow {
     val upstream = produce { collect { send(it) } }
     var unsentPopulated = false
-    val unsentValues = LinkedHashMap<K, EntryEvent<K, V>>()
+    val unsentValues = linkedMapOf<K, EntryEvent<K, V>>()
 
     fun nextValueToSend(): MapEvent<K, V>? =
         unsentValues.entries.firstOrNull()?.value ?: Populated.takeIf { unsentPopulated }

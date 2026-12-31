@@ -1,19 +1,24 @@
 package com.caplin.integration.datasourcex.util.flow
 
+import com.caplin.integration.datasourcex.util.store.Version
+
 /**
  * A map mutation carrying the [version] it was written at, for distribution to consumers that gate
- * on `version >`. Unlike [MapEvent] there is no old value and no `Populated` marker: the stream is
- * delta-only and current values are read from the store.
+ * on [Version.isNewerThan]. Unlike [MapEvent] there is no old value and no `Populated` marker: the
+ * stream is delta-only and current values are read from the store.
  */
 sealed interface VersionedMapEvent<out K : Any, out V : Any> {
     val key: K
-    val version: Long
+    val version: Version
 
     class Upsert<out K : Any, out V : Any>(
         override val key: K,
         val value: V,
-        override val version: Long,
+        override val version: Version,
     ) : VersionedMapEvent<K, V> {
+        /** An upsert whose version has one part. */
+        constructor(key: K, value: V, version: Long) : this(key, value, Version(version))
+
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (javaClass != other?.javaClass) return false
@@ -37,8 +42,11 @@ sealed interface VersionedMapEvent<out K : Any, out V : Any> {
         override fun toString(): String = "Upsert(key=$key, value=$value, version=$version)"
     }
 
-    class Removed<out K : Any>(override val key: K, override val version: Long) :
+    class Removed<out K : Any>(override val key: K, override val version: Version) :
         VersionedMapEvent<K, Nothing> {
+        /** A removal whose version has one part. */
+        constructor(key: K, version: Long) : this(key, Version(version))
+
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (javaClass != other?.javaClass) return false

@@ -15,6 +15,7 @@ import com.caplin.datasource.channel.JsonChannelListener
 import com.caplin.datasource.internal.configuration.AttributeConfiguration.DATASRC_LOCAL_LABEL
 import com.caplin.datasource.messaging.CachedMessageFactory
 import com.caplin.datasource.messaging.Message
+import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.messaging.json.JsonChannelMessage
 import com.caplin.datasource.messaging.mapping.MappingMessage
 import com.caplin.datasource.messaging.record.RecordMessage
@@ -32,19 +33,27 @@ import com.caplin.integration.datasourcex.reactive.api.ChannelConfig
 import com.caplin.integration.datasourcex.reactive.api.ChannelRequest
 import com.caplin.integration.datasourcex.reactive.api.ChannelType
 import com.caplin.integration.datasourcex.reactive.api.ConfigBlock
+import com.caplin.integration.datasourcex.reactive.api.ContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
-import com.caplin.integration.datasourcex.reactive.api.DataSourceSettings
-import com.caplin.integration.datasourcex.reactive.api.InsertAt
+import com.caplin.integration.datasourcex.reactive.api.Fetched
+import com.caplin.integration.datasourcex.reactive.api.FetchedConfig
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.RecordType
 import com.caplin.integration.datasourcex.reactive.api.Request
 import com.caplin.integration.datasourcex.reactive.api.ServiceConfig
+import com.caplin.integration.datasourcex.reactive.api.SubjectConfig
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.Companion.addIncludeNamespace
 import com.caplin.integration.datasourcex.util.AntPatternNamespace.ObjectMap
+import com.caplin.integration.datasourcex.util.LogField
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
-import com.caplin.integration.datasourcex.util.getLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -72,41 +81,41 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.whileSelect
 
 class Binder
-private constructor(val dataSource: ScopedDataSource, private val serviceInfo: ServiceInfo?) {
+private constructor(
+    val dataSource: ScopedDataSource,
+    private val decodeUsernameObjectMappings: Boolean,
+    private val serviceInfo: ServiceInfo?,
+) {
 
-    constructor(dataSource: ScopedDataSource) : this(dataSource, null)
+    constructor(
+        dataSource: ScopedDataSource,
+        decodeUsernameObjectMappings: Boolean = false,
+    ) : this(dataSource, decodeUsernameObjectMappings, null)
 
     private companion object {
-        private val logger = getLogger<Binder>()
+        private val logger = KotlinLogging.logger {}
         private val WILDCARD = "%[0-9]+".toRegex()
-
-        /** Liberator object-map tokens that inject the requesting user's (un-encoded) name. */
-        private val USERNAME_OBJECT_MAP_TOKENS = setOf("%u", "%U")
     }
 
     /**
-     * Returns a copy of this namespace that leaves username object-mapping path variables
-     * (`%u`/`%U`) un-decoded when [DataSourceSettings.decodeUsernameObjectMappings] is disabled,
-     * since Liberator injects them without URL-encoding. Any explicitly-provided rawPathVariables
-     * are preserved. Returns the namespace unchanged otherwise.
+     * Returns a copy of this namespace that does not decode the path variables that Liberator fills
+     * with a username, unless [decodeUsernameObjectMappings] is `true`.
      */
     private fun AntPatternNamespace.withUsernameDecoding(
-        objectMappings: Map<String, String>?,
-    ): AntPatternNamespace =
-        if (DataSourceSettings.decodeUsernameObjectMappings || objectMappings.isNullOrEmpty()) this
-        else
-            copy(
-                rawPathVariables =
-                    rawPathVariables +
-                        objectMappings.filterValues { it in USERNAME_OBJECT_MAP_TOKENS }.keys,
-            )
+        config: SubjectConfig,
+    ): AntPatternNamespace {
+        val usernames = config.objectMappings.orEmpty().filterValues(ObjectMappingToken::isUsername)
+        return if (decodeUsernameObjectMappings || usernames.isEmpty()) this
+        else copy(rawPathVariables = rawPathVariables + usernames.keys)
+    }
 
     /** Decomposes [path] into a [Request] using this namespace's extraction rules. */
-    private fun AntPatternNamespace.request(path: String): Request =
+    private fun AntPatternNamespace.request(path: PathAndQuery): Request =
         Request(
-            extractPathParameters(path),
-            extractPathVariables(path),
+            extractPathParameters(path.path),
+            extractPathVariables(path.path),
             extractQueryParameters(path),
+            path,
         )
 
     private data class ServiceInfo(
@@ -130,25 +139,26 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 "is currently being configured."
         }
         val serviceInfo = ServiceInfo(Service.named(serviceConfig.name), serviceConfig)
-        block(Binder(dataSource, serviceInfo))
+        block(Binder(dataSource, decodeUsernameObjectMappings, serviceInfo))
         serviceInfo.finalise(dataSource)
     }
 
     fun bindActiveMapping(
         configure: ConfigBlock<ActiveConfig.Mapping>,
         namespace: AntPatternNamespace,
-        supplier: (Request) -> Flow<Subject>,
+        supplier: suspend (Request) -> Flow<Subject>,
     ) {
         val config = with(configure) { ActiveConfig.Mapping().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind("active mapping", namespace, config.objectMappings)
-        serviceInfo?.registerNamespace(namespace, config.objectMappings)
+        serviceInfo?.register(ServiceRoute.of(namespace, config), config)
+        config.refinerPrefix?.let { bindRefinerMapping(it, namespace, config.objectMappings) }
 
         dataSource.createActivePublisher(
             namespace,
             object : DataProvider {
 
-                private val subscriptions = ConcurrentHashMap<String, MappingInfo>()
+                private val subscriptions = ConcurrentHashMap<PathAndQuery, MappingInfo>()
 
                 private lateinit var publisher: Publisher
 
@@ -157,22 +167,29 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 }
 
                 override fun onRequest(request: RequestEvent) {
+                    if (publisher.mapToSortedQuery(PathAndQuery(request.subject))) return
+
                     fun publishMapping(value: Subject) {
                         publisher.publishMappingMessage(
                             publisher.messageFactory.createMappingMessage(
                                 request.subject,
-                                value.path,
+                                value.path.value,
                             ),
                         )
                     }
 
                     subscriptions
-                        .computeIfAbsent(request.subject) { path ->
+                        .computeIfAbsent(PathAndQuery(request.subject)) { path ->
                             val state =
-                                supplier(namespace.request(path))
-                                    .catch {
+                                flowWithPath(path) { supplier(namespace.request(path)) }
+                                    .catch { throwable ->
+                                        logger.atWarn {
+                                            message = "Unhandled exception in $path"
+                                            cause = throwable
+                                            payload = mapOf(LogField.PATH to path.toString())
+                                        }
                                         subscriptions.remove(path)
-                                        publisher.publishNotFound(path)
+                                        publisher.publishError(path, throwable)
                                     }
                                     .stateIn(
                                         dataSource,
@@ -190,7 +207,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 }
 
                 override fun onDiscard(discard: DiscardEvent) {
-                    subscriptions.remove(discard.subject)?.job?.cancel()
+                    subscriptions.remove(PathAndQuery(discard.subject))?.job?.cancel()
                 }
             },
         )
@@ -199,10 +216,10 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     fun bindActiveJson(
         configure: ConfigBlock<ActiveConfig.Json>,
         namespace: AntPatternNamespace,
-        supplier: (Request) -> Flow<Any>,
+        supplier: suspend (Request) -> Flow<Any>,
     ) {
         val config = with(configure) { ActiveConfig.Json().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind("active JSON", namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
 
@@ -216,10 +233,10 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     fun bindActiveRecord(
         configure: ConfigBlock<ActiveConfig.Record>,
         namespace: AntPatternNamespace,
-        supplier: (Request) -> Flow<Map<String, String>>,
+        supplier: suspend (Request) -> Flow<Map<String, String>>,
     ) {
         val config = with(configure) { ActiveConfig.Record().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind("active record", namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
 
@@ -230,18 +247,76 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         }
     }
 
+    fun bindFetchedActiveJson(
+        configure: ConfigBlock<FetchedConfig.Json>,
+        namespace: AntPatternNamespace,
+        supplier: suspend (Request) -> Fetched<Any>,
+    ) {
+        val config = with(configure) { FetchedConfig.Json().apply { invoke() } }
+        with(JsonContext(dataSource)) {
+            bindFetchedActive(
+                "fetched JSON",
+                namespace,
+                config,
+                supplier,
+            ) { path, value ->
+                createImage(path, value)
+            }
+        }
+    }
+
+    fun bindFetchedActiveRecord(
+        configure: ConfigBlock<FetchedConfig.Record>,
+        namespace: AntPatternNamespace,
+        supplier: suspend (Request) -> Fetched<Map<String, String>>,
+    ) {
+        val config = with(configure) { FetchedConfig.Record().apply { invoke() } }
+        with(RecordContext(images = true, config.recordType)) {
+            bindFetchedActive(
+                "fetched record",
+                namespace,
+                config,
+                supplier,
+            ) { path, value ->
+                createMessage(path, value)
+            }
+        }
+    }
+
+    private fun <T : Any> bindFetchedActive(
+        description: String,
+        namespace: AntPatternNamespace,
+        config: FetchedConfig,
+        supplier: suspend (Request) -> Fetched<T>,
+        createImage: MessageFactory.(path: PathAndQuery, value: T) -> Message,
+    ) {
+        val namespace = namespace.withUsernameDecoding(config)
+        logBind(description, namespace, config.objectMappings)
+        serviceInfo?.registerNamespace(namespace, config.objectMappings)
+        // This publisher reports the discard of each peer. ActivePublisher reports only the last.
+        dataSource.createCompatibilityPublisher(
+            namespace,
+            FetchedDataProvider(
+                dataSource,
+                { supplier(namespace.request(it)) },
+                createImage,
+            ),
+        )
+    }
+
     fun bindActiveContainerJson(
         configure: ConfigBlock<ActiveContainerConfig.Json>,
         namespace: AntPatternNamespace,
-        supplier: (Request) -> Flow<ContainerEvent<Any>>,
+        supplier: suspend (Request) -> Flow<ContainerEvent<Any>>,
     ) {
         val config = with(configure) { ActiveContainerConfig.Json().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         with(JsonContext(dataSource)) {
             bindContainers(
                 namespace,
                 config,
-                { supplier(namespace.request(it)) },
+                { supplier(namespace.request(it.pathAndQuery)) },
+                ::readerOf,
             ) { path, value ->
                 createMessage(path, value)
             }
@@ -251,28 +326,103 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     fun bindActiveContainerRecord(
         configure: ConfigBlock<ActiveContainerConfig.Record>,
         namespace: AntPatternNamespace,
-        supplier: (Request) -> Flow<ContainerEvent<Map<String, String>>>,
+        supplier: suspend (Request) -> Flow<ContainerEvent<Map<String, String>>>,
     ) {
         val config = with(configure) { ActiveContainerConfig.Record().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         with(RecordContext(config.rowImages, config.rowRecordType)) {
             bindContainers(
                 namespace,
                 config,
-                { supplier(namespace.request(it)) },
+                { supplier(namespace.request(it.pathAndQuery)) },
+                ::recordReader,
             ) { path, value ->
                 createMessage(path, value)
             }
         }
     }
 
+    fun bindFetchedActiveContainerJson(
+        configure: ConfigBlock<FetchedContainerConfig.Json>,
+        namespace: AntPatternNamespace,
+        supplier: suspend (Request) -> FetchedContainer<Any>,
+    ) {
+        val config = with(configure) { FetchedContainerConfig.Json().apply { invoke() } }
+        val namespace = namespace.withUsernameDecoding(config)
+        with(JsonContext(dataSource)) {
+            bindFetchedContainers(namespace, config, supplier, ::readerOf) { path, value ->
+                createImage(path, value)
+            }
+        }
+    }
+
+    fun bindFetchedActiveContainerRecord(
+        configure: ConfigBlock<FetchedContainerConfig.Record>,
+        namespace: AntPatternNamespace,
+        supplier: suspend (Request) -> FetchedContainer<Map<String, String>>,
+    ) {
+        val config = with(configure) { FetchedContainerConfig.Record().apply { invoke() } }
+        val namespace = namespace.withUsernameDecoding(config)
+        with(RecordContext(images = true, config.rowRecordType)) {
+            bindFetchedContainers(namespace, config, supplier, ::recordReader) { path, value ->
+                createMessage(path, value)
+            }
+        }
+    }
+
+    private fun <T : Any> bindFetchedContainers(
+        namespace: AntPatternNamespace,
+        config: FetchedContainerConfig,
+        supplier: suspend (Request) -> FetchedContainer<T>,
+        readerOf: (T) -> FieldReader,
+        createImage: MessageFactory.(path: PathAndQuery, value: T) -> Message,
+    ) {
+        val rowNamespace = registerContainer("fetched container", namespace, config)
+        val containers =
+            FetchedContainers(
+                dataSource,
+                config,
+                { supplier(namespace.request(it.pathAndQuery)) },
+                readerOf,
+                createImage,
+            )
+        dataSource.createCompatibilityPublisher(rowNamespace, containers.rowProvider)
+        dataSource.createCompatibilityPublisher(namespace, containers.structureProvider)
+    }
+
+    /** Registers a Container and its Rows with the service. Returns the namespace of the Rows. */
+    private fun registerContainer(
+        what: String,
+        namespace: AntPatternNamespace,
+        config: ContainerConfig,
+    ): AntPatternNamespace {
+        val rowNamespace = with(ServiceRoute) { config.rowNamespace(namespace) }
+        logBind(what, namespace, config.objectMappings)
+        logBind("container row", rowNamespace)
+        serviceInfo?.register(ServiceRoute.of(namespace, config), config)
+        config.refinement?.refinerPrefix?.let {
+            bindRefinerMapping(it, namespace, config.objectMappings)
+        }
+        return rowNamespace
+    }
+
+    private fun bindRefinerMapping(
+        prefix: String,
+        container: AntPatternNamespace,
+        objectMappings: Map<String, ObjectMappingToken>?,
+    ) {
+        val namespace = ServiceRoute.refinerNamespace(prefix, container)
+        logBind("mapping of the Refiner", namespace, objectMappings)
+        dataSource.createActivePublisher(namespace, RefinerMapping(prefix))
+    }
+
     fun bindChannelRecord(
         configure: ConfigBlock<ChannelConfig.Record>,
         namespace: AntPatternNamespace,
-        supplier: (ChannelRequest<Flow<Map<String, String>>>) -> Flow<Map<String, String>>,
+        supplier: suspend (ChannelRequest<Flow<Map<String, String>>>) -> Flow<Map<String, String>>,
     ) {
         val config = with(configure) { ChannelConfig.Record().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind("record channel", namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
 
@@ -294,12 +444,19 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         channel: com.caplin.datasource.channel.Channel,
                     ): Boolean =
                         openChannels.add(channel.subject).also { opened ->
-                            if (opened) logger.info { "Opening channel for ${channel.subject}" }
+                            if (opened)
+                                logger.atInfo {
+                                    message = "Opening channel for ${channel.subject}"
+                                    payload = mapOf(LogField.PATH to channel.subject)
+                                }
                             if (type == ChannelType.BIDIRECTIONAL_STREAM) getOrInitChannel(channel)
                         }
 
                     override fun onChannelClose(channel: com.caplin.datasource.channel.Channel) {
-                        logger.info { "Closing channel for ${channel.subject}" }
+                        logger.atInfo {
+                            message = "Closing channel for ${channel.subject}"
+                            payload = mapOf(LogField.PATH to channel.subject)
+                        }
                         openChannels.remove(channel.subject)
                         channelInfos.remove(channel.subject)?.cancel()
                     }
@@ -321,8 +478,9 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         var channelInfo = channelInfos[channel.subject]
 
                         if (channelInfo != null && type == ChannelType.UNIDIRECTIONAL_STREAM) {
-                            logger.warn {
-                                "Cancelling previous stream request on ${channel.subject}"
+                            logger.atWarn {
+                                message = "Cancelling previous stream request on ${channel.subject}"
+                                payload = mapOf(LogField.PATH to channel.subject)
                             }
                             channelInfo.cancel()
                             channelInfo = null
@@ -337,37 +495,42 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                     },
                                 )
 
-                            val sendToClientJob =
-                                supplier(
-                                        ChannelRequest(
-                                            namespace.extractPathParameters(channel.subject),
-                                            namespace.extractPathVariables(channel.subject),
-                                            namespace.extractQueryParameters(channel.subject),
-                                            fromClientChannel.consumeAsFlow(),
-                                        ),
+                            val sendToClientJob = flow {
+                                val path = PathAndQuery(channel.subject)
+                                val request =
+                                    ChannelRequest(
+                                        namespace.extractPathParameters(path.path),
+                                        namespace.extractPathVariables(path.path),
+                                        namespace.extractQueryParameters(path),
+                                        fromClientChannel.consumeAsFlow(),
+                                        path,
                                     )
-                                    .onEach { value ->
-                                        channel.sendMessage(channel.createMessage(value))
-                                    }
-                                    .onCompletion { throwable ->
-                                        // Server flow completed, i.e. Server closed channel
-                                        fromClientChannel.close()
-                                        if (throwable == null)
-                                            channel.sendSubjectError(
-                                                channel.subject,
-                                                SubjectError.NotFound,
-                                            )
-                                    }
-                                    .catch { throwable ->
-                                        logger.warn(throwable) {
-                                            "Unhandled exception in ${channel.subject}"
-                                        }
+                                emitAll(flowWithPath(path) { supplier(request) })
+                            }
+                                .onEach { value ->
+                                    channel.sendMessage(channel.createMessage(value))
+                                }
+                                .onCompletion { throwable ->
+                                    // Server flow completed, i.e. Server closed channel
+                                    fromClientChannel.close()
+                                    if (throwable == null)
                                         channel.sendSubjectError(
                                             channel.subject,
                                             SubjectError.NotFound,
                                         )
+                                }
+                                .catch { throwable ->
+                                    logger.atWarn {
+                                        message = "Unhandled exception in ${channel.subject}"
+                                        cause = throwable
+                                        payload = mapOf(LogField.PATH to channel.subject)
                                     }
-                                    .launchIn(dataSource)
+                                    channel.sendSubjectError(
+                                        channel.subject,
+                                        throwable.toSubjectError(),
+                                    )
+                                }
+                                .launchIn(dataSource)
 
                             channelInfo = ChannelInfo(sendToClientJob, fromClientChannel)
                             channelInfos[channel.subject] = channelInfo
@@ -383,10 +546,10 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
         configure: ConfigBlock<ChannelConfig.Json>,
         namespace: AntPatternNamespace,
         receiveType: Class<R>,
-        supplier: (ChannelRequest<Flow<R>>) -> Flow<Any>,
+        supplier: suspend (ChannelRequest<Flow<R>>) -> Flow<Any>,
     ) {
         val config = with(configure) { ChannelConfig.Json().apply { invoke() } }
-        val namespace = namespace.withUsernameDecoding(config.objectMappings)
+        val namespace = namespace.withUsernameDecoding(config)
         logBind("JSON channel", namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
 
@@ -400,12 +563,19 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
 
                     override fun onChannelOpen(channel: JsonChannel): Boolean =
                         openChannels.add(channel.subject).also { opened ->
-                            if (opened) logger.info { "Opening channel for ${channel.subject}" }
+                            if (opened)
+                                logger.atInfo {
+                                    message = "Opening channel for ${channel.subject}"
+                                    payload = mapOf(LogField.PATH to channel.subject)
+                                }
                             if (type == ChannelType.BIDIRECTIONAL_STREAM) getOrInitChannel(channel)
                         }
 
                     override fun onChannelClose(channel: JsonChannel) {
-                        logger.info { "Closing channel for ${channel.subject}" }
+                        logger.atInfo {
+                            message = "Closing channel for ${channel.subject}"
+                            payload = mapOf(LogField.PATH to channel.subject)
+                        }
                         openChannels.remove(channel.subject)
                         channelInfos.remove(channel.subject)?.cancel()
                     }
@@ -423,8 +593,9 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         var channelInfo = channelInfos[channel.subject]
 
                         if (channelInfo != null && type == ChannelType.UNIDIRECTIONAL_STREAM) {
-                            logger.warn {
-                                "Cancelling previous stream request on ${channel.subject}"
+                            logger.atWarn {
+                                message = "Cancelling previous stream request on ${channel.subject}"
+                                payload = mapOf(LogField.PATH to channel.subject)
                             }
                             channelInfo.cancel()
                             channelInfo = null
@@ -439,35 +610,40 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                     },
                                 )
 
-                            val sendToClientJob =
-                                supplier(
-                                        ChannelRequest(
-                                            namespace.extractPathParameters(channel.subject),
-                                            namespace.extractPathVariables(channel.subject),
-                                            namespace.extractQueryParameters(channel.subject),
-                                            fromClientChannel.consumeAsFlow(),
-                                        ),
+                            val sendToClientJob = flow {
+                                val path = PathAndQuery(channel.subject)
+                                val request =
+                                    ChannelRequest(
+                                        namespace.extractPathParameters(path.path),
+                                        namespace.extractPathVariables(path.path),
+                                        namespace.extractQueryParameters(path),
+                                        fromClientChannel.consumeAsFlow(),
+                                        path,
                                     )
-                                    .onEach { value -> channel.send(toJsonValue(value)) }
-                                    .onCompletion { throwable ->
-                                        // Server flow completed, i.e. Server closed channel
-                                        fromClientChannel.close()
-                                        if (throwable == null)
-                                            channel.sendSubjectError(
-                                                channel.subject,
-                                                SubjectError.NotFound,
-                                            )
-                                    }
-                                    .catch { throwable ->
-                                        logger.warn(throwable) {
-                                            "Unhandled exception in ${channel.subject}"
-                                        }
+                                emitAll(flowWithPath(path) { supplier(request) })
+                            }
+                                .onEach { value -> channel.send(toJsonValue(value)) }
+                                .onCompletion { throwable ->
+                                    // Server flow completed, i.e. Server closed channel
+                                    fromClientChannel.close()
+                                    if (throwable == null)
                                         channel.sendSubjectError(
                                             channel.subject,
                                             SubjectError.NotFound,
                                         )
+                                }
+                                .catch { throwable ->
+                                    logger.atWarn {
+                                        message = "Unhandled exception in ${channel.subject}"
+                                        cause = throwable
+                                        payload = mapOf(LogField.PATH to channel.subject)
                                     }
-                                    .launchIn(dataSource)
+                                    channel.sendSubjectError(
+                                        channel.subject,
+                                        throwable.toSubjectError(),
+                                    )
+                                }
+                                .launchIn(dataSource)
 
                             channelInfo = ChannelInfo(sendToClientJob, fromClientChannel)
                             channelInfos[channel.subject] = channelInfo
@@ -492,7 +668,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
             val upstreamChannel = flow.produceIn(this)
 
             val newPeerChannel: ReceiveChannel<Peer>?
-            val cachedEvents: MutableMap<String, MappingMessage>?
+            val cachedEvents: MutableMap<PathAndQuery, MappingMessage>?
             if (config.cache) {
                 newPeerChannel = produce {
                     val connectionListener = ConnectionListener { peerStatusEvent ->
@@ -517,8 +693,8 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                         .onSuccess {
                             val message =
                                 publisher.messageFactory.createMappingMessage(
-                                    it.path,
-                                    it.value.path,
+                                    it.path.value,
+                                    it.value.path.value,
                                 )
                             cachedEvents?.put(it.path, message)
 
@@ -552,7 +728,7 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 val upstreamChannel = flow.produceIn(this)
 
                 val newPeerChannel: ReceiveChannel<Peer>?
-                val cachedEvents: MutableMap<String, Message>?
+                val cachedEvents: MutableMap<PathAndQuery, Message>?
                 if (config.cache) {
                     newPeerChannel = produce {
                         val connectionListener = ConnectionListener { peerStatusEvent ->
@@ -580,12 +756,9 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                                 cachedEvents?.put(it.path, message)
 
                                 // Implementation of this appears to set the image flag and publish
-                                // to all peers,
-                                // so we don't
-                                // need to also call publishToSubscribedPeers, however it means that
-                                // we should
-                                // always publish
-                                // with the image flag set.
+                                // to all peers, so we don't need to also call
+                                // publishToSubscribedPeers, however it means that we should always
+                                // publish with the image flag set.
                                 publisher.publishInitialMessage(message)
                             }
                             .isSuccess
@@ -606,25 +779,17 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
     private fun <T : Any> bindContainers(
         containerSubjectPattern: AntPatternNamespace,
         config: ActiveContainerConfig,
-        createFlow: (containerPath: String) -> Flow<ContainerEvent<T>>,
-        createMessage: CachedMessageFactory.(path: String, value: T) -> Message,
+        createFlow: suspend (containerPath: ContainerPath) -> Flow<ContainerEvent<T>>,
+        readerOf: (T) -> FieldReader,
+        createMessage: CachedMessageFactory.(path: PathAndQuery, value: T) -> Message,
     ) {
-        val rowPattern =
-            AntPatternNamespace(
-                "${containerSubjectPattern.pattern}${config.rowPathSuffix}/{itemId}",
-            )
-        logBind("active container", containerSubjectPattern, config.objectMappings)
-        logBind("container row", rowPattern)
-
-        serviceInfo?.registerNamespace(containerSubjectPattern, config.objectMappings)
-        serviceInfo?.registerNamespace(rowPattern, emptyMap())
-
-        val containers = ConcurrentHashMap<String, Container<T>>()
+        val rowPattern = registerContainer("active container", containerSubjectPattern, config)
+        val containers = Containers(dataSource, config, createFlow, readerOf)
 
         dataSource.createCachingPublisher(
             rowPattern,
             object : CachingDataProvider {
-                private val subscriptions = ConcurrentHashMap<String, Job>()
+                private val subscriptions = ConcurrentHashMap<RowPath, Job>()
 
                 private lateinit var publisher: CachingPublisher
 
@@ -632,40 +797,45 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                     publisher = cachingPublisher
                 }
 
-                override fun onRequest(path: String): Unit =
+                override fun onRequest(subject: String): Unit =
                     with(publisher) {
-                        val containerPath =
-                            path
-                                .split("/")
-                                .dropLast(1)
-                                .joinToString("/")
-                                .removeSuffix(config.rowPathSuffix)
+                        val path = RowPath(PathAndQuery(subject))
+                        if (mapToSortedQuery(path.pathAndQuery)) return
+                        val containerPath = path.containerPath(config.rowPathSuffix)
 
                         val container = containers[containerPath]
                         val job =
                             if (container == null) {
-                                logger.warn { "Container $containerPath does not exist" }
-                                publishNotFound(path)
+                                logger.atWarn {
+                                    message = "Container $containerPath does not exist"
+                                    payload =
+                                        mapOf(LogField.CONTAINER_PATH to containerPath.toString())
+                                }
+                                publishError(path.pathAndQuery)
                                 null
                             } else {
 
                                 // We don't want to spam Liberator if the upstream completes or
-                                // errors -
-                                // we just send "NotFound" for
-                                // the container and don't send anything for the records.
-                                // When the container removes a record, we also do not send anything
-                                // on
-                                // the record, as we assume
-                                // that the removeElement is enough.
+                                // errors - we just send "NotFound" for the container and don't send
+                                // anything for the records. When the container removes a record, we
+                                // also do not send anything on the record, as we assume that the
+                                // removeElement is enough.
                                 container
                                     .getRowFlow(path)
                                     .map { value ->
-                                        cachedMessageFactory.createMessage(path, value)
+                                        cachedMessageFactory.createMessage(path.pathAndQuery, value)
                                     }
                                     .onCompletion { throwable ->
                                         if (throwable == null) {
-                                            logger.warn { "Row $path does not exist" }
-                                            publishNotFound(path)
+                                            logger.atWarn {
+                                                message = "Row $path does not exist"
+                                                payload =
+                                                    mapOf(
+                                                        LogField.PATH to path.toString(),
+                                                        LogField.KEY to path.key,
+                                                    )
+                                            }
+                                            publishError(path.pathAndQuery)
                                         }
                                     }
                                     .onEach { message -> publish(message) }
@@ -673,120 +843,34 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                             }
 
                         // Register the entry before the completion handler: invokeOnCompletion
-                        // fires
-                        // immediately for an already-completed job, so registering first would
-                        // remove
-                        // nothing and then leave a dead job in the map.
+                        // fires immediately for an already-completed job, so registering first
+                        // would remove nothing and then leave a dead job in the map.
                         job?.also { subscriptions[path] = it }
                             ?.apply { invokeOnCompletion { subscriptions.remove(path) } }
                     }
 
-                override fun onDiscard(path: String) {
-                    subscriptions.remove(path)?.cancel()
+                override fun onDiscard(subject: String) {
+                    subscriptions.remove(RowPath(PathAndQuery(subject)))?.cancel()
                 }
             },
         )
 
-        dataSource.createCachingPublisher(
+        dataSource.createCompatibilityPublisher(
             containerSubjectPattern,
-            object : CachingDataProvider {
-
-                private val subscriptions = ConcurrentHashMap<String, Job>()
-
-                private lateinit var publisher: CachingPublisher
-
-                override fun setPublisher(cachingPublisher: CachingPublisher) {
-                    publisher = cachingPublisher
-                }
-
-                override fun onRequest(path: String): Unit =
-                    with(publisher) {
-                        dataSource
-                            .launch {
-                                val container =
-                                    Container(
-                                        containerPath = path,
-                                        config = config,
-                                        supplier = createFlow,
-                                        scope = this,
-                                    )
-                                containers[path] = container
-                                try {
-                                    container.containerEventsFlow
-                                        .onCompletion { throwable ->
-                                            if (throwable == null) publishNotFound(path)
-                                        }
-                                        .catch { throwable ->
-                                            publishNotFound(path)
-                                            logger.warn(throwable) {
-                                                "Unhandled exception in $path"
-                                            }
-                                        }
-                                        .collect { containerEvents ->
-                                            val containerMessage =
-                                                cachedMessageFactory
-                                                    .createContainerMessage(path)
-                                                    .apply {
-                                                        isDoNotAuthenticate = true
-                                                        containerEvents.forEach { containerEvent ->
-                                                            when (containerEvent) {
-                                                                is InternalContainerEvent.Inserted -> {
-                                                                    logger.debug {
-                                                                        "Inserted row ${containerEvent.path} in $path"
-                                                                    }
-                                                                    when (config.insertAt) {
-                                                                        InsertAt.HEAD ->
-                                                                            insertElement(
-                                                                                containerEvent.path,
-                                                                                0,
-                                                                            )
-
-                                                                        InsertAt.TAIL ->
-                                                                            addElement(
-                                                                                containerEvent.path,
-                                                                            )
-                                                                    }
-                                                                }
-
-                                                                is InternalContainerEvent.Removed -> {
-                                                                    logger.debug {
-                                                                        "Removed row ${containerEvent.path} in $path"
-                                                                    }
-                                                                    removeElement(
-                                                                        containerEvent.path,
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                            publish(containerMessage)
-                                        }
-                                } finally {
-                                    containers.remove(path)
-                                }
-                                cancel()
-                            }
-                            .also { job -> subscriptions[path] = job }
-                            .apply { invokeOnCompletion { subscriptions.remove(path) } }
-                    }
-
-                override fun onDiscard(path: String) {
-                    subscriptions.remove(path)?.cancel()
-                }
-            },
+            StructureDataProvider(dataSource, ReentrantLock(), containers::serve),
         )
     }
 
     private fun <T : Any> bindActiveSubjects(
         namespace: AntPatternNamespace,
-        createFlow: (path: String) -> Flow<T>,
-        createMessage: CachedMessageFactory.(path: String, value: T) -> Message,
+        createFlow: suspend (path: PathAndQuery) -> Flow<T>,
+        createMessage: CachedMessageFactory.(path: PathAndQuery, value: T) -> Message,
     ) {
         dataSource.createCachingPublisher(
             namespace,
             object : CachingDataProvider {
 
-                private val subscriptions = ConcurrentHashMap<String, Job>()
+                private val subscriptions = ConcurrentHashMap<PathAndQuery, Job>()
 
                 private lateinit var publisher: CachingPublisher
 
@@ -794,51 +878,58 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                     publisher = cachingPublisher
                 }
 
-                override fun onRequest(path: String) {
+                override fun onRequest(subject: String) {
+                    val path = PathAndQuery(subject)
+                    if (publisher.mapToSortedQuery(path)) return
                     check(!subscriptions.containsKey(path)) {
                         "Multiple subscriptions to the same subject ($path)"
                     }
-                    flow { emitAll(createFlow(path)) }
+                    flowWithPath(path) { createFlow(path) }
                         .map { t -> publisher.cachedMessageFactory.createMessage(path, t) }
                         .onEach { message -> publisher.publish(message) }
                         .onCompletion { throwable ->
-                            if (throwable == null) publisher.publishNotFound(path)
+                            if (throwable == null) publisher.publishError(path)
                         }
                         .catch { throwable ->
-                            logger.warn(throwable) { "Unhandled exception in $path" }
-                            publisher.publishNotFound(path)
+                            logger.atWarn {
+                                message = "Unhandled exception in $path"
+                                cause = throwable
+                                payload = mapOf(LogField.PATH to path.toString())
+                            }
+                            publisher.publishError(path, throwable)
                         }
                         .launchIn(dataSource)
                         .also { job -> subscriptions[path] = job }
                         .apply { invokeOnCompletion { subscriptions.remove(path) } }
                 }
 
-                override fun onDiscard(path: String) {
-                    subscriptions.remove(path)?.cancel()
+                override fun onDiscard(subject: String) {
+                    subscriptions.remove(PathAndQuery(subject))?.cancel()
                 }
             },
         )
     }
 
-    private fun CachingPublisher.publishNotFound(path: String) {
+    /** Publishes the error for [failure], or for the normal end of the source when it is `null`. */
+    private fun CachingPublisher.publishError(path: PathAndQuery, failure: Throwable? = null) {
         publishSubjectErrorEvent(
-            cachedMessageFactory.createSubjectErrorEvent(path, SubjectError.NotFound),
+            cachedMessageFactory.createSubjectErrorEvent(path.value, failure.toSubjectError()),
         )
     }
 
-    private fun Publisher.publishNotFound(path: String) {
+    private fun Publisher.publishError(path: PathAndQuery, failure: Throwable) {
         publishSubjectErrorEvent(
-            messageFactory.createSubjectErrorEvent(path, SubjectError.NotFound),
+            messageFactory.createSubjectErrorEvent(path.value, failure.toSubjectError()),
         )
     }
 
     private fun logBind(
         what: String,
         namespace: AntPatternNamespace,
-        objectMappings: Map<String, String>? = null,
+        objectMappings: Map<String, ObjectMappingToken>? = null,
     ) {
-        logger.info {
-            buildString {
+        logger.atInfo {
+            message = buildString {
                 append(
                     "Binding $what to namespace '${namespace.pattern}' " +
                         "(posix '${namespace.posixExtendedPattern}')",
@@ -846,29 +937,35 @@ private constructor(val dataSource: ScopedDataSource, private val serviceInfo: S
                 serviceInfo?.let { info ->
                     append(" on service '${info.serviceConfig.name}'")
                     objectMappings
-                        ?.takeIf(Map<String, String>::isNotEmpty)
+                        ?.takeIf(Map<String, ObjectMappingToken>::isNotEmpty)
                         ?.let(namespace::getObjectMap)
                         ?.let { append(", object map '${it.fromPattern}' -> '${it.toPattern}'") }
                 }
             }
+            payload = mapOf(LogField.PATTERN to namespace.pattern, LogField.BINDING to what)
         }
     }
 
     private fun ServiceInfo.registerNamespace(
         antPatternNamespace: AntPatternNamespace,
-        mappings: Map<String, String>?,
+        mappings: Map<String, ObjectMappingToken>?,
     ) {
-        mappings?.takeIf(Map<String, String>::isNotEmpty)?.let {
+        mappings?.takeIf(Map<String, ObjectMappingToken>::isNotEmpty)?.let {
             objectMaps += antPatternNamespace.getObjectMap(mappings)
         }
         service.addIncludeNamespace(antPatternNamespace)
     }
 
+    private fun ServiceInfo.register(routes: List<ServiceRoute>, config: SubjectConfig) =
+        routes.forEach {
+            it.includeIn(service)
+            objectMaps += it.objectMaps(config)
+        }
+
     private fun ServiceInfo.finalise(dataSource: DataSource) {
         // Liberator applies the first object map that matches, and a map's wildcards span `/`, so
         // `/A/%1/%2` would take `/A/B/x/y` from `/A/B/%1/%2`: the map with more of its pattern
-        // written
-        // out goes first. Ties keep the order they were bound in.
+        // written out goes first. Ties keep the order they were bound in.
         objectMaps
             .sortedByDescending { it.fromPattern.replace(WILDCARD, "").length }
             .forEach { (fromPattern, toPattern) -> service.addObjectMap(fromPattern, toPattern) }

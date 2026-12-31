@@ -70,10 +70,9 @@ class FlowStoreTest :
                 awaitItem() shouldBe VersionedMapEvent.Upsert("k", "v9", 9L)
 
                 // The delta must have been reflected even though the key was absent, so get serves
-                // v9
-                // without falling back to the stale replica read. (Currently reflectIfNewer only
-                // updates
-                // resident keys, so the delta is dropped and get reads v5 — this assertion fails.)
+                // v9 without falling back to the stale replica read. (Currently reflectIfNewer only
+                // updates resident keys, so the delta is dropped and get reads v5 — this assertion
+                // fails.)
                 consumer.get("k") shouldBe "v9"
                 store.loadCount.get() shouldBe
                     0 // the delta populated the cache; no read-through needed
@@ -120,7 +119,7 @@ class FlowStoreTest :
 
                 inbound.emit(VersionedMapEvent.Removed("k", 6L))
                 awaitItem()
-                cache.getIfPresent("k") shouldBe Tombstone(6L)
+                cache.getIfPresent("k") shouldBe Tombstone(Version(6))
                 consumer.get("k").shouldBeNull() // tombstone short-circuits the read-through
             }
         }
@@ -224,6 +223,24 @@ class FlowStoreTest :
                 inbound.emit(VersionedMapEvent.Upsert("k", "stale", 5L)) // equal version -> gated
                 inbound.emit(VersionedMapEvent.Upsert("k", "v9", 9L)) // newer -> emitted
                 awaitItem() shouldBe VersionedMapEvent.Upsert("k", "v9", 9L)
+                expectNoEvents()
+            }
+        }
+
+        test("asFlow(query) gates a delta whose version is mixed with the snapshot version") {
+            val store = InMemoryStore<String, String>()
+            val inbound =
+                MutableSharedFlow<VersionedMapEvent<String, String>>(extraBufferCapacity = 16)
+            val consumer = flowStore(store, inbound, Caffeine.newBuilder(), backgroundScope)
+            val query = { mapOf("k" to Versioned("snapshot", Version(1, 2))) }
+
+            consumer.asFlow(query).test {
+                awaitItem() shouldBe VersionedMapEvent.Upsert("k", "snapshot", Version(1, 2))
+                inbound.subscriptionCount.first { it >= 1 }
+
+                inbound.emit(VersionedMapEvent.Upsert("k", "mixed", Version(2, 1)))
+                inbound.emit(VersionedMapEvent.Upsert("k", "both", Version(2, 2)))
+                awaitItem() shouldBe VersionedMapEvent.Upsert("k", "both", Version(2, 2))
                 expectNoEvents()
             }
         }

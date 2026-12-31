@@ -2,6 +2,8 @@
 
 package com.caplin.integration.streamlinkx
 
+import com.caplin.integration.datasourcex.util.LogField
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.Subject
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.streamlinkx.ContainerChange.Clear
@@ -310,12 +312,15 @@ private constructor(
                 send: Flow<Map<String, String>>,
             ): Flow<RecordEvent> {
                 val path = subject.path
-                kLogger.info { "Opening channel $path for $username" }
+                kLogger.atInfo {
+                    message = "Opening channel $path for $username"
+                    payload = mapOf(LogField.PATH to path.toString())
+                }
                 val receive = Channel<RecordEvent>()
 
                 val channel =
                     createChannel(
-                        path,
+                        path.value,
                         object : ChannelListener {
                             override fun onChannelData(
                                 channel: com.caplin.streamlink.Channel,
@@ -366,7 +371,10 @@ private constructor(
                     .onCompletion {
                         channel.closeChannel()
                         receive.close()
-                        kLogger.info { "Channel closed $path for $username" }
+                        kLogger.atInfo {
+                            message = "Channel closed $path for $username"
+                            payload = mapOf(LogField.PATH to path.toString())
+                        }
                     }
                     .launchIn(scope)
 
@@ -381,12 +389,15 @@ private constructor(
                 type: KClass<R & Any>,
             ): Flow<Event<R>> {
                 val path = subject.path
-                kLogger.info { "Opening channel $path for $username" }
+                kLogger.atInfo {
+                    message = "Opening channel $path for $username"
+                    payload = mapOf(LogField.PATH to path.toString())
+                }
                 val receive = Channel<Event<R>>()
 
                 val channel =
                     createJsonChannel(
-                        path,
+                        path.value,
                         object : JsonChannelListener {
 
                             override fun onChannelData(channel: JsonChannel, event: JsonEvent) {
@@ -441,7 +452,10 @@ private constructor(
                     .onCompletion {
                         channel.closeChannel()
                         receive.close()
-                        kLogger.info { "Channel closed $path for $username" }
+                        kLogger.atInfo {
+                            message = "Channel closed $path for $username"
+                            payload = mapOf(LogField.PATH to path.toString())
+                        }
                     }
                     .launchIn(scope)
 
@@ -465,11 +479,17 @@ private constructor(
                                     }
 
                                     override fun insert(index: Int, element: ContainerElement) {
-                                        changes = changes.adding(Added(index, element.subject))
+                                        changes =
+                                            changes.adding(
+                                                Added(index, PathAndQuery(element.subject)),
+                                            )
                                     }
 
                                     override fun remove(index: Int, element: ContainerElement) {
-                                        changes = changes.adding(Removed(index, element.subject))
+                                        changes =
+                                            changes.adding(
+                                                Removed(index, PathAndQuery(element.subject)),
+                                            )
                                     }
 
                                     override fun move(
@@ -534,20 +554,26 @@ private constructor(
                 }
 
             private fun <T> getSubject(
-                path: String,
+                path: PathAndQuery,
                 block: (SendChannel<Event<T>>) -> SubscriptionListener,
             ): Flow<Event<T>> = callbackFlow {
-                kLogger.info { "Subscribing to subject $path for $username" }
+                kLogger.atInfo {
+                    message = "Subscribing to subject $path for $username"
+                    payload = mapOf(LogField.PATH to path.toString())
+                }
 
                 val handle =
                     subscribe(
-                        path,
+                        path.value,
                         block(channel),
                     )
 
                 awaitClose {
                     handle.unsubscribe()
-                    kLogger.info { "Unsubscribed from subject $path for $username" }
+                    kLogger.atInfo {
+                        message = "Unsubscribed from subject $path for $username"
+                        payload = mapOf(LogField.PATH to path.toString())
+                    }
                 }
             }
 

@@ -103,22 +103,24 @@ constructor(pattern: String, val rawPathVariables: Set<String> = emptySet()) : N
 
     private val matcher = AntRegexPathMatcher(pattern)
 
-    override fun match(path: String): Boolean = matcher.regex.matchEntire(path.pathPortion) != null
+    /** Returns whether the part of [subject] before the `?` matches the [pattern]. */
+    override fun match(subject: String): Boolean = match(PathAndQuery(subject).path)
+
+    /** Returns whether [path] matches the [pattern]. */
+    fun match(path: Path): Boolean = matcher.regex.matchEntire(path.value) != null
 
     /**
      * Extracts path variables from a matching subject. Values are URL-decoded, except for any
-     * listed in [rawPathVariables] which are returned verbatim. Any trailing `?query` is ignored,
-     * so a subject that carries query parameters yields the same path variables as the query-less
-     * subject.
+     * listed in [rawPathVariables] which are returned verbatim.
      *
-     * @param path The subject to extract variables from. Its path portion must match the [pattern].
+     * @param path The path to extract variables from. It must match the [pattern].
      * @return A map of path variable names to their extracted values, in pattern order.
-     * @throws IllegalStateException If the subject does not match the pattern.
+     * @throws IllegalStateException If the path does not match the pattern.
      */
-    fun extractPathVariables(path: String): LinkedHashMap<String, String> {
+    fun extractPathVariables(path: Path): LinkedHashMap<String, String> {
         val groups =
-            checkNotNull(matcher.regex.matchEntire(path.pathPortion)) {
-                    "Subject $path does not match pattern $pattern"
+            checkNotNull(matcher.regex.matchEntire(path.value)) {
+                    "Path $path does not match pattern $pattern"
                 }
                 .groups
 
@@ -128,18 +130,17 @@ constructor(pattern: String, val rawPathVariables: Set<String> = emptySet()) : N
                     name to if (name in rawPathVariables) value else urlDecode(value)
                 }
             }
-            .toMap(LinkedHashMap())
+            .toMap(linkedMapOf())
     }
 
     /**
-     * Splits the path portion of a subject into its URL-decoded segments, in order. Any trailing
-     * `?query` is ignored.
+     * Splits a path into its URL-decoded segments, in order.
      *
-     * @param path The subject to extract path parameters from.
+     * @param path The path to extract path parameters from.
      * @return The subject's path parts, decoded.
      */
-    fun extractPathParameters(path: String): List<String> =
-        path.pathPortion.split('/').filter(String::isNotEmpty).map(::urlDecode)
+    fun extractPathParameters(path: Path): List<String> =
+        path.value.split('/').filter(String::isNotEmpty).map(::urlDecode)
 
     /**
      * Extracts the query parameters from the optional trailing `?a=b&c=d` portion of a subject.
@@ -148,16 +149,12 @@ constructor(pattern: String, val rawPathVariables: Set<String> = emptySet()) : N
      * @return A map of query parameter names to values, or an empty map when the subject has no
      *   query.
      */
-    fun extractQueryParameters(path: String): SortedMap<String, String> =
-        parseQueryString(path.substringAfter('?', ""))
+    fun extractQueryParameters(path: PathAndQuery): SortedMap<String, String> =
+        parseQueryString(path.query)
 
     /** Returns a copy of this namespace with [rawPathVariables] replaced. */
     fun copy(rawPathVariables: Set<String> = this.rawPathVariables): AntPatternNamespace =
         AntPatternNamespace(pattern, rawPathVariables)
-
-    /** The subject with any trailing `?query` removed. */
-    private val String.pathPortion: String
-        get() = substringBefore('?')
 
     /**
      * Indicates whether this pattern only matches one exact path (i.e. no use of `?`, `*`, `**` or
@@ -180,7 +177,7 @@ constructor(pattern: String, val rawPathVariables: Set<String> = emptySet()) : N
      * Creates from and to object-map patterns that can be used with [Service.addObjectMap] to
      * inject user-specific information into subjects requested by Liberator.
      */
-    fun getObjectMap(mappings: Map<String, String>): ObjectMap {
+    fun getObjectMap(mappings: Map<String, ObjectMappingToken>): ObjectMap {
         val mappingValues = mappings.keys
         val valuesRegex = mappingValues.joinToString("|") { """\Q{${it}}\E""" }
         val pathVariablesRegex = (pathVariables - mappingValues).map { """\Q{${it}}\E""" }
@@ -202,7 +199,7 @@ constructor(pattern: String, val rawPathVariables: Set<String> = emptySet()) : N
                 .replace("($valuesRegex)((/|$valuesRegex)+?)?(|$valuesRegex)+".toRegex(), "")
                 .removeSuffix("/")
 
-        mappings.forEach { toPattern = toPattern.replace("{${it.key}}", it.value) }
+        mappings.forEach { toPattern = toPattern.replace("{${it.key}}", it.value.value) }
 
         return ObjectMap(fromPattern, toPattern)
     }

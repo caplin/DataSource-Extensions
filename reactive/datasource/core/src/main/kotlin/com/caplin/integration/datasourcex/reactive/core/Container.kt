@@ -2,9 +2,11 @@ package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
+import com.caplin.integration.datasourcex.reactive.api.InsertAt
+import com.caplin.integration.datasourcex.util.LogField
 import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
-import com.caplin.integration.datasourcex.util.getLogger
-import java.net.URLEncoder
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CancellationException
@@ -13,56 +15,82 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
-import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.time.withTimeoutOrNull
 
+/** The Rows of a Cached Container. All its structures share the Rows. */
 internal class Container<T : Any>(
-    private val containerPath: String,
+    private val containerPath: ContainerPath,
     private val config: ActiveContainerConfig,
-    private val supplier: (String) -> Flow<ContainerEvent<T>>,
+    private val supplier: suspend (ContainerPath) -> Flow<ContainerEvent<T>>,
+    private val readerOf: (T) -> FieldReader,
     internal val scope: CoroutineScope,
 ) {
     private companion object {
-        val logger = getLogger<Container<*>>()
+        val logger = KotlinLogging.logger {}
     }
+
+    private class Row<T>(val sequence: Long, val value: MutableStateFlow<T>)
 
     private sealed interface ContainerState<out T> {
         data object Initialising : ContainerState<Nothing>
 
-        @JvmInline
-        value class Content<T>(val records: Map<String, MutableStateFlow<T>>) : ContainerState<T>
+        /** [changed] holds the Subjects of the Rows that differ from the previous content. */
+        class Content<T>(
+            val rows: PersistentMap<RowPath, Row<T>>,
+            val changed: Set<RowPath>,
+            val notice: Structure.Notice? = null,
+        ) : ContainerState<T>
 
-        @JvmInline value class Completed(val throwable: Throwable? = null) : ContainerState<Nothing>
+        class Completed(val failure: Throwable? = null) : ContainerState<Nothing>
     }
 
     private val containerState: Flow<ContainerState<T>> = flow {
-        logger.info { "Creating container $containerPath" }
+        logger.atInfo {
+            message = "Creating container $containerPath"
+            payload = mapOf(LogField.CONTAINER_PATH to containerPath.toString())
+        }
         emit(ContainerState.Initialising)
-        var rows = persistentMapOf<String, MutableStateFlow<T>>()
+        var rows = persistentMapOf<RowPath, Row<T>>()
+        var inserted = 0L
+        var notice: Structure.Notice? = null
 
-        supplier(containerPath)
+        flowWithPath(containerPath.pathAndQuery) { supplier(containerPath) }
             .onStart { emit(ContainerEvent.Bulk(emptyList())) }
             .bufferingDebounce(config.structureDebounce)
             .collect { containerEvents ->
+                val changed = linkedSetOf<RowPath>()
+                // A Row that is removed and inserted in one batch keeps its position and its peers.
+                val removed = hashMapOf<RowPath, Row<T>>()
                 rows = rows.mutate { mutableRows ->
                     fun handleEvent(event: ContainerEvent.RowEvent<T>) {
-                        val rowPath =
-                            "$containerPath${config.rowPathSuffix}/${URLEncoder.encode(event.key, Charsets.UTF_8)}"
+                        val rowPath = containerPath.rowPath(event.key, config.rowPathSuffix)
+                        changed += rowPath
                         when (event) {
-                            is ContainerEvent.RowEvent.Remove -> mutableRows.remove(rowPath)
-                            is ContainerEvent.RowEvent.Upsert ->
-                                mutableRows[rowPath]?.let { it.value = event.value }
-                                    ?: run { mutableRows[rowPath] = MutableStateFlow(event.value) }
+                            is ContainerEvent.RowEvent.Remove ->
+                                mutableRows.remove(rowPath)?.let { removed[rowPath] = it }
+                            is ContainerEvent.RowEvent.Upsert -> {
+                                val row = mutableRows[rowPath] ?: removed.remove(rowPath)
+                                if (row != null) {
+                                    row.value.value = event.value
+                                    mutableRows[rowPath] = row
+                                } else {
+                                    val position = inserted++
+                                    mutableRows[rowPath] =
+                                        Row(
+                                            if (config.insertAt == InsertAt.HEAD) -position
+                                            else position,
+                                            MutableStateFlow(event.value),
+                                        )
+                                }
+                            }
                         }
                     }
 
@@ -70,63 +98,94 @@ internal class Container<T : Any>(
                         when (event) {
                             is ContainerEvent.Bulk -> event.events.forEach(::handleEvent)
                             is ContainerEvent.RowEvent<T> -> handleEvent(event)
+                            is ContainerEvent.Empty -> {
+                                changed += mutableRows.keys
+                                mutableRows.clear()
+                                removed.clear()
+                                notice = Structure.Notice(event.message, event.status)
+                            }
                         }
                     }
                 }
 
-                emit(ContainerState.Content(rows))
+                if (rows.isNotEmpty()) notice = null
+                emit(ContainerState.Content(rows, changed, notice))
             }
-        emit(ContainerState.Content(emptyMap()))
+        emit(ContainerState.Content(persistentMapOf(), rows.keys))
     }
-        .distinctUntilChanged()
         .onCompletion {
             if (it == null) {
-                logger.info { "Completing container $containerPath" }
+                logger.atInfo {
+                    message = "Completing container $containerPath"
+                    payload = mapOf(LogField.CONTAINER_PATH to containerPath.toString())
+                }
                 emit(ContainerState.Completed())
             } else if (it is CancellationException) {
-                logger.info { "Cancelling container $containerPath" }
+                logger.atInfo {
+                    message = "Cancelling container $containerPath"
+                    payload = mapOf(LogField.CONTAINER_PATH to containerPath.toString())
+                }
             }
         }
-        .catch { e ->
-            logger.warn(e) { "Unhandled exception in container $containerPath" }
-            emit(ContainerState.Completed(e))
-        }
+    // Each structure reports the failure.
+    .catch { e -> emit(ContainerState.Completed(e)) }
         .shareIn(
             scope = scope,
             started = SharingStarted.WhileSubscribed(0, 0),
             replay = 1,
         )
-        .takeWhile { it !is ContainerState.Completed }
 
-    val containerEventsFlow: Flow<List<InternalContainerEvent>> = flow {
-        var previousRows: Set<String>?
-        var currentRows: Set<String>? = null
-        containerState
-            .filterIsInstance<ContainerState.Content<T>>()
-            .map { it.records.keys }
-            .collect { rows ->
-                previousRows = currentRows
-                currentRows = rows
-                emit(
-                    (currentRows.orEmpty() - previousRows.orEmpty()).map(
-                        InternalContainerEvent::Inserted,
-                    ) +
-                        (previousRows.orEmpty() - currentRows.orEmpty()).map(
-                            InternalContainerEvent::Removed,
-                        ),
-                )
+    /** Fills [structure] with the Rows of [view]. Returns when the Container completes. */
+    suspend fun serve(view: StructureView, structure: Structure) {
+        var isOpen = false
+        // The Container is empty until the supplier emits. The limit applies to the first Rows.
+        var isLimited = false
+        contents(isRow = false).collect { content ->
+            fun place(path: RowPath) =
+                content.rows[path]?.let { row ->
+                    view.place(readerOf(row.value.value), row.sequence)
+                }
+            if (isLimited) {
+                structure.update(content.changed.associateWith(::place))
+                structure.show(content.notice)
+                // The next Rows are the first Rows again.
+                if (content.notice != null) isLimited = false
+                return@collect
             }
+            isLimited = content.rows.isNotEmpty()
+            val rows =
+                content.rows.keys.mapNotNull { path ->
+                    place(path)?.let { Structure.PlacedRow(path, it) }
+                }
+            val limit = config.limit()
+            val listed = if (limit == null) rows else rows.sortedBy { it.position }.take(limit)
+            if (isOpen) structure.update(listed.associate { it.path to it.position })
+            else {
+                isOpen = true
+                structure.open(listed)
+            }
+            structure.show(content.notice)
+        }
     }
 
-    fun getRowFlow(rowPath: String): Flow<T> = flow {
-        val rowFlow =
-            withTimeoutOrNull(config.rowRequestTimeout) {
-                containerState
-                    .filterIsInstance<ContainerState.Content<T>>()
-                    .map { content -> content.records[rowPath] }
-                    .filterNotNull()
-                    .first()
+    /**
+     * Ends with the Container. For a structure, a failure of the supplier ends it with a failure.
+     */
+    private fun contents(isRow: Boolean): Flow<ContainerState.Content<T>> =
+        containerState.transformWhile { state ->
+            when (state) {
+                is ContainerState.Content -> emit(state)
+                is ContainerState.Completed -> if (!isRow) state.failure?.let { throw it }
+                ContainerState.Initialising -> {}
             }
-        rowFlow?.let { emitAll(it) }
+            state !is ContainerState.Completed
+        }
+
+    fun getRowFlow(rowPath: RowPath): Flow<T> = flow {
+        val row =
+            withTimeoutOrNull(config.rowRequestTimeout) {
+                contents(isRow = true).mapNotNull { content -> content.rows[rowPath] }.first()
+            }
+        row?.let { emitAll(it.value) }
     }
 }

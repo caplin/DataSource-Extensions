@@ -3,14 +3,22 @@ package com.caplin.integration.datasourcex.spring
 import app.cash.turbine.test
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
+import com.caplin.integration.datasourcex.reactive.api.Fetched
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainerConfig
+import com.caplin.integration.datasourcex.reactive.api.FieldValue
+import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_TYPE1
 import com.caplin.integration.datasourcex.spring.annotations.DataService
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
+import com.caplin.integration.datasourcex.spring.annotations.IngressToken
 import com.caplin.integration.datasourcex.spring.annotations.IngressToken.USER_ID
 import com.caplin.integration.datasourcex.util.Subject
+import com.caplin.integration.datasourcex.util.store.Versioned
 import com.caplin.integration.kotest.LiberatorContainerExtension
 import com.caplin.integration.kotest.LiberatorContainerExtension.DefaultContainerConfig
 import com.caplin.integration.streamlinkx.ContainerChange.RowChange.Added
@@ -26,10 +34,12 @@ import io.kotest.matchers.maps.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -38,6 +48,7 @@ import org.springframework.beans.factory.getBean
 import org.springframework.boot.WebApplicationType
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
 import org.springframework.boot.builder.SpringApplicationBuilder
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.messaging.handler.annotation.DestinationVariable
@@ -49,17 +60,8 @@ import org.springframework.messaging.handler.annotation.Payload
  */
 class LiberatorIntegrationTest :
     FunSpec({
-        val liberator =
-            install(
-                LiberatorContainerExtension(
-                    DefaultContainerConfig(
-                        adapterConfig =
-                            LiberatorIntegrationTest::class
-                                .java
-                                .getResourceAsStream("/fields.conf"),
-                    ),
-                ),
-            )
+        val liberator = install(LiberatorContainerExtension(liberatorConfig()))
+        val lateLiberator = install(LiberatorContainerExtension(liberatorConfig()))
 
         val application =
             SpringApplicationBuilder(TestApplication::class.java)
@@ -68,7 +70,9 @@ class LiberatorIntegrationTest :
                     "--caplin.datasource.managed.name=integration",
                     "--caplin.datasource.managed.extra-configuration-file=classpath:fields.conf",
                     "--caplin.datasource.managed.peer.outgoing=" +
-                        "ws://${liberator.containerState.host}:${liberator.dataSourcePort}",
+                        listOf(liberator, lateLiberator).joinToString(",") {
+                            "ws://${it.containerState.host}:${it.dataSourcePort}"
+                        },
                 )
         autoClose(AutoCloseable { application.close() })
 
@@ -126,8 +130,51 @@ class LiberatorIntegrationTest :
             client.getContainer(Subject("book", "X")).filterIsUpdate().test(TIMEOUT) {
                 var change = awaitItem()
                 while (change !is Added) change = awaitItem()
-                change.path shouldBe "/book/X-items/1"
+                change.path.value shouldBe "/book/X-items/1"
                 client.record("book", "X-items", "1") shouldContain ("px" to "100")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        test("a method that returns a Fetched is called once and fetches for each Liberator") {
+            val controller = application.getBean<TestController>()
+            // The first subscription stays open to make the second Liberator a late peer.
+            client.getSubject<Map<String, String>>(Subject("fetched", "7")).filterIsUpdate().test(
+                TIMEOUT,
+            ) {
+                awaitItem() shouldBe mapOf("id" to "7", "fetch" to "1")
+                lateLiberator.connect("bob").use { late ->
+                    withTimeout(TIMEOUT) {
+                        late.awaitConnected()
+                        late.awaitServiceUp(SERVICE)
+                    }
+                    late.json("fetched", "7") shouldBe mapOf("id" to "7", "fetch" to "2")
+                }
+                controller.fetchedCalls.get() shouldBe 1
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        test("a method that returns a FetchedContainer serves its rows") {
+            client.getContainer(Subject("fetchedbook", "X")).filterIsUpdate().test(TIMEOUT) {
+                var change = awaitItem()
+                while (change !is Added) change = awaitItem()
+                change.path.value shouldBe "/fetchedbook/X-items/1"
+                client.record("fetchedbook", "X-items", "1") shouldContain ("px" to "100")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        test("a settings bean refines a container that has the username in its subject") {
+            val subject =
+                Subject(
+                    listOf("refined", "BOOK"),
+                    mapOf("filter" to "px>5", "sort" to "px:number:descending"),
+                )
+            client.getContainer(subject).filterIsUpdate().filterIsInstance<Added>().test(TIMEOUT) {
+                awaitItem().path.value shouldBe "/refined/alice/BOOK-items/c"
+                awaitItem().path.value shouldBe "/refined/alice/BOOK-items/b"
+                expectNoEvents()
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -187,7 +234,11 @@ class LiberatorIntegrationTest :
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
     @Import(TestController::class)
-    class TestApplication
+    class TestApplication {
+        @Bean
+        fun refinedSettings() =
+            BindingSettings<FetchedContainerConfig>("/refined/{user}/BOOK") { refine {} }
+    }
 
     @DataService(SERVICE)
     class TestController {
@@ -224,6 +275,44 @@ class LiberatorIntegrationTest :
         fun book(@DestinationVariable id: String): Flow<ContainerEvent<Map<String, String>>> =
             sendAndHold(Upsert("1", mapOf("px" to "100", "book" to id)))
 
+        val fetchedCalls = AtomicInteger()
+
+        @DataMessageMapping("/fetched/{id}")
+        fun fetched(@DestinationVariable id: String): Fetched<Map<String, String>> {
+            val _ = fetchedCalls.incrementAndGet()
+            val fetches = AtomicInteger()
+            return Fetched(
+                fetch = {
+                    Versioned(mapOf("id" to id, "fetch" to "${fetches.incrementAndGet()}"), 1)
+                },
+                changes = { sendAndHold() },
+            )
+        }
+
+        @DataMessageMapping("/fetchedbook/{id}", type = RECORD_GENERIC)
+        fun fetchedBook(@DestinationVariable id: String): FetchedContainer<Map<String, String>> =
+            FetchedContainer(
+                keys = { ContainerKeys.Rows(mapOf("1" to RowVersion(1))) },
+                fetch = { Versioned(mapOf("px" to "100", "book" to id), 1) },
+                changes = { sendAndHold() },
+            )
+
+        @DataMessageMapping("/refined/{user}/BOOK", type = RECORD_GENERIC)
+        fun refined(
+            @IngressDestinationVariable(IngressToken.USER_ID) user: String,
+        ): FetchedContainer<Map<String, String>> =
+            FetchedContainer(
+                keys = { query ->
+                    ContainerKeys.Rows(
+                        mapOf("a" to "4", "b" to "6", "c" to "8").mapValues { (_, px) ->
+                            RowVersion(1, query.fields.associateWith { FieldValue.of(px) })
+                        },
+                    )
+                },
+                fetch = { key -> Versioned(mapOf("px" to key, "user" to user), 1) },
+                changes = { sendAndHold() },
+            )
+
         @DataMessageMapping("/echo/{id}")
         fun echo(
             @DestinationVariable id: String,
@@ -251,6 +340,17 @@ class LiberatorIntegrationTest :
 
 private const val SERVICE = "integration-test"
 private val TIMEOUT = 30.seconds
+
+/**
+ * LIBERATOR_BASE_IMAGE names another copy of the Liberator image, for a machine without access to
+ * the registry.
+ */
+private fun liberatorConfig(): DefaultContainerConfig {
+    val fields = LiberatorIntegrationTest::class.java.getResourceAsStream("/fields.conf")
+    return System.getenv("LIBERATOR_BASE_IMAGE")?.let {
+        DefaultContainerConfig(adapterConfig = fields, baseImage = it)
+    } ?: DefaultContainerConfig(adapterConfig = fields)
+}
 
 /** Emits [values], then stays open. */
 private fun <T> sendAndHold(vararg values: T): Flow<T> = flow {

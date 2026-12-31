@@ -1,15 +1,31 @@
 package com.caplin.integration.datasourcex.spring.internal
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.caplin.datasource.DataSource
+import com.caplin.datasource.SubjectError
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
+import com.caplin.integration.datasourcex.reactive.api.Fetched
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainerConfig
+import com.caplin.integration.datasourcex.reactive.api.FieldValue
+import com.caplin.integration.datasourcex.reactive.api.RowVersion
+import com.caplin.integration.datasourcex.reactive.api.SubjectException
+import com.caplin.integration.datasourcex.spring.BindingSettings
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
 import com.caplin.integration.datasourcex.spring.annotations.DataService
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
 import com.caplin.integration.datasourcex.spring.annotations.IngressToken.USER_ID
+import com.caplin.integration.datasourcex.spring.fetched
+import com.caplin.integration.datasourcex.util.LogField
 import com.caplin.integration.datasourcex.util.Subject
+import com.caplin.integration.datasourcex.util.store.Versioned
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -18,12 +34,19 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain as shouldContainText
 import io.mockk.verify
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import org.slf4j.LoggerFactory
+import org.slf4j.MDC
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.WebApplicationType
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration
@@ -37,6 +60,8 @@ import org.springframework.messaging.handler.annotation.DestinationVariable
 import org.springframework.messaging.handler.annotation.MessageExceptionHandler
 import org.springframework.messaging.handler.annotation.Payload
 import org.springframework.test.context.TestPropertySource
+import reactor.core.publisher.Flux
+import reactor.core.publisher.Mono
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.jacksonMapperBuilder
 
@@ -118,6 +143,56 @@ class DataSourceEndToEndTest : FunSpec() {
             fake.publishedJson.any { it.first == "/broken" } shouldBe false
         }
 
+        test("a method can name the error, before or after it returns its flow") {
+            listOf("/denied/method", "/denied/flow", "/denied/fetched").forEach { fake.request(it) }
+            fake.request("/broken?error=1")
+            eventually(TIMEOUT) {
+                fake.errors shouldContain ("/denied/method" to SubjectError.ReadDeny)
+                fake.errors shouldContain ("/denied/flow" to SubjectError.ReadDeny)
+                fake.errors shouldContain ("/denied/fetched" to SubjectError.ReadDeny)
+                fake.errors shouldContain ("/broken?error=1" to SubjectError.Unavailable)
+            }
+        }
+
+        test("a settings bean refines a container") {
+            val path = "/refined/X?filter=px%3E5&sort=px:number:descending"
+            fake.request(path)
+            eventually(TIMEOUT) {
+                fake.publishedContainers shouldContain
+                    (path to listOf("/refined/X-items/c", "/refined/X-items/b"))
+            }
+        }
+
+        test("a log event has the path as a field and in its message") {
+            val logger = LoggerFactory.getLogger(BINDER) as Logger
+            val events = ListAppender<ILoggingEvent>().apply { start() }
+            logger.addAppender(events)
+            try {
+                fake.request("/broken?day=1")
+                eventually(TIMEOUT) {
+                    val event = events.list.single { it.level == Level.WARN }
+                    event.formattedMessage shouldBe "Unhandled exception in /broken?day=1"
+                    event.keyValuePairs.associate { it.key to it.value } shouldBe
+                        mapOf(LogField.PATH to "/broken?day=1")
+                }
+            } finally {
+                logger.detachAppender(events)
+            }
+        }
+
+        test("the log context of a method has the path while its flow and its fetch run") {
+            val flow = "/context/flow?day=1"
+            val fetched = "/context/fetched?day=1"
+            fake.request(flow)
+            fake.request(fetched)
+            eventually(TIMEOUT) {
+                fake.publishedJson shouldContain (flow to mapOf("method" to flow, "source" to flow))
+                fake.publishedJsonImages shouldContain
+                    (fetched to """{"method":"$fetched","source":"$fetched"}""")
+            }
+            MDC.get(LogField.PATH) shouldBe null
+        }
+
         test("a container subject publishes element structure and serves row data on request") {
             fake.request("/book/X")
             eventually(TIMEOUT) {
@@ -127,6 +202,36 @@ class DataSourceEndToEndTest : FunSpec() {
             fake.request("/book/X-items/1")
             eventually(TIMEOUT) {
                 fake.publishedRecords shouldContain ("/book/X-items/1" to mapOf("px" to "100"))
+            }
+        }
+
+        test("a method that returns a Fetched is called once and fetches for each request") {
+            val controller = context.getBean(TestController::class.java)
+            fake.request("/trade/1")
+            eventually(TIMEOUT) {
+                fake.publishedJsonImages shouldContain ("/trade/1" to """{"id":"1"}""")
+            }
+            fake.request("/trade/1")
+            eventually(TIMEOUT) { controller.tradeFetches.get() shouldBe 2 }
+            controller.tradeCalls.get() shouldBe 1
+        }
+
+        test("a method that returns a FetchedContainer serves the keys and fetches each row") {
+            fake.request("/trades/X")
+            eventually(TIMEOUT) {
+                fake.publishedContainers shouldContain ("/trades/X" to listOf("/trades/X-items/1"))
+            }
+            fake.request("/trades/X-items/1")
+            eventually(TIMEOUT) {
+                fake.publishedRecords shouldContain
+                    ("/trades/X-items/1" to mapOf("book" to "X", "key" to "1"))
+            }
+        }
+
+        test("a method can return a Fetched that reads with publishers") {
+            fake.request("/trade-flux/1")
+            eventually(TIMEOUT) {
+                fake.publishedJsonImages shouldContain ("/trade-flux/1" to """{"id":"1"}""")
             }
         }
 
@@ -207,6 +312,39 @@ class DataSourceEndToEndTest : FunSpec() {
                 }
             failure.cause?.message shouldContainText "/conflict/{key}"
         }
+
+        mapOf(
+                UnknownPattern::class.java to "pattern /unknown, and no handler method has it",
+                WrongConfiguration::class.java to "The settings of /price/{ccy} are for",
+            )
+            .forEach { (configuration, message) ->
+                test("the startup fails for the settings of ${configuration.simpleName}") {
+                    val failure =
+                        shouldThrow<ApplicationContextException> {
+                            SpringApplicationBuilder(
+                                    TestConfig::class.java,
+                                    TestController::class.java,
+                                    configuration,
+                                    DataSourceAutoConfiguration::class.java,
+                                    DataSourceServerAutoConfiguration::class.java,
+                                )
+                                .web(WebApplicationType.NONE)
+                                .run("--caplin.datasource.managed.discovery.hostname=localhost")
+                                .close()
+                        }
+                    failure.cause?.message shouldContainText message
+                }
+            }
+    }
+
+    @Configuration
+    class UnknownPattern {
+        @Bean fun settings() = BindingSettings<FetchedContainerConfig>("/unknown") { refine {} }
+    }
+
+    @Configuration
+    class WrongConfiguration {
+        @Bean fun settings() = BindingSettings<FetchedContainerConfig>("/price/{ccy}") { refine {} }
     }
 
     @DataService
@@ -247,6 +385,54 @@ class DataSourceEndToEndTest : FunSpec() {
         fun ticks(): Flow<Any> =
             flowOf(mapOf("seq" to "1"), mapOf("seq" to "2"), mapOf("seq" to "3"))
 
+        @DataMessageMapping("/refined/{id}", type = RECORD_GENERIC)
+        fun refined(): FetchedContainer<Map<String, String>> =
+            FetchedContainer(
+                keys = { query ->
+                    ContainerKeys.Rows(
+                        mapOf("a" to "4", "b" to "6", "c" to "8", "d" to "9").mapValues { (_, px) ->
+                            RowVersion(
+                                1,
+                                query.fields.associateWith { FieldValue.of(px) },
+                            )
+                        },
+                    )
+                },
+                fetch = { null },
+                changes = { flow { awaitCancellation() } },
+            )
+
+        @DataMessageMapping("/context/flow")
+        fun contextOfFlow(): Flow<Any> {
+            val path = MDC.get(LogField.PATH)
+            return flow {
+                withContext(Dispatchers.IO) { delay(1.milliseconds) }
+                emit(mapOf("method" to path, "source" to MDC.get(LogField.PATH)))
+                awaitCancellation()
+            }
+        }
+
+        @DataMessageMapping("/context/fetched")
+        fun contextOfFetched(): Fetched<Any> {
+            val path = MDC.get(LogField.PATH)
+            return Fetched(
+                fetch = {
+                    withContext(Dispatchers.IO) { delay(1.milliseconds) }
+                    Versioned(mapOf("method" to path, "source" to MDC.get(LogField.PATH)), 1)
+                },
+                changes = { flow { awaitCancellation() } },
+            )
+        }
+
+        @DataMessageMapping("/denied/method")
+        fun deniedMethod(): Flow<Any> = throw SubjectException(SubjectError.ReadDeny)
+
+        @DataMessageMapping("/denied/flow")
+        fun deniedFlow(): Flow<Any> = flow { throw SubjectException(SubjectError.ReadDeny) }
+
+        @DataMessageMapping("/denied/fetched")
+        fun deniedFetched(): Fetched<Any> = throw SubjectException(SubjectError.ReadDeny)
+
         @DataMessageMapping("/broken") fun broken(): Flow<Any> = flow { error("boom") }
 
         @DataMessageMapping("/book/{id}", type = RECORD_GENERIC)
@@ -256,6 +442,38 @@ class DataSourceEndToEndTest : FunSpec() {
             emit(Upsert("1", mapOf("px" to "100")))
             awaitCancellation()
         }
+
+        val tradeCalls = AtomicInteger()
+        val tradeFetches = AtomicInteger()
+
+        @DataMessageMapping("/trade/{id}")
+        fun trade(@DestinationVariable("id") id: String): Fetched<Map<String, String>> {
+            val _ = tradeCalls.incrementAndGet()
+            return Fetched(
+                fetch = {
+                    val _ = tradeFetches.incrementAndGet()
+                    Versioned(mapOf("id" to id), 1)
+                },
+                changes = { flow { awaitCancellation() } },
+            )
+        }
+
+        @DataMessageMapping("/trades/{book}", type = RECORD_GENERIC)
+        fun trades(
+            @DestinationVariable("book") book: String,
+        ): FetchedContainer<Map<String, String>> =
+            FetchedContainer(
+                keys = { ContainerKeys.Rows(mapOf("1" to RowVersion(1))) },
+                fetch = { key -> Versioned(mapOf("book" to book, "key" to key), 1) },
+                changes = { flow { awaitCancellation() } },
+            )
+
+        @DataMessageMapping("/trade-flux/{id}")
+        fun tradeFlux(@DestinationVariable("id") id: String): Fetched<Map<String, String>> =
+            fetched(
+                fetch = { Mono.just(Versioned(mapOf("id" to id), 1)) },
+                changes = { Flux.never() },
+            )
 
         @DataMessageMapping("/echo/{id}")
         fun echo(
@@ -300,10 +518,18 @@ class DataSourceEndToEndTest : FunSpec() {
 
         @Bean fun dataSource(): DataSource = fake.dataSource
 
+        @Bean
+        fun refinedSettings() =
+            BindingSettings<FetchedContainerConfig>("/refined/{id}") {
+                limit = { 2 }
+                refine {}
+            }
+
         @Bean fun objectMapper(): ObjectMapper = jacksonMapperBuilder().build()
     }
 
     private companion object {
+        const val BINDER = "com.caplin.integration.datasourcex.reactive.core.Binder"
         val TIMEOUT = 5.seconds
     }
 }

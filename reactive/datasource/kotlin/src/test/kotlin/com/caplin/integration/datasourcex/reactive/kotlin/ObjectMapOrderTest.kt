@@ -3,6 +3,7 @@ package com.caplin.integration.datasourcex.reactive.kotlin
 import com.caplin.datasource.DataSource
 import com.caplin.datasource.Service
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.coroutines.backgroundScope
 import io.mockk.every
@@ -24,8 +25,7 @@ class ObjectMapOrderTest :
         afterTest { unmockkStatic(Service::class) }
 
         // Liberator applies the first object map that matches, and a map's wildcards span `/`, so
-        // the
-        // plain channel's map, bound first, would otherwise take the on-behalf-of channel's
+        // the plain channel's map, bound first, would otherwise take the on-behalf-of channel's
         // subjects.
         test(
             "registers a service's more specific object map first, whatever order they were bound in",
@@ -39,7 +39,7 @@ class ObjectMapOrderTest :
                                 AntPatternNamespace(
                                     "/CALENDAR/{username}/TENORDATES/{productPair}",
                                 ),
-                                { objectMappings = mapOf("username" to "%U") },
+                                { objectMappings = mapOf("username" to ObjectMappingToken("%U")) },
                             ) {
                                 emptyFlow()
                             }
@@ -47,7 +47,9 @@ class ObjectMapOrderTest :
                                 AntPatternNamespace(
                                     "/CALENDAR/{username}/TENORDATES/TOBOUSER/{toboUser}/{productPair}",
                                 ),
-                                { objectMappings = mapOf("username" to "%u") },
+                                {
+                                    objectMappings = mapOf("username" to ObjectMappingToken.USER_ID)
+                                },
                             ) {
                                 emptyFlow()
                             }

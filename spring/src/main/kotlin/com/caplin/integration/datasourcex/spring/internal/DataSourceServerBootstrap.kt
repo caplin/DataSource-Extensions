@@ -1,11 +1,18 @@
 package com.caplin.integration.datasourcex.spring.internal
 
 import com.caplin.datasource.Service
-import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig.Companion.ITEMS_SUFFIX_DEFAULT
-import com.caplin.integration.datasourcex.reactive.api.DataSourceSettings
+import com.caplin.integration.datasourcex.reactive.api.ActiveConfig
+import com.caplin.integration.datasourcex.reactive.api.ActiveContainerConfig
+import com.caplin.integration.datasourcex.reactive.api.ChannelConfig
+import com.caplin.integration.datasourcex.reactive.api.FetchedConfig
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.RecordType
+import com.caplin.integration.datasourcex.reactive.api.Request
+import com.caplin.integration.datasourcex.reactive.api.SubjectConfig
+import com.caplin.integration.datasourcex.reactive.core.ServiceRoute
 import com.caplin.integration.datasourcex.reactive.kotlin.Bind
 import com.caplin.integration.datasourcex.reactive.kotlin.bind
+import com.caplin.integration.datasourcex.spring.BindingSettings
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.JSON
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
@@ -14,16 +21,19 @@ import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.
 import com.caplin.integration.datasourcex.spring.annotations.DataService
 import com.caplin.integration.datasourcex.spring.annotations.IngressDestinationVariable
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
-import com.caplin.integration.datasourcex.util.AntPatternNamespace.Companion.addIncludeNamespace
 import com.caplin.integration.datasourcex.util.LifecycleDataSource
+import com.caplin.integration.datasourcex.util.LogField
+import com.caplin.integration.datasourcex.util.ObjectMappingToken
+import com.caplin.integration.datasourcex.util.PathAndQuery
 import com.caplin.integration.datasourcex.util.Subject.Companion.path
 import com.caplin.integration.datasourcex.util.flow.cast
-import com.caplin.integration.datasourcex.util.getLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.Duration
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
@@ -44,10 +54,11 @@ internal class DataSourceServerBootstrap(
     private val dataSourceMessageHandler: DataSourceMessageHandler,
     private val dataSourceInfo: DataSourceInfo,
     private val decodeUsernameObjectMappings: Boolean = false,
+    settings: List<BindingSettings<*>> = emptyList(),
 ) : ApplicationEventPublisherAware, SmartLifecycle {
 
     companion object {
-        private val logger = getLogger<DataSourceServerBootstrap>()
+        private val logger = KotlinLogging.logger {}
         private val pathVariableRegex = """\{[^{}:/]+}""".toRegex()
         private val fireAndForgetOkResponse = mapOf("Result" to "ok")
     }
@@ -63,21 +74,31 @@ internal class DataSourceServerBootstrap(
         eventPublisher = applicationEventPublisher
     }
 
+    private val settingsByPattern: Map<String, BindingSettings<*>> =
+        settings
+            .groupBy { it.pattern }
+            .mapValues { (pattern, same) ->
+                checkNotNull(same.singleOrNull()) {
+                    "${same.size} BindingSettings beans have the pattern $pattern"
+                }
+            }
+
     override fun start() {
         checkNotNull(dataSource.extraConfiguration.jsonHandler) {
             "No JsonHandler found on DataSource"
         }
 
-        DataSourceSettings.decodeUsernameObjectMappings = decodeUsernameObjectMappings
-
         val endpoints = getEndpoints()
+        (settingsByPattern.keys - endpoints.map { it.pattern }.toSet()).firstOrNull()?.let {
+            error("A BindingSettings bean has the pattern $it, and no handler method has it")
+        }
         val services = mutableMapOf<String, Service>()
         endpoints.forEach { endpoint ->
             services
                 .getOrPut(endpoint.serviceName) { createService(endpoint) }
                 .addNamespaces(endpoint)
         }
-        dataSource.bind { endpoints.forEach { bindEndpoint(it) } }
+        dataSource.bind(decodeUsernameObjectMappings) { endpoints.forEach { bindEndpoint(it) } }
 
         services.values.forEach(dataSource::createService)
 
@@ -133,7 +154,7 @@ internal class DataSourceServerBootstrap(
             dataService?.value?.takeIf { it.isNotBlank() }
                 ?: "${dataSourceInfo.name}-${method.beanType.canonicalName}"
 
-        val objectMappings: Map<String, String> =
+        val objectMappings: Map<String, ObjectMappingToken> =
             method.methodParameters
                 .mapNotNull { parameter ->
                     parameter.initParameterNameDiscovery(DefaultParameterNameDiscoverer())
@@ -146,14 +167,39 @@ internal class DataSourceServerBootstrap(
                             ) {
                                 "Unable to resolve name for $parameter"
                             }
-                        name to variable.token
+                        name to ObjectMappingToken(variable.token)
                     }
                 }
                 .toMap()
 
+        /** The configuration of the binding, as the bind functions of the DSL also create it. */
+        fun createConfig(): SubjectConfig {
+            val isJson = requestType.type == JSON
+            val stream = requestType as? RequestType.Stream
+            val config =
+                when {
+                    stream == null -> if (isJson) ChannelConfig.Json() else ChannelConfig.Record()
+                    stream.isFetched && stream.isContainer ->
+                        if (isJson) FetchedContainerConfig.Json()
+                        else FetchedContainerConfig.Record()
+                    stream.isContainer ->
+                        if (isJson) ActiveContainerConfig.Json() else ActiveContainerConfig.Record()
+                    stream.isFetched -> if (isJson) FetchedConfig.Json() else FetchedConfig.Record()
+                    stream.type == MAPPING -> ActiveConfig.Mapping()
+                    else -> if (isJson) ActiveConfig.Json() else ActiveConfig.Record()
+                }
+            return config.also(::configure)
+        }
+
+        /** Applies the settings of the application, then the settings of the annotations. */
+        fun configure(config: SubjectConfig) {
+            settingsByPattern[pattern]?.applyTo(config)
+            config.objectMappings = objectMappings
+        }
+
         /** Calls the method for the subject at [path] and returns its response. */
         fun respond(
-            path: String,
+            path: PathAndQuery,
             pathVariables: Map<String, String>,
             payload: Flow<Any> = emptyFlow(),
         ): Flow<Any> = flow {
@@ -170,8 +216,33 @@ internal class DataSourceServerBootstrap(
                 }
             }
         }
-            .onStart { logger.info { "$path matching $pattern started" } }
-            .onCompletion { logger.info { "$path matching $pattern completed" } }
+            .onStart {
+                logger.atInfo {
+                    message = "$path matching $pattern started"
+                    this.payload =
+                        mapOf(LogField.PATH to path.toString(), LogField.PATTERN to pattern)
+                }
+            }
+            .onCompletion {
+                logger.atInfo {
+                    message = "$path matching $pattern completed"
+                    this.payload =
+                        mapOf(LogField.PATH to path.toString(), LogField.PATTERN to pattern)
+                }
+            }
+
+        /** Calls the method for the subject of [request] and returns the source of its values. */
+        @Suppress("UNCHECKED_CAST")
+        suspend fun <S : Any> source(request: Request): S {
+            logger.atInfo {
+                message = "${request.path} matching $pattern requested"
+                payload =
+                    mapOf(LogField.PATH to request.path.toString(), LogField.PATTERN to pattern)
+            }
+            return dataSourceMessageHandler
+                .invoke(mapping, method, request.path, request.pathVariables)
+                .first() as S
+        }
     }
 
     /**
@@ -215,28 +286,24 @@ internal class DataSourceServerBootstrap(
     }
 
     private fun Service.addNamespaces(endpoint: Endpoint) {
-        val requestType = endpoint.requestType
-        val namespaces = buildList {
-            add(AntPatternNamespace(endpoint.pattern))
-            if (requestType is RequestType.Stream && requestType.isContainer)
-                add(AntPatternNamespace("${endpoint.pattern}$ITEMS_SUFFIX_DEFAULT/*"))
+        val config = endpoint.createConfig()
+        val container = AntPatternNamespace(endpoint.pattern)
+        if (config.objectMappings.orEmpty().isNotEmpty() && "/**/" in container.pattern) {
+            logger.atWarn {
+                message =
+                    "Multi-directory wildcard with suffix (e.g. `prefix/**/suffix`) used in " +
+                        "pattern ${container.pattern}. Object mapping can only by " +
+                        "automatically configured for the first directory level (e.g. " +
+                        "`prefix/*/suffix`)."
+                payload = mapOf(LogField.PATTERN to container.pattern)
+            }
         }
-
-        namespaces.forEach { namespace ->
-            addIncludeNamespace(namespace)
-            logger.info { "Service ${endpoint.serviceName}: Adding include namespace $namespace" }
-
-            if (endpoint.objectMappings.isNotEmpty()) {
-                if ("/**/" in namespace.pattern) {
-                    logger.warn {
-                        "Multi-directory wildcard with suffix (e.g. `prefix/**/suffix`) used in " +
-                            "pattern ${namespace.pattern}. Object mapping can only by " +
-                            "automatically configured for the first directory level (e.g. " +
-                            "`prefix/*/suffix`)."
-                    }
-                }
-
-                val (fromPattern, toPattern) = namespace.getObjectMap(endpoint.objectMappings)
+        ServiceRoute.of(container, config, isRowMapped = true).forEach { route ->
+            route.includeIn(this)
+            logger.info {
+                "Service ${endpoint.serviceName}: Adding include namespace ${route.namespace}"
+            }
+            route.objectMaps(config).forEach { (fromPattern, toPattern) ->
                 addObjectMap(fromPattern, toPattern)
                 logger.info {
                     "Service ${endpoint.serviceName}: Adding object mapping " +
@@ -247,11 +314,20 @@ internal class DataSourceServerBootstrap(
     }
 
     private fun Bind.bindEndpoint(endpoint: Endpoint) {
-        logger.info { "Registering ${endpoint.pattern} as ${endpoint.requestType}" }
+        logger.atInfo {
+            message = "Registering ${endpoint.pattern} as ${endpoint.requestType}"
+            payload = mapOf(LogField.PATTERN to endpoint.pattern)
+        }
         when (val requestType = endpoint.requestType) {
             is RequestType.Channel -> bindChannel(endpoint, requestType)
             is RequestType.Stream ->
-                if (requestType.isContainer) bindContainer(endpoint) else bindStream(endpoint)
+                when {
+                    requestType.isFetched && requestType.isContainer ->
+                        bindFetchedContainer(endpoint)
+                    requestType.isFetched -> bindFetched(endpoint)
+                    requestType.isContainer -> bindContainer(endpoint)
+                    else -> bindStream(endpoint)
+                }
         }
     }
 
@@ -267,7 +343,7 @@ internal class DataSourceServerBootstrap(
                     payloadType,
                     {
                         channelType = requestType.channelType
-                        objectMappings = endpoint.objectMappings
+                        endpoint.configure(this)
                     },
                 ) {
                     endpoint.respond(path, pathVariables, receive)
@@ -279,7 +355,7 @@ internal class DataSourceServerBootstrap(
                     endpoint.pattern,
                     {
                         channelType = requestType.channelType
-                        objectMappings = endpoint.objectMappings
+                        endpoint.configure(this)
                         recordType = getRecordType(requestType.type)
                     },
                 ) {
@@ -292,14 +368,14 @@ internal class DataSourceServerBootstrap(
         when (val type = endpoint.requestType.type) {
             MAPPING ->
                 mapping {
-                    pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
+                    pattern(endpoint.pattern, { endpoint.configure(this) }) {
                         endpoint.respond(path, pathVariables).cast()
                     }
                 }
 
             JSON ->
                 json {
-                    pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
+                    pattern(endpoint.pattern, { endpoint.configure(this) }) {
                         endpoint.respond(path, pathVariables)
                     }
                 }
@@ -310,7 +386,7 @@ internal class DataSourceServerBootstrap(
                     pattern(
                         endpoint.pattern,
                         {
-                            objectMappings = endpoint.objectMappings
+                            endpoint.configure(this)
                             recordType = getRecordType(type)
                         },
                     ) {
@@ -324,7 +400,7 @@ internal class DataSourceServerBootstrap(
         val type = endpoint.requestType.type
         if (type == JSON)
             json {
-                pattern(endpoint.pattern, { objectMappings = endpoint.objectMappings }) {
+                pattern(endpoint.pattern, { endpoint.configure(this) }) {
                     endpoint.respond(path, pathVariables).cast()
                 }
             }
@@ -333,11 +409,55 @@ internal class DataSourceServerBootstrap(
                 pattern(
                     endpoint.pattern,
                     {
-                        objectMappings = endpoint.objectMappings
+                        endpoint.configure(this)
                         rowRecordType = getRecordType(type)
                     },
                 ) {
                     endpoint.respond(path, pathVariables).cast()
+                }
+            }
+    }
+
+    private fun Bind.bindFetched(endpoint: Endpoint) = fetched {
+        val type = endpoint.requestType.type
+        if (type == JSON)
+            json {
+                pattern(endpoint.pattern, { endpoint.configure(this) }) {
+                    endpoint.source(this)
+                }
+            }
+        else
+            record {
+                pattern(
+                    endpoint.pattern,
+                    {
+                        endpoint.configure(this)
+                        recordType = getRecordType(type)
+                    },
+                ) {
+                    endpoint.source(this)
+                }
+            }
+    }
+
+    private fun Bind.bindFetchedContainer(endpoint: Endpoint) = fetchedContainer {
+        val type = endpoint.requestType.type
+        if (type == JSON)
+            json {
+                pattern(endpoint.pattern, { endpoint.configure(this) }) {
+                    endpoint.source(this)
+                }
+            }
+        else
+            record {
+                pattern(
+                    endpoint.pattern,
+                    {
+                        endpoint.configure(this)
+                        rowRecordType = getRecordType(type)
+                    },
+                ) {
+                    endpoint.source(this)
                 }
             }
     }

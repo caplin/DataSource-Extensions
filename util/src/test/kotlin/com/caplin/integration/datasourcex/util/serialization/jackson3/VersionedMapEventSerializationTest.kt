@@ -1,6 +1,7 @@
 package com.caplin.integration.datasourcex.util.serialization.jackson3
 
 import com.caplin.integration.datasourcex.util.flow.VersionedMapEvent
+import com.caplin.integration.datasourcex.util.store.Version
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -53,5 +54,21 @@ class VersionedMapEventSerializationTest :
                     object : TypeReference<VersionedMapEvent<String, String>>() {},
                 )
             }
+        }
+
+        test("a version with several parts") {
+            val event: VersionedMapEvent<String, String> =
+                VersionedMapEvent.Upsert("key", "value", Version(7, 3))
+            val json = mapper.writeValueAsString(event)
+            json shouldBe """{"type":"upsert","key":"key","value":"value","version":[7,3]}"""
+            mapper.readValue(
+                json,
+                object : TypeReference<VersionedMapEvent<String, String>>() {},
+            ) shouldBe event
+        }
+
+        test("a version with one part is a number") {
+            mapper.writeValueAsString(VersionedMapEvent.Removed("key", 9L)) shouldBe
+                """{"type":"removed","key":"key","version":9}"""
         }
     })

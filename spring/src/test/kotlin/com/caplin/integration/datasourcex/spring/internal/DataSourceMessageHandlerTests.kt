@@ -1,14 +1,18 @@
 package com.caplin.integration.datasourcex.spring.internal
 
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
+import com.caplin.integration.datasourcex.reactive.api.Fetched
+import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.JSON
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_TYPE1
 import com.caplin.integration.datasourcex.util.Subject
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
 import org.springframework.core.ReactiveAdapterRegistry
@@ -68,9 +72,41 @@ internal class DataSourceMessageHandlerTests :
             getRequestType("mappingUpdating") shouldBe
                 RequestType.Stream(MAPPING, isContainer = false, isUpdating = true)
         }
+
+        test("Fetched<Any> is a fetched JSON subject") {
+            getRequestType("fetchedJson") shouldBe
+                RequestType.Stream(
+                    JSON,
+                    isContainer = false,
+                    isUpdating = false,
+                    isFetched = true,
+                )
+        }
+
+        test("FetchedContainer<Map> with RECORD_TYPE1 is a fetched type 1 container") {
+            getRequestType("fetchedContainerType1") shouldBe
+                RequestType.Stream(
+                    RECORD_TYPE1,
+                    isContainer = true,
+                    isUpdating = false,
+                    isFetched = true,
+                )
+        }
+
+        test("Flow<Fetched<Any>> is refused") {
+            shouldThrow<IllegalStateException> { getRequestType("fetchedStream") }
+                .message shouldContain "single Fetched"
+        }
     })
 
 class TestController {
+    @DataMessageMapping("/fetched") fun fetchedJson(): Fetched<Any> = mockk()
+
+    @DataMessageMapping("/fetched-type1", type = DataMessageMapping.Type.RECORD_TYPE1)
+    fun fetchedContainerType1(): FetchedContainer<Map<String, String>> = mockk()
+
+    @DataMessageMapping("/fetched-stream") fun fetchedStream(): Flow<Fetched<Any>> = mockk()
+
     @DataMessageMapping("/json") fun containerJson(): Flow<ContainerEvent<Any>> = mockk()
 
     @DataMessageMapping("/generic", type = DataMessageMapping.Type.RECORD_GENERIC)
