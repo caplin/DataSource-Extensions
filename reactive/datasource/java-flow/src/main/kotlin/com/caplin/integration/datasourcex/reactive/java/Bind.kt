@@ -35,6 +35,12 @@ class Bind internal constructor(private val binder: Binder) {
                 FlowAdapters.toFlowPublisher(p.asPublisher()) as P
         }
 
+        /** DSL entrypoint for binding [Publisher] streams to [DataSource] endpoints. */
+        @JvmStatic
+        fun using(dataSource: DataSource, bind: Consumer<Bind>) {
+            using(dataSource, decodeUsernameObjectMappings = false, bind)
+        }
+
         /**
          * DSL entrypoint for binding [Publisher] streams to [DataSource] endpoints.
          *
@@ -43,10 +49,9 @@ class Bind internal constructor(private val binder: Binder) {
          *   username.
          */
         @JvmStatic
-        @JvmOverloads
         fun using(
             dataSource: DataSource,
-            decodeUsernameObjectMappings: Boolean = false,
+            decodeUsernameObjectMappings: Boolean,
             bind: Consumer<Bind>,
         ) {
             using(dataSource, decodeUsernameObjectMappings) { bind.accept(this) }

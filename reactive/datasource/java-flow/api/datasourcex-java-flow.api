@@ -25,7 +25,6 @@ public final class com/caplin/integration/datasourcex/reactive/java/Bind$Compani
 	public final fun using (Lcom/caplin/datasource/DataSource;Ljava/util/function/Consumer;)V
 	public final fun using (Lcom/caplin/datasource/DataSource;ZLjava/util/function/Consumer;)V
 	public final synthetic fun using (Lcom/caplin/datasource/DataSource;ZLkotlin/jvm/functions/Function1;)V
-	public static synthetic fun using$default (Lcom/caplin/integration/datasourcex/reactive/java/Bind$Companion;Lcom/caplin/datasource/DataSource;ZLjava/util/function/Consumer;ILjava/lang/Object;)V
 	public static synthetic fun using$default (Lcom/caplin/integration/datasourcex/reactive/java/Bind$Companion;Lcom/caplin/datasource/DataSource;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
