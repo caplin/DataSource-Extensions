@@ -4,8 +4,9 @@ package com.caplin.integration.datasourcex.reactive.kotlin
 
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
+import com.caplin.integration.datasourcex.reactive.kotlin.Received.Companion.NotFound
+import com.caplin.integration.datasourcex.reactive.kotlin.Received.Companion.Unavailable
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.Image
-import com.caplin.integration.datasourcex.reactive.kotlin.Received.NotFound
 import com.caplin.integration.datasourcex.util.store.Versioned
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.FunSpec
@@ -207,7 +208,7 @@ class FetchedContainerTest :
             liberators.received("A", row("9")) shouldContainExactly listOf(Image(trade("90")))
         }
 
-        test("a failed fetch publishes NotFound for that row only") {
+        test("a failed fetch publishes Unavailable for that row only") {
             table["1"] = Versioned(trade("10"), 1)
             table["2"] = Versioned(trade("20"), 1)
             bind(fetch = { key -> if (key == "1") error("No connection") else table[key] })
@@ -215,23 +216,23 @@ class FetchedContainerTest :
             liberators.request("A", row("1"))
             liberators.request("A", row("2"))
             settle()
-            liberators.received("A", row("1")) shouldContainExactly listOf(NotFound)
+            liberators.received("A", row("1")) shouldContainExactly listOf(Unavailable)
             liberators.received("A", row("2")) shouldContainExactly listOf(Image(trade("20")))
             liberators.received("A", CONTAINER).shouldBeEmpty()
         }
 
-        test("keys that throw publish NotFound for the container") {
+        test("keys that throw publish Unavailable for the container") {
             bind(keys = { error("No connection") })
             liberators.request("A", CONTAINER)
             settle()
-            liberators.received("A", CONTAINER) shouldContainExactly listOf(NotFound)
+            liberators.received("A", CONTAINER) shouldContainExactly listOf(Unavailable)
         }
 
-        test("keys that pass the timeout publish NotFound for the container") {
+        test("keys that pass the timeout publish Unavailable for the container") {
             bind(keys = { awaitCancellation() })
             liberators.request("A", CONTAINER)
             delay(11.seconds)
-            liberators.received("A", CONTAINER) shouldContainExactly listOf(NotFound)
+            liberators.received("A", CONTAINER) shouldContainExactly listOf(Unavailable)
         }
 
         test("a container that is requested again publishes NotFound for the rows that it lost") {
@@ -269,7 +270,9 @@ class FetchedContainerTest :
                 listOf(Image(trade("10")), Image(trade("11")))
         }
 
-        test("a row that missed a change publishes NotFound when the fetch of the change fails") {
+        test(
+            "a row that missed a change publishes Unavailable when the fetch of the change fails",
+        ) {
             table["1"] = Versioned(trade("10"), 1)
             var hasConnection = true
             bind(fetch = { key -> if (hasConnection) table[key] else error("No connection") })
@@ -283,6 +286,6 @@ class FetchedContainerTest :
             liberators.request("A", CONTAINER)
             settle()
             liberators.received("A", row("1")) shouldContainExactly
-                listOf(Image(trade("10")), NotFound)
+                listOf(Image(trade("10")), Unavailable)
         }
     })

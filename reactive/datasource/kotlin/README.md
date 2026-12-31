@@ -26,8 +26,9 @@ The adapter obeys these rules:
 
 When `fetch` throws or returns `null`, the result depends on the peers of the subject:
 
-- When every peer waits for a value, the binding publishes NotFound.
-- When a peer already has a value, that peer keeps the value. The Liberator of each peer that waits sends NotFound to its
+- When every peer waits for a value, `null` publishes NotFound, and an exception publishes Unavailable. To name another
+  error, throw a [SubjectException][com.caplin.integration.datasourcex.reactive.api.SubjectException].
+- When a peer already has a value, that peer keeps the value. The Liberator of each peer that waits sends an error to its
   clients at its request timeout.
 
 The binding sets no time limit on `fetch`. When a Liberator reaches its request timeout, it discards the subject. The
@@ -86,11 +87,11 @@ refine {
 
 The operators `<`, `<=`, `>` and `>=` use the same order. The declared type replaces the type in the request.
 
-A type can also decide the operators `=` and `!=`. This type matches `EURUSD` with `EUR/USD`:
+A type can also decide the operators `=` and `!=`. `FieldType.CURRENCY_PAIR` matches `EURUSD` with `EUR/USD`. To write a
+rule for another type, use `matching`:
 
 ```kotlin
-FieldType.custom("currency_pair") { it }
-    .matching { value, requested -> value.replace("/", "") == requested.replace("/", "") }
+FieldType.custom("isin") { it.uppercase() }.matching { value, requested -> value.equals(requested, ignoreCase = true) }
 ```
 
 When a regular expression needs too much time on a value, it matches no more values. The binding logs a warning.

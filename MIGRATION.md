@@ -40,6 +40,16 @@ The `IngressToken` constants of the Spring starter do not change.
   the encoding that the peer sent. The `path` of the request has the encoding of the library.
 - `pathVariables` is a `Map` in place of a `LinkedHashMap`. The entries keep the order of the pattern.
 
+### Errors
+
+When a supplier, its `Flow`, `keys` or `fetch` throws, the peers receive `Unavailable` in place of `NotFound`. A `Flow`
+that ends, and a `fetch` that returns `null`, still send `NotFound`. An adapter that throws because a subject does not
+exist must name the error:
+
+```kotlin
+throw SubjectException(SubjectError.NotFound)
+```
+
 ### Query parameters
 
 When a client requests an active subject with query parameters that are not in the order of their names, the binding

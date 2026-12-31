@@ -21,14 +21,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
-import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.job
 import kotlinx.coroutines.time.withTimeoutOrNull
 
@@ -53,7 +52,7 @@ internal class Container<T : Any>(
         class Content<T>(val rows: PersistentMap<RowPath, Row<T>>, val changed: Set<RowPath>) :
             ContainerState<T>
 
-        class Completed : ContainerState<Nothing>
+        class Completed(val failure: Throwable? = null) : ContainerState<Nothing>
     }
 
     private val containerState: Flow<ContainerState<T>> = flow {
@@ -123,27 +122,20 @@ internal class Container<T : Any>(
                 }
             }
         }
-        .catch { e ->
-            logger.atWarn {
-                message = "Unhandled exception in container $containerPath"
-                cause = e
-                payload = mapOf(LogField.CONTAINER_PATH to containerPath.toString())
-            }
-            emit(ContainerState.Completed())
-        }
+    // Each structure reports the failure.
+    .catch { e -> emit(ContainerState.Completed(e)) }
         .shareIn(
             scope = scope,
             started = SharingStarted.WhileSubscribed(0, 0),
             replay = 1,
         )
-        .takeWhile { it !is ContainerState.Completed }
 
     /** Fills [structure] with the Rows of [view]. Returns when the Container completes. */
     suspend fun serve(view: StructureView, structure: Structure) {
         var isOpen = false
         // The Container is empty until the supplier emits. The limit applies to the first Rows.
         var isLimited = false
-        containerState.filterIsInstance<ContainerState.Content<T>>().collect { content ->
+        contents(isRow = false).collect { content ->
             fun place(path: RowPath) =
                 content.rows[path]?.let { row ->
                     view.place(readerOf(row.value.value), row.sequence)
@@ -165,13 +157,23 @@ internal class Container<T : Any>(
         }
     }
 
+    /**
+     * Ends with the Container. For a structure, a failure of the supplier ends it with a failure.
+     */
+    private fun contents(isRow: Boolean): Flow<ContainerState.Content<T>> =
+        containerState.transformWhile { state ->
+            when (state) {
+                is ContainerState.Content -> emit(state)
+                is ContainerState.Completed -> if (!isRow) state.failure?.let { throw it }
+                ContainerState.Initialising -> {}
+            }
+            state !is ContainerState.Completed
+        }
+
     fun getRowFlow(rowPath: RowPath): Flow<T> = flow {
         val row =
             withTimeoutOrNull(config.rowRequestTimeout) {
-                containerState
-                    .filterIsInstance<ContainerState.Content<T>>()
-                    .mapNotNull { content -> content.rows[rowPath] }
-                    .first()
+                contents(isRow = true).mapNotNull { content -> content.rows[rowPath] }.first()
             }
         row?.let { emitAll(it.value) }
     }

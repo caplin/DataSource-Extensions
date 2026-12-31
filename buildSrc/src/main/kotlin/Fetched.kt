@@ -244,7 +244,7 @@ private fun fetchedFunctions(
             share the source.
 
             @param %N configures the binding.
-            @param %N creates the source for the request. When it throws, the binding publishes NotFound.
+            @param %N creates the source for the request. When it throws, the binding publishes Unavailable.
             @see %T
             """
                 .trimIndent(),

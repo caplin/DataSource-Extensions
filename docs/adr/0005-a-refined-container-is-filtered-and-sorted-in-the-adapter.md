@@ -36,8 +36,8 @@ library does not have receives NotFound.
 - An adapter can declare a type for `fieldTypes`. `FieldType.ordered` lists the values in order, such as the states of an
   order. `FieldType.custom` calculates a value to compare, such as the number of days in a tenor. The declared type of a
   field replaces the type in the request. This replaces the sorting algorithms in the configuration of Refiner.
-- `FieldType.matching` gives a type a rule for `=` and `!=`. The library has no type for currency pairs, because the
-  rule depends on the product. An adapter that needs the `currency_pair` type of Refiner declares it.
+- `FieldType.matching` gives a type a rule for `=` and `!=`. `FieldType.CURRENCY_PAIR` has the rule of Refiner for
+  currency pairs. An adapter must declare it for a field, because the rule does not suit each product.
 - When one search of a regular expression reads more than 1,000,000 characters, the expression matches no more values.
   Without this limit, one request can stop the binding for all the peers.
 - The query of a Container goes after the key in the Subject of a Row. A namespace ignores the text after the `?`.

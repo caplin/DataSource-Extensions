@@ -5,11 +5,13 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.caplin.datasource.DataSource
+import com.caplin.datasource.SubjectError
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
+import com.caplin.integration.datasourcex.reactive.api.SubjectException
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.MAPPING
 import com.caplin.integration.datasourcex.spring.annotations.DataMessageMapping.Type.RECORD_GENERIC
@@ -135,6 +137,17 @@ class DataSourceEndToEndTest : FunSpec() {
             fake.request("/broken")
             eventually(TIMEOUT) { fake.erroredSubjects shouldContain "/broken" }
             fake.publishedJson.any { it.first == "/broken" } shouldBe false
+        }
+
+        test("a method can name the error, before or after it returns its flow") {
+            listOf("/denied/method", "/denied/flow", "/denied/fetched").forEach { fake.request(it) }
+            fake.request("/broken?error=1")
+            eventually(TIMEOUT) {
+                fake.errors shouldContain ("/denied/method" to SubjectError.ReadDeny)
+                fake.errors shouldContain ("/denied/flow" to SubjectError.ReadDeny)
+                fake.errors shouldContain ("/denied/fetched" to SubjectError.ReadDeny)
+                fake.errors shouldContain ("/broken?error=1" to SubjectError.Unavailable)
+            }
         }
 
         test("a log event has the path as a field and in its message") {
@@ -347,6 +360,15 @@ class DataSourceEndToEndTest : FunSpec() {
                 changes = { flow { awaitCancellation() } },
             )
         }
+
+        @DataMessageMapping("/denied/method")
+        fun deniedMethod(): Flow<Any> = throw SubjectException(SubjectError.ReadDeny)
+
+        @DataMessageMapping("/denied/flow")
+        fun deniedFlow(): Flow<Any> = flow { throw SubjectException(SubjectError.ReadDeny) }
+
+        @DataMessageMapping("/denied/fetched")
+        fun deniedFetched(): Fetched<Any> = throw SubjectException(SubjectError.ReadDeny)
 
         @DataMessageMapping("/broken") fun broken(): Flow<Any> = flow { error("boom") }
 

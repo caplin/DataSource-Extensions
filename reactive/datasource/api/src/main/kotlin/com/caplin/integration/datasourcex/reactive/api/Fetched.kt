@@ -8,11 +8,15 @@ import kotlinx.coroutines.flow.Flow
  * first peer, and again for each late peer. Between the calls, it keeps the version of the value
  * and discards the value.
  *
- * @property fetch reads the current value. It returns `null` when the value does not exist. When
- *   [fetch] throws or returns `null` and every peer waits for a value, the library publishes
- *   NotFound. When a peer already has a value, that peer keeps the value. A peer that waits then
- *   receives NotFound from its Liberator at the request timeout of the Liberator. The library
- *   cancels [fetch] when the last peer that waits discards the Subject.
+ * @property fetch reads the current value. It returns `null` when the value does not exist.
+ *
+ *   When every peer waits for a value, `null` sends NotFound to the peers, and an exception sends
+ *   Unavailable. [fetch] can throw a [SubjectException] to name another error. When a peer already
+ *   has a value, that peer keeps the value. A peer that waits then receives an error from its
+ *   Liberator at the request timeout of the Liberator.
+ *
+ *   The library cancels [fetch] when the last peer that waits discards the Subject.
+ *
  * @property changes returns the changes of the value. Each change holds the full value. The library
  *   starts to collect the Flow before it calls [fetch], and collects it until the last peer
  *   discards the Subject. The Flow must subscribe to its source before it first suspends. A Flow

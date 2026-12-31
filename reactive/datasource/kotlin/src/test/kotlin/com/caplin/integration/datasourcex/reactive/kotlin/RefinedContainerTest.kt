@@ -10,8 +10,8 @@ import com.caplin.integration.datasourcex.reactive.api.Filter
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.reactive.api.Sort
+import com.caplin.integration.datasourcex.reactive.kotlin.Received.Companion.NotFound
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.Image
-import com.caplin.integration.datasourcex.reactive.kotlin.Received.NotFound
 import com.caplin.integration.datasourcex.util.store.Versioned
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.FunSpec

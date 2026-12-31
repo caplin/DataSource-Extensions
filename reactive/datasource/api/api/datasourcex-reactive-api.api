@@ -269,6 +269,7 @@ public final class com/caplin/integration/datasourcex/reactive/api/FetchedContai
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/FieldType {
+	public static final field CURRENCY_PAIR Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
 	public static final field Companion Lcom/caplin/integration/datasourcex/reactive/api/FieldType$Companion;
 	public static final field DECIMAL Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
 	public static final field DURATION Lcom/caplin/integration/datasourcex/reactive/api/FieldType;
@@ -473,5 +474,13 @@ public final class com/caplin/integration/datasourcex/reactive/api/Sort {
 public abstract class com/caplin/integration/datasourcex/reactive/api/SubjectConfig {
 	public final fun getObjectMappings ()Ljava/util/Map;
 	public final fun setObjectMappings (Ljava/util/Map;)V
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/SubjectException : java/lang/RuntimeException {
+	public fun <init> (Lcom/caplin/datasource/SubjectError;)V
+	public fun <init> (Lcom/caplin/datasource/SubjectError;Ljava/lang/String;)V
+	public fun <init> (Lcom/caplin/datasource/SubjectError;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lcom/caplin/datasource/SubjectError;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getError ()Lcom/caplin/datasource/SubjectError;
 }
 

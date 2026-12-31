@@ -284,6 +284,32 @@ class RefinementTest :
             matches("Pair=EUR/USD", "EUR/GBP") shouldBe false
         }
 
+        test("the type for currency pairs matches a pair with or without a separator") {
+            val types = mapOf("Pair" to FieldType.CURRENCY_PAIR)
+            fun request(query: String) =
+                StructureRequest.parse(PathAndQuery("/X?$query"), types, emptyList())
+            val pairs = listOf("USD/JPY", "EURUSD", "EUR/GBP", "GBP_USD", "E")
+            mapOf(
+                    "currency_pair:Pair=EUR/USD" to listOf("EURUSD"),
+                    "Pair=EUR/" to listOf("EURUSD", "EUR/GBP"),
+                    "Pair=GBP" to listOf("EUR/GBP", "GBP_USD"),
+                    "Pair!=USD" to listOf("EUR/GBP", "E"),
+                    "Pair=EUR/U" to listOf("EURUSD"),
+                )
+                .forEach { (filter, expected) ->
+                    withClue(filter) {
+                        val matcher = request("filter=${encode(filter)}").filter.toMatcher()
+                        pairs.filter { pair -> matcher.matches { pair } } shouldBe expected
+                    }
+                }
+            val order = SortOrder(request("sort=Pair:currency_pair:ascending").sorts)
+            pairs
+                .withIndex()
+                .map { (index, pair) -> SortKey(order, { pair }, index.toLong()) to pair }
+                .sortedBy { it.first }
+                .map { it.second } shouldBe listOf("E", "EUR/GBP", "EURUSD", "GBP_USD", "USD/JPY")
+        }
+
         test("a slow regular expression stops") {
             val filter = parse("filter=${encode("a~@1.*a@2{10}$")}").filter
             val matcher = filter.toMatcher()

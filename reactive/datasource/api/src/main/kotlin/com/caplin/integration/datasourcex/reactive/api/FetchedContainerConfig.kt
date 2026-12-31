@@ -9,7 +9,8 @@ import java.time.Duration
 sealed class FetchedContainerConfig : ContainerConfig() {
 
     /**
-     * The time in which [FetchedContainer.keys] must return. After it, the peers receive NotFound.
+     * The time in which [FetchedContainer.keys] must return. After it, the peers receive
+     * Unavailable.
      */
     var keysTimeout: Duration = Duration.ofMillis(ActiveContainerConfig.ROW_REQUEST_TIMEOUT_DEFAULT)
 

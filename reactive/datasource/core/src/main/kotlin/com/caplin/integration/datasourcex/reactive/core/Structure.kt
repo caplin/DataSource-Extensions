@@ -1,7 +1,6 @@
 package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.datasource.Peer
-import com.caplin.datasource.SubjectError
 import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
@@ -115,7 +114,8 @@ internal class Structure(
 
 /**
  * Serves the structures of a binding. [serve] fills the structure of a path until the last peer
- * discards the path. When [serve] returns or throws, the peers receive NotFound.
+ * discards the path. When [serve] returns, the peers receive NotFound. When it throws, they receive
+ * the error of the exception.
  */
 internal class StructureDataProvider(
     private val scope: CoroutineScope,
@@ -171,21 +171,25 @@ internal class StructureDataProvider(
 
     private suspend fun run(path: PathAndQuery, entry: Entry) {
         val self = currentCoroutineContext().job
+        var failure: Throwable? = null
         try {
             serve(path, entry.structure)
         } catch (e: CancellationException) {
             self.ensureActive()
+            failure = e
             logger.atWarn {
                 message = "Unhandled exception in $path"
                 cause = e
                 payload = mapOf(LogField.PATH to path.toString())
             }
         } catch (e: InvalidRefinementException) {
+            failure = e
             logger.atWarn {
                 message = "Refused $path: ${e.message}"
                 payload = mapOf(LogField.PATH to path.toString(), LogField.REASON to e.message)
             }
         } catch (e: Throwable) {
+            failure = e
             logger.atWarn {
                 message = "Unhandled exception in $path"
                 cause = e
@@ -197,7 +201,7 @@ internal class StructureDataProvider(
                 publisher.publishSubjectErrorEvent(
                     publisher.messageFactory.createSubjectErrorEvent(
                         path.value,
-                        SubjectError.NotFound,
+                        failure.toSubjectError(),
                     ),
                 )
         }

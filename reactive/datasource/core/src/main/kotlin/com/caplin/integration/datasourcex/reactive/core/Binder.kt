@@ -188,7 +188,7 @@ private constructor(
                                             payload = mapOf(LogField.PATH to path.toString())
                                         }
                                         subscriptions.remove(path)
-                                        publisher.publishNotFound(path)
+                                        publisher.publishError(path, throwable)
                                     }
                                     .stateIn(
                                         dataSource,
@@ -535,7 +535,7 @@ private constructor(
                                     }
                                     channel.sendSubjectError(
                                         channel.subject,
-                                        SubjectError.NotFound,
+                                        throwable.toSubjectError(),
                                     )
                                 }
                                 .launchIn(dataSource)
@@ -648,7 +648,7 @@ private constructor(
                                     }
                                     channel.sendSubjectError(
                                         channel.subject,
-                                        SubjectError.NotFound,
+                                        throwable.toSubjectError(),
                                     )
                                 }
                                 .launchIn(dataSource)
@@ -819,7 +819,7 @@ private constructor(
                                     payload =
                                         mapOf(LogField.CONTAINER_PATH to containerPath.toString())
                                 }
-                                publishNotFound(path.pathAndQuery)
+                                publishError(path.pathAndQuery)
                                 null
                             } else {
 
@@ -843,7 +843,7 @@ private constructor(
                                                         LogField.KEY to path.key,
                                                     )
                                             }
-                                            publishNotFound(path.pathAndQuery)
+                                            publishError(path.pathAndQuery)
                                         }
                                     }
                                     .onEach { message -> publish(message) }
@@ -896,7 +896,7 @@ private constructor(
                         .map { t -> publisher.cachedMessageFactory.createMessage(path, t) }
                         .onEach { message -> publisher.publish(message) }
                         .onCompletion { throwable ->
-                            if (throwable == null) publisher.publishNotFound(path)
+                            if (throwable == null) publisher.publishError(path)
                         }
                         .catch { throwable ->
                             logger.atWarn {
@@ -904,7 +904,7 @@ private constructor(
                                 cause = throwable
                                 payload = mapOf(LogField.PATH to path.toString())
                             }
-                            publisher.publishNotFound(path)
+                            publisher.publishError(path, throwable)
                         }
                         .launchIn(dataSource)
                         .also { job -> subscriptions[path] = job }
@@ -918,15 +918,16 @@ private constructor(
         )
     }
 
-    private fun CachingPublisher.publishNotFound(path: PathAndQuery) {
+    /** Publishes the error for [failure], or for the normal end of the source when it is `null`. */
+    private fun CachingPublisher.publishError(path: PathAndQuery, failure: Throwable? = null) {
         publishSubjectErrorEvent(
-            cachedMessageFactory.createSubjectErrorEvent(path.value, SubjectError.NotFound),
+            cachedMessageFactory.createSubjectErrorEvent(path.value, failure.toSubjectError()),
         )
     }
 
-    private fun Publisher.publishNotFound(path: PathAndQuery) {
+    private fun Publisher.publishError(path: PathAndQuery, failure: Throwable) {
         publishSubjectErrorEvent(
-            messageFactory.createSubjectErrorEvent(path.value, SubjectError.NotFound),
+            messageFactory.createSubjectErrorEvent(path.value, failure.toSubjectError()),
         )
     }
 

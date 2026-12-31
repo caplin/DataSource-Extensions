@@ -166,8 +166,7 @@ class RefinedLiberatorTest :
         val refined: ContainerConfig.() -> Unit = {
             refine {
                 refinerPrefix = "/FILTER"
-                fieldTypes =
-                    mapOf("Currency" to FieldType.custom("currency_pair") { it }.matching(::isPair))
+                fieldTypes = mapOf("Currency" to FieldType.CURRENCY_PAIR)
             }
         }
         val byUser: ContainerConfig.() -> Unit = {
@@ -604,20 +603,4 @@ private class OpenBook(
                 rows.map { it.substringAfterLast('/').toInt() } shouldBe expected.toList()
             }
     }
-}
-
-private val PAIR_SEPARATORS = Regex("[_:./]")
-
-/** The rule of the Refiner for currency pairs. A pair without a separator can match in part. */
-private fun isPair(value: String, requested: String): Boolean {
-    if (!requested.contains(PAIR_SEPARATORS))
-        return value.replace(PAIR_SEPARATORS, "").contains(requested)
-    val (base, term) =
-        when {
-            value.contains(PAIR_SEPARATORS) -> value.split(PAIR_SEPARATORS)
-            value.length >= 3 -> listOf(value.take(3), value.drop(3))
-            else -> return false
-        }
-    val parts = requested.split(PAIR_SEPARATORS)
-    return base == parts[0] && term.startsWith(parts[1])
 }

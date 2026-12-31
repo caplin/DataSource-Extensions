@@ -1,6 +1,5 @@
 package com.caplin.integration.datasourcex.reactive.core
 
-import com.caplin.datasource.SubjectError
 import com.caplin.datasource.messaging.Message
 import com.caplin.datasource.messaging.MessageFactory
 import com.caplin.datasource.publisher.DataProvider
@@ -125,7 +124,7 @@ internal class PublisherOutlet<T : Any>(
         logFailedFetch(cause)
         onFail()
         publisher.publishSubjectErrorEvent(
-            publisher.messageFactory.createSubjectErrorEvent(path.value, SubjectError.NotFound),
+            publisher.messageFactory.createSubjectErrorEvent(path.value, cause.toSubjectError()),
         )
     }
 

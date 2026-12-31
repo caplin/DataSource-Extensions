@@ -2,8 +2,9 @@
 
 package com.caplin.integration.datasourcex.reactive.kotlin
 
+import com.caplin.integration.datasourcex.reactive.kotlin.Received.Companion.NotFound
+import com.caplin.integration.datasourcex.reactive.kotlin.Received.Companion.Unavailable
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.Image
-import com.caplin.integration.datasourcex.reactive.kotlin.Received.NotFound
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import io.kotest.core.spec.IsolationMode
@@ -163,11 +164,11 @@ class FetchedSubjectTest :
                 listOf(NotFound, Image(trade("10")))
         }
 
-        test("a fetch that throws publishes NotFound") {
+        test("a fetch that throws publishes Unavailable") {
             bind(changes) { error("No connection") }
             liberators.request("A", SUBJECT)
             settle()
-            liberators.received("A", SUBJECT) shouldContainExactly listOf(NotFound)
+            liberators.received("A", SUBJECT) shouldContainExactly listOf(Unavailable)
         }
 
         test("the discard of a late peer cancels its fetch, and the first peer keeps its value") {

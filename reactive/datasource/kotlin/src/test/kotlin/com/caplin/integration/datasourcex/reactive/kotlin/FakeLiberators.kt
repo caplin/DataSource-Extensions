@@ -29,7 +29,12 @@ sealed interface Received {
 
     data class Mapping(val target: String) : Received
 
-    data object NotFound : Received
+    data class Failed(val error: SubjectError) : Received
+
+    companion object {
+        val NotFound = Failed(SubjectError.NotFound)
+        val Unavailable = Failed(SubjectError.Unavailable)
+    }
 }
 
 /**
@@ -136,9 +141,9 @@ class FakeLiberators {
             subscribed.getOrPut(message.subject, ::mutableSetOf) += peers
         }
 
-        fun publishError(subject: String) {
+        fun publishError(subject: String, error: SubjectError) {
             (waiting.remove(subject).orEmpty() + subscribed.remove(subject).orEmpty()).forEach {
-                received.getOrPut(it to subject, ::mutableListOf) += Received.NotFound
+                received.getOrPut(it to subject, ::mutableListOf) += Received.Failed(error)
             }
         }
 
@@ -217,7 +222,7 @@ class FakeLiberators {
         every { publishMappingMessage(any()) } answers { subjects.publishMapping(firstArg()) }
         every { publishSubjectErrorEvent(any()) } answers
             {
-                subjects.publishError(firstArg<SubjectErrorEvent>().subject)
+                firstArg<SubjectErrorEvent>().let { subjects.publishError(it.subject, it.error) }
             }
     }
 
@@ -248,7 +253,7 @@ class FakeLiberators {
             }
         every { publishSubjectErrorEvent(any()) } answers
             {
-                subjects.publishError(firstArg<SubjectErrorEvent>().subject)
+                firstArg<SubjectErrorEvent>().let { subjects.publishError(it.subject, it.error) }
             }
     }
 

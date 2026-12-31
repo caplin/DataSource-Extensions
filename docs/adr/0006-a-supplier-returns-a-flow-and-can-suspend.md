@@ -17,7 +17,8 @@ suspending function.
 
 ## Consequences
 
-- When a supplier throws or returns a `Flow` that throws, the peer receives NotFound.
+- When a supplier throws or returns a `Flow` that throws, the peer receives Unavailable, or the error
+  that a `SubjectException` names. When the `Flow` ends, the peer receives NotFound.
 - The binding cancels a suspended supplier when the last peer discards the Subject.
 - A Container opens empty when its supplier suspends for longer than the debounce time of the structure.
 - A one-way channel keeps one message from the client while its supplier is suspended.

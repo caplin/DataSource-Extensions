@@ -1,6 +1,7 @@
 package com.caplin.integration.datasourcex.spring.internal
 
 import com.caplin.datasource.DataSource
+import com.caplin.datasource.SubjectError
 import com.caplin.datasource.channel.JsonChannel
 import com.caplin.datasource.channel.JsonChannelListener
 import com.caplin.datasource.messaging.CachedMessageFactory
@@ -50,6 +51,9 @@ class FakeDataSource {
     /** Subjects a `SubjectError` (e.g. NotFound) was published for. */
     val erroredSubjects = CopyOnWriteArrayList<String>()
 
+    /** Each `subject to error` that was published, in order. */
+    val errors = CopyOnWriteArrayList<Pair<String, SubjectError>>()
+
     private val cachedMessageFactory =
         mockk<CachedMessageFactory>(relaxed = true) {
             every { createJsonMessage(any(), any()) } answers
@@ -62,6 +66,7 @@ class FakeDataSource {
             every { createSubjectErrorEvent(any(), any(), *anyVararg()) } answers
                 {
                     erroredSubjects += firstArg<String>()
+                    errors += firstArg<String>() to secondArg<SubjectError>()
                     mockk(relaxed = true)
                 }
         }
@@ -87,6 +92,7 @@ class FakeDataSource {
             every { createSubjectErrorEvent(any(), any(), *anyVararg()) } answers
                 {
                     erroredSubjects += firstArg<String>()
+                    errors += firstArg<String>() to secondArg<SubjectError>()
                     mockk(relaxed = true)
                 }
         }

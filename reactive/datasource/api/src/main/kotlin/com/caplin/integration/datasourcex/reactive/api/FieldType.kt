@@ -65,6 +65,8 @@ private constructor(
         private val COMPACT_DATE = DateTimeFormatter.BASIC_ISO_DATE
         private val COMPACT_TIME = DateTimeFormatter.ofPattern("HHmmss")
 
+        private val PAIR_SEPARATORS = Regex("[_:./]")
+
         /** Compared as text, by UTF-16 code unit. */
         @JvmField val TEXT = FieldType("text") { it }
 
@@ -106,6 +108,33 @@ private constructor(
 
         /** An ISO-8601 duration. */
         @JvmField val DURATION = FieldType("duration") { Duration.parse(it) }
+
+        /**
+         * A currency pair, with or without one of the separators `_`, `:`, `.` and `/`.
+         *
+         * When the value in the request has a separator, the text before it is the base currency,
+         * and the text after it starts the term currency. `EUR/USD` matches `EURUSD`, and `EUR/`
+         * matches each pair with the base currency EUR. Without a separator, the pair contains the
+         * value: `USD` matches `EUR/USD` and `USDJPY`.
+         *
+         * A sort ignores the separators.
+         */
+        @JvmField
+        val CURRENCY_PAIR =
+            FieldType("currency_pair", ::isCurrencyPair) { it.replace(PAIR_SEPARATORS, "") }
+
+        private fun isCurrencyPair(value: String, requested: String): Boolean {
+            if (!requested.contains(PAIR_SEPARATORS))
+                return value.replace(PAIR_SEPARATORS, "").contains(requested)
+            val (base, term) =
+                when {
+                    value.contains(PAIR_SEPARATORS) -> value.split(PAIR_SEPARATORS)
+                    value.length >= 3 -> listOf(value.take(3), value.drop(3))
+                    else -> return false
+                }
+            val (requestedBase, requestedTerm) = requested.split(PAIR_SEPARATORS)
+            return base == requestedBase && term.startsWith(requestedTerm)
+        }
 
         /**
          * Creates a type that sorts by the result of [parser], for example the number of days in a

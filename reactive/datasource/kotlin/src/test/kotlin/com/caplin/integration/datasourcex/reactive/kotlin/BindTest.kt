@@ -5,6 +5,7 @@ package com.caplin.integration.datasourcex.reactive.kotlin
 import com.caplin.datasource.DataSource
 import com.caplin.datasource.Peer
 import com.caplin.datasource.SubjectError.NotFound
+import com.caplin.datasource.SubjectError.Unavailable
 import com.caplin.datasource.SubjectErrorEvent
 import com.caplin.datasource.messaging.CachedMessageFactory
 import com.caplin.datasource.messaging.MessageFactory
@@ -490,7 +491,7 @@ class BindTest :
 
             sharedFlow.subscriptionCount.value shouldBeEqual 0
 
-            verify { messageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound) }
+            verify { messageFactory.createSubjectErrorEvent("/SUBJECT/1", Unavailable) }
             subjectErrorEvents.last().also { subjectErrorEvent ->
                 verify { structurePublisher.publishSubjectErrorEvent(subjectErrorEvent) }
             }
@@ -675,7 +676,7 @@ class BindTest :
             sharedFlow.subscriptionCount.value shouldBeEqual 0
 
             verify {
-                cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", NotFound)
+                cachedMessageFactory.createSubjectErrorEvent("/SUBJECT/1", Unavailable)
                 cachingPublisher.publishSubjectErrorEvent(subjectErrorEvents.first())
             }
         }

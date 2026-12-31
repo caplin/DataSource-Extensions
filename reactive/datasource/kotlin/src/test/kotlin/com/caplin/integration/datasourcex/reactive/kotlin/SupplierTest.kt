@@ -1,7 +1,8 @@
 package com.caplin.integration.datasourcex.reactive.kotlin
 
 import com.caplin.datasource.DataSource
-import com.caplin.datasource.SubjectError.NotFound
+import com.caplin.datasource.SubjectError
+import com.caplin.datasource.SubjectError.Unavailable
 import com.caplin.datasource.channel.Channel
 import com.caplin.datasource.channel.ChannelListener
 import com.caplin.datasource.channel.JsonChannel
@@ -10,6 +11,7 @@ import com.caplin.datasource.namespace.Namespace
 import com.caplin.datasource.publisher.ActivePublisher
 import com.caplin.datasource.publisher.DataProvider
 import com.caplin.integration.datasourcex.reactive.api.ChannelType
+import com.caplin.integration.datasourcex.reactive.api.SubjectException
 import com.caplin.integration.datasourcex.util.AntPatternNamespace
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.FunSpec
@@ -42,29 +44,29 @@ class SupplierTest :
                 every { addJsonChannelListener(any(), capture(jsonListener)) } answers {}
             }
 
-        test("a supplier of a mapping that throws sends NotFound") {
+        test("a supplier of a mapping that throws sends Unavailable") {
             dataSource.bind(scope = backgroundScope) {
                 active { mapping { pattern("/MAP/{id}") { error("No mapping") } } }
             }
             mappingProvider.captured.onRequest(mockk { every { subject } returns "/MAP/1" })
             delay(1.milliseconds)
             verify(exactly = 1) {
-                publisher.messageFactory.createSubjectErrorEvent("/MAP/1", NotFound)
+                publisher.messageFactory.createSubjectErrorEvent("/MAP/1", Unavailable)
                 publisher.publishSubjectErrorEvent(any())
             }
         }
 
-        test("a supplier of a record channel that throws sends NotFound") {
+        test("a supplier of a record channel that throws sends Unavailable") {
             dataSource.bind(scope = backgroundScope) {
                 channel { record { pattern("/CHANNEL/{id}") { error("No channel") } } }
             }
             val channel = mockk<Channel>(relaxed = true) { every { subject } returns "/CHANNEL/1" }
             recordListener.captured.onChannelOpen(channel)
             delay(1.milliseconds)
-            verify(exactly = 1) { channel.sendSubjectError("/CHANNEL/1", NotFound) }
+            verify(exactly = 1) { channel.sendSubjectError("/CHANNEL/1", Unavailable) }
         }
 
-        test("a supplier of a JSON channel that throws sends NotFound") {
+        test("a supplier of a JSON channel that throws sends Unavailable") {
             dataSource.bind(scope = backgroundScope) {
                 channel {
                     json {
@@ -78,7 +80,26 @@ class SupplierTest :
                 mockk<JsonChannel>(relaxed = true) { every { subject } returns "/CHANNEL/1" }
             jsonListener.captured.onChannelOpen(channel)
             delay(1.milliseconds)
-            verify(exactly = 1) { channel.sendSubjectError("/CHANNEL/1", NotFound) }
+            verify(exactly = 1) { channel.sendSubjectError("/CHANNEL/1", Unavailable) }
+        }
+
+        test("a supplier can name the error") {
+            dataSource.bind(scope = backgroundScope) {
+                channel {
+                    record {
+                        pattern("/CHANNEL/{id}") {
+                            val denied = SubjectException(SubjectError.ReadDeny)
+                            throw IllegalStateException("The framework wraps it", denied)
+                        }
+                    }
+                }
+            }
+            val channel = mockk<Channel>(relaxed = true) { every { subject } returns "/CHANNEL/1" }
+            recordListener.captured.onChannelOpen(channel)
+            delay(1.milliseconds)
+            verify(exactly = 1) {
+                channel.sendSubjectError("/CHANNEL/1", SubjectError.ReadDeny)
+            }
         }
 
         test("a one-way channel keeps the message that arrives while its supplier is suspended") {

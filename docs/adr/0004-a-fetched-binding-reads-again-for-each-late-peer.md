@@ -54,14 +54,16 @@ A value that breaks a rule stays in a Cached binding.
   use.
 - Every message is an Image. The SDK sends an Image to the peers that wait and to the peers that already have a value. A
   change that arrives before the result of a fetch therefore serves the late peer.
-- The adapter makes any retry. When `fetch` throws or returns `null` and every peer waits for a value, the library
-  publishes NotFound.
+- The adapter makes any retry. The library does not repeat a fetch that failed.
+- When `fetch` returns `null` and every peer waits for a value, the library publishes NotFound.
+- When a supplier, `keys`, `fetch` or `changes` throws, the library publishes Unavailable. The value can exist, so
+  NotFound would be incorrect. The adapter can throw a `SubjectException` to name another error, such as ReadDeny.
 - When a fetch for a late peer throws or returns `null`, the peers that have a value keep it. The late peer waits for a
-  change or a later fetch. At its request timeout, the Liberator of the late peer sends NotFound to its clients and
+  change or a later fetch. At its request timeout, the Liberator of the late peer sends an error to its clients and
   discards the Subject.
 - A peer can miss a change while a Container is closed. When the Container opens again, the library fetches each such Row.
-  When that fetch throws or returns `null`, the library publishes NotFound to all the peers, because their value is out of
-  date.
+  When that fetch throws or returns `null`, the library publishes the error to all the peers, because their value is out
+  of date.
 - The library sets no time limit on `fetch`. It cancels the fetch when the last peer that waits discards the Subject.
 
 ## Batches
@@ -82,9 +84,9 @@ selects a Container. Spring calls the method for the first request. A late peer 
 - **One Flow whose first event is the current value.** The library would open the Flow again for each late peer, and
   would drop its subscription to the changes. A Flow that has only changes has the same type, but leaves the late peer
   without a value.
-- **Batch in the library.** One failed query would publish NotFound for up to 500 Subjects.
+- **Batch in the library.** One failed query would publish an error for up to 500 Subjects.
 - **A fetch timeout in the library.** The Liberator already has a request timeout. A timeout in the library would publish
-  NotFound to the peers that have a value, because the SDK sends NotFound to all the peers of a Subject.
+  an error to the peers that have a value, because the SDK sends an error to all the peers of a Subject.
 - **Send a key in `changes` and fetch its value.** Each update would cost a query.
 - **Use `VersionedMapEvent` for the changes of a Container.** The stores emit this type. An adapter that changes a Container
   from Cached to Fetched would then replace each `RowEvent`.

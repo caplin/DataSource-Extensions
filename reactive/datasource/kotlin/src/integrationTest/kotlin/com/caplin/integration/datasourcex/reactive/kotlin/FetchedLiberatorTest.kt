@@ -339,7 +339,7 @@ class FetchedLiberatorTest :
             }
         }
 
-        test("a fetch that throws sends NotFound") {
+        test("a fetch that throws sends an error") {
             source("throws").isManual = true
             early.getSubject<Fields>(Subject("JSON", "throws")).test(TIMEOUT) {
                 source("throws")
@@ -348,7 +348,7 @@ class FetchedLiberatorTest :
                     .completeExceptionally(
                         IllegalStateException("No connection"),
                     ) shouldBe true
-                awaitNotFound()
+                awaitError()
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -362,7 +362,7 @@ class FetchedLiberatorTest :
                 source.isManual = true
                 late.getSubject<Fields>(Subject("JSON", "hangs")).test(TIMEOUT) {
                     val _ = source.fetches.receive()
-                    awaitNotFound()
+                    awaitError()
                     cancelAndIgnoreRemainingEvents()
                 }
                 eventually(5.seconds) { source.cancelledCount.get() shouldBe 1 }
@@ -387,7 +387,7 @@ class FetchedLiberatorTest :
                         source.fetches
                             .receive()
                             .completeExceptionally(IllegalStateException("No connection"))
-                    awaitNotFound()
+                    awaitError()
                     cancelAndIgnoreRemainingEvents()
                 }
                 source.changes.emit(Versioned(price("11"), 2))
@@ -517,11 +517,11 @@ private fun StreamLinkConnection.rows(id: String, container: String = "BOOK"): F
         }
     }
 
-private suspend fun ReceiveTurbine<Event<Fields>>.awaitNotFound() {
+private suspend fun ReceiveTurbine<Event<Fields>>.awaitError() {
     while (true) if (awaitItem() is ErrorEvent) return
 }
 
-/** Returns the next value. Fails when the peer receives NotFound first. */
+/** Returns the next value. Fails when the peer receives an error first. */
 private suspend fun ReceiveTurbine<Event<Fields>>.awaitUpdate(): Fields {
     while (true) {
         val event = awaitItem()
