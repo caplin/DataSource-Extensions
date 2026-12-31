@@ -3,6 +3,7 @@
 package com.caplin.integration.datasourcex.reactive.kotlin
 
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.Companion.NotFound
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.Companion.Unavailable
@@ -56,7 +57,7 @@ class FetchedContainerTest :
                     record {
                         pattern(
                             "/TRADES/{book}",
-                            keys = { keys() },
+                            keys = { ContainerKeys.Rows(keys()) },
                             fetch = { key ->
                                 fetched += key
                                 fetch(key)

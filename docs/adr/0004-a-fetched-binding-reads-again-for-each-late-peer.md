@@ -16,6 +16,8 @@ The adapter supplies these functions:
 - `keys` reads the keys of a Container, with their Versions. Only a Container has this function. Its `ContainerQuery`
   parameter holds the filter, the order and the limit.
   [ADR 0005](0005-a-refined-container-is-filtered-and-sorted-in-the-adapter.md) describes these values.
+  It returns `ContainerKeys.Rows`, or `ContainerKeys.Empty` with a message to show, for example for a search that finds too
+  many Rows. This result is a return value and not an exception, because the search did not fail.
 - `fetch` reads the current value of one Subject or Row, with its Version.
 - `changes` is a stream of changes. Each change carries the full value and its Version. The changes of a Container are
   `RowEvent`s with their Versions, because a Cached Container also uses `RowEvent`.

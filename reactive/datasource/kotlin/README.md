@@ -112,5 +112,7 @@ These rules apply:
   also apply the whole filter and the order.
 
 Clients of the Refiner module request `/FILTER/TRADES/X?filter=(price>5);sort=price:number:descending`. The `select`
-function of StreamLink creates the same subject. To serve these clients, set `refinerPrefix` to `/FILTER`. The Liberator
+function of StreamLink creates the same subject. To serve these clients, set `refinerPrefix` to `/FILTER`.
+A mapping has the same setting. Use it to give several users one refined container, and add the `queryParameters` of the
+request to the target. The Liberator
 must route these subjects to this DataSource before the Refiner module.

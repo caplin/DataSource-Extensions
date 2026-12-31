@@ -58,6 +58,8 @@ all the orders of the same parameters. Channels do not change.
 
 ### Containers
 
+- `ContainerEvent` has a new subtype, `Empty`. It removes the rows and shows a message. Add it to each `when` that lists
+  the subtypes.
 - The query of a container goes after the key in the subject of a row: `/TRADES/X-items/7?day=1`.
 
 ### Versions

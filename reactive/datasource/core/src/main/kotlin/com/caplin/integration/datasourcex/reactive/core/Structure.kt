@@ -1,6 +1,7 @@
 package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.datasource.Peer
+import com.caplin.datasource.SubjectStatus
 import com.caplin.datasource.publisher.DataProvider
 import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
@@ -18,6 +19,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+
+/** The status and the message of an empty structure. */
+internal data class Notice(val message: String, val status: SubjectStatus)
 
 /** The Subject of a Row and its position in a structure. */
 internal class PlacedRow(val path: RowPath, val position: SortKey)
@@ -38,6 +42,7 @@ internal class Structure(
     private val positions = hashMapOf<RowPath, SortKey>()
     private var isOpen = false
     private var isClosed = false
+    private var notice: Notice? = null
 
     /** Publishes the first image. [initial] can have any order. */
     fun open(initial: List<PlacedRow>) {
@@ -90,14 +95,36 @@ internal class Structure(
         lock.withLock { isClosed = true }
     }
 
+    /**
+     * Publishes [notice] to the peers, now and after each later image. `null` removes the message.
+     */
+    fun show(notice: Notice?) {
+        lock.withLock {
+            if (isClosed || notice == this.notice) return
+            this.notice = notice
+            publishNotice(notice ?: Notice("", SubjectStatus.Ok))
+        }
+    }
+
     fun onRequest() {
         if (isOpen) publishImage()
+    }
+
+    private fun publishNotice(notice: Notice) {
+        publisher.publishSubjectStatusEvent(
+            publisher.messageFactory.createSubjectStatusEvent(
+                path.value,
+                notice.status,
+                notice.message,
+            ),
+        )
     }
 
     private fun publishImage() {
         val message = createMessage(isImage = true)
         rows.forEach { message.addElement(it.path.pathAndQuery.value) }
         publisher.publishInitialMessage(message)
+        notice?.let(::publishNotice)
     }
 
     private fun createMessage(isImage: Boolean) =

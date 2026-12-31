@@ -3,10 +3,10 @@
 package com.caplin.integration.datasourcex.spring
 
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
-import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.util.store.Versioned
 import java.util.function.Function
 import java.util.function.Supplier
@@ -40,7 +40,7 @@ fun <T : Any> fetched(
  *   value of the Row.
  */
 fun <T : Any> fetchedContainer(
-    keys: Function<ContainerQuery, out Publisher<Map<String, RowVersion>>>,
+    keys: Function<ContainerQuery, out Publisher<ContainerKeys>>,
     fetch: Function<String, out Publisher<Versioned<T>>>,
     changes: Supplier<out Publisher<Versioned<RowEvent<T>>>>,
 ): FetchedContainer<T> =

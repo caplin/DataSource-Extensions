@@ -37,13 +37,13 @@ fun trade(@DestinationVariable id: String): Fetched<Trade> =
 @DataMessageMapping("/trades/{book}")
 fun trades(@DestinationVariable book: String): FetchedContainer<Trade> =
     FetchedContainer(
-        keys = { repository.versions(book) },
+        keys = { ContainerKeys.Rows(repository.versions(book)) },
         fetch = { id -> repository.load(id) },
         changes = { repository.bookChanges(book) },
     )
 ```
 
-`keys` returns a `RowVersion` for each key. Its `ContainerQuery` parameter holds the limit and the refinement of a request.
+`keys` returns a `RowVersion` for each key, or `ContainerKeys.Empty` with a message to show in place of the rows. Its `ContainerQuery` parameter holds the limit and the refinement of a request.
 The starter does not support these settings. The method can ignore the parameter.
 
 In Java, `FetchedSources.fetched` and `FetchedSources.fetchedContainer` create these values from publishers. The rules for

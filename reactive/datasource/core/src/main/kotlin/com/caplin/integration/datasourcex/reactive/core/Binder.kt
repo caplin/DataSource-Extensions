@@ -152,6 +152,8 @@ private constructor(
         val namespace = namespace.withUsernameDecoding(config)
         logBind("active mapping", namespace, config.objectMappings)
         serviceInfo?.registerNamespace(namespace, config.objectMappings)
+        serviceInfo?.registerQueries(namespace, config.objectMappings)
+        config.refinerPrefix?.let { bindRefinerMapping(it, namespace, config.objectMappings) }
 
         dataSource.createActivePublisher(
             namespace,

@@ -2,7 +2,6 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.LambdaTypeName
-import com.squareup.kotlinpoet.MAP
 import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
@@ -57,7 +56,6 @@ private fun fetchedFunctions(
             .build()
     val isSuspending = publisherType == PublisherType.Kotlin
     val versioned = versionedClassName.parameterizedBy(valueTypeName)
-    val keyVersions = MAP.parameterizedBy(STRING, rowVersionClassName)
 
     fun publisherOf(element: TypeName) =
         publisherType.className.parameterizedBy(
@@ -77,10 +75,10 @@ private fun fetchedFunctions(
                                 listOf(
                                     ParameterSpec.builder("query", containerQueryClassName).build(),
                                 ),
-                            returnType = keyVersions,
+                            returnType = containerKeysClassName,
                         )
                         .copy(suspending = true)
-                else containerQuerySupplierClassName.parameterizedBy(publisherOf(keyVersions)),
+                else containerQuerySupplierClassName.parameterizedBy(publisherOf(containerKeysClassName)),
             )
             .build()
 
@@ -131,7 +129,7 @@ private fun fetchedFunctions(
                         add(
                             "keys = { query -> %N.asFlow<%T>(with(%N) { request.invoke(query) }).%M() },\n",
                             adapterProperty,
-                            keyVersions,
+                            containerKeysClassName,
                             keysParameter,
                             flowFirst,
                         )

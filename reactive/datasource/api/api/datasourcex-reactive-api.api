@@ -7,6 +7,8 @@ public final class com/caplin/integration/datasourcex/reactive/api/ActiveConfig$
 
 public final class com/caplin/integration/datasourcex/reactive/api/ActiveConfig$Mapping : com/caplin/integration/datasourcex/reactive/api/ActiveConfig {
 	public fun <init> ()V
+	public final fun getRefinerPrefix ()Ljava/lang/String;
+	public final fun setRefinerPrefix (Ljava/lang/String;)V
 }
 
 public final class com/caplin/integration/datasourcex/reactive/api/ActiveConfig$Record : com/caplin/integration/datasourcex/reactive/api/ActiveConfig {
@@ -184,6 +186,17 @@ public final class com/caplin/integration/datasourcex/reactive/api/ContainerEven
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/caplin/integration/datasourcex/reactive/api/ContainerEvent$Empty : com/caplin/integration/datasourcex/reactive/api/ContainerEvent {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Lcom/caplin/datasource/SubjectStatus;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/caplin/datasource/SubjectStatus;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getStatus ()Lcom/caplin/datasource/SubjectStatus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/caplin/integration/datasourcex/reactive/api/ContainerEvent$RowEvent : com/caplin/integration/datasourcex/reactive/api/ContainerEvent {
 	public fun component1 ()Ljava/lang/String;
 	public abstract fun getKey ()Ljava/lang/String;
@@ -209,6 +222,28 @@ public final class com/caplin/integration/datasourcex/reactive/api/ContainerEven
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getKey ()Ljava/lang/String;
 	public final fun getValue ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/caplin/integration/datasourcex/reactive/api/ContainerKeys {
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/ContainerKeys$Empty : com/caplin/integration/datasourcex/reactive/api/ContainerKeys {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Lcom/caplin/datasource/SubjectStatus;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/caplin/datasource/SubjectStatus;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getStatus ()Lcom/caplin/datasource/SubjectStatus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/caplin/integration/datasourcex/reactive/api/ContainerKeys$Rows : com/caplin/integration/datasourcex/reactive/api/ContainerKeys {
+	public fun <init> (Ljava/util/Map;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getVersions ()Ljava/util/Map;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

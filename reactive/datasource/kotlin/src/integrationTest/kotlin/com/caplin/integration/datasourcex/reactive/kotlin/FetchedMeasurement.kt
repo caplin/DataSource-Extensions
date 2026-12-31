@@ -1,6 +1,7 @@
 package com.caplin.integration.datasourcex.reactive.kotlin
 
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer.Outgoing
@@ -96,7 +97,11 @@ class FetchedMeasurement :
                         json {
                             pattern(
                                 "/FETCHED/{id}",
-                                keys = { (0 until ROWS).associate { "$it" to RowVersion(1) } },
+                                keys = {
+                                    ContainerKeys.Rows(
+                                        (0 until ROWS).associate { "$it" to RowVersion(1) },
+                                    )
+                                },
                                 fetch = { key -> fetchRow(key) },
                                 changes = { flow { awaitCancellation() } },
                             )

@@ -6,6 +6,7 @@ import app.cash.turbine.testIn
 import app.cash.turbine.turbineScope
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer
 import com.caplin.integration.datasourcex.util.SimpleDataSourceConfig.Peer.Outgoing
@@ -154,7 +155,9 @@ class FetchedLiberatorTest :
                     json {
                         pattern(
                             "/JSONBOOK/{id}",
-                            keys = { table(pathVariables.getValue("id")).keys() },
+                            keys = {
+                                ContainerKeys.Rows(table(pathVariables.getValue("id")).keys())
+                            },
                             fetch = { key ->
                                 table(pathVariables.getValue("id")).rows[key]?.fetch()
                             },
@@ -164,7 +167,9 @@ class FetchedLiberatorTest :
                     record {
                         pattern(
                             "/BOOK/{id}",
-                            keys = { table(pathVariables.getValue("id")).keys() },
+                            keys = {
+                                ContainerKeys.Rows(table(pathVariables.getValue("id")).keys())
+                            },
                             fetch = { key ->
                                 table(pathVariables.getValue("id")).rows[key]?.fetch()
                             },

@@ -2,6 +2,7 @@ package samples
 
 import com.caplin.datasource.DataSource
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
@@ -38,7 +39,9 @@ class Samples {
                     record {
                         pattern(
                             pattern = "/trades/{book}",
-                            keys = { trades.versions(pathVariables.getValue("book")) },
+                            keys = {
+                                ContainerKeys.Rows(trades.versions(pathVariables.getValue("book")))
+                            },
                             fetch = { id -> trade(id) },
                             changes = { trades.changes(pathVariables.getValue("book")) },
                         )
@@ -109,7 +112,11 @@ class Samples {
                                         )
                                 }
                             },
-                            keys = { query -> trades.find(pathVariables.getValue("book"), query) },
+                            keys = { query ->
+                                ContainerKeys.Rows(
+                                    trades.find(pathVariables.getValue("book"), query),
+                                )
+                            },
                             fetch = { id -> trades.load(id) },
                             changes = { trades.changes(pathVariables.getValue("book")) },
                         )

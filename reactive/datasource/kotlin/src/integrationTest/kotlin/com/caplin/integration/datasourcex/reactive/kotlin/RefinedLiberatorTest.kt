@@ -3,6 +3,7 @@ package com.caplin.integration.datasourcex.reactive.kotlin
 import com.caplin.integration.datasourcex.reactive.api.ContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.FieldValue
@@ -21,10 +22,12 @@ import com.caplin.integration.streamlinkx.ContainerChange.Clear
 import com.caplin.integration.streamlinkx.ContainerChange.RowChange.Added
 import com.caplin.integration.streamlinkx.ContainerChange.RowChange.Removed
 import com.caplin.integration.streamlinkx.ErrorEvent
+import com.caplin.integration.streamlinkx.StatusEvent
 import com.caplin.integration.streamlinkx.StreamLinkConnection
 import com.caplin.integration.streamlinkx.StreamLinkConnection.Companion.getSubject
 import com.caplin.integration.streamlinkx.UpdateEvent
 import com.caplin.integration.streamlinkx.filterIsUpdate
+import com.caplin.streamlink.SubscriptionStatusType
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.FunSpec
@@ -35,10 +38,12 @@ import kotlin.concurrent.withLock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onSubscription
@@ -137,14 +142,16 @@ class RefinedLiberatorTest :
         }
 
         fun keys(id: String, query: ContainerQuery) =
-            table(id).snapshot().mapValues { (_, row) ->
-                RowVersion(
-                    row.version,
-                    query.fields.associateWith {
-                        row.value[it.removePrefix("$.")]?.let(FieldValue::of)
-                    },
-                )
-            }
+            ContainerKeys.Rows(
+                table(id).snapshot().mapValues { (_, row) ->
+                    RowVersion(
+                        row.version,
+                        query.fields.associateWith {
+                            row.value[it.removePrefix("$.")]?.let(FieldValue::of)
+                        },
+                    )
+                },
+            )
 
         val dataSource =
             SimpleDataSourceFactory.createDataSource(
@@ -189,6 +196,25 @@ class RefinedLiberatorTest :
 
         dataSource.bind {
             to(SERVICE) {
+                active {
+                    mapping {
+                        listOf("CACHED", "FETCHED").forEach { kind ->
+                            pattern(
+                                "/$kind/DESK/{user}/BLOTTER",
+                                {
+                                    objectMappings = mapOf("user" to ObjectMappingToken.USER_ID)
+                                    refinerPrefix = "/FILTER"
+                                },
+                            ) {
+                                val target = Subject(listOf(kind, "READONLY"), queryParameters)
+                                flow {
+                                    emit(target)
+                                    awaitCancellation()
+                                }
+                            }
+                        }
+                    }
+                }
                 activeContainer {
                     record {
                         pattern("/CACHED/{id}", { refined() }) {
@@ -196,6 +222,12 @@ class RefinedLiberatorTest :
                         }
                         pattern("/CACHED/USER/{user}/BOOK", { byUser() }) {
                             events(pathVariables.getValue("user"))
+                        }
+                        pattern("/CACHED/TOOMANY/{id}") {
+                            flow {
+                                emit(ContainerEvent.Empty("Too many results"))
+                                awaitCancellation()
+                            }
                         }
                         pattern("/CACHED/TYPED/{id}", { typed() }) {
                             events(pathVariables.getValue("id"))
@@ -222,6 +254,12 @@ class RefinedLiberatorTest :
                             keys = { keys(pathVariables.getValue("user"), it) },
                             fetch = { table(pathVariables.getValue("user")).snapshot()[it] },
                             changes = { table(pathVariables.getValue("user")).changes },
+                        )
+                        pattern(
+                            "/FETCHED/TOOMANY/{id}",
+                            keys = { ContainerKeys.Empty("Too many results") },
+                            fetch = { null },
+                            changes = { flow { awaitCancellation() } },
                         )
                         pattern(
                             "/FETCHED/TYPED/{id}",
@@ -453,6 +491,32 @@ class RefinedLiberatorTest :
                         client.getSubject(row).filterIsUpdate().first() shouldBe RECORDS[7]
                     }
                     rowBook.job.cancel()
+                }
+
+                test("the users of a mapping share the rows of one refined container") {
+                    open(listOf("DESK", "BLOTTER"), "Bid>=7", "Bid:number:ascending") {
+                        shows(1, 3)
+                        paths().first() shouldBe "/$kind/READONLY-items/1"
+                    }
+                    open(listOf("DESK", "BLOTTER")) { shows(*(0..15).toList().toIntArray()) }
+                    RawClient(liberator.httpPort, containerConfig, "anna").use { raw ->
+                        raw.select("/$kind/DESK/BLOTTER", "Bid>=7", "Bid ASC NUMBER") { rows ->
+                            eventually(20.seconds) {
+                                rows() shouldBe listOf(1, 3).map { "/$kind/READONLY-items/$it" }
+                            }
+                        }
+                    }
+                }
+
+                test("a client receives the message of an empty container") {
+                    val status =
+                        withTimeout(20.seconds) {
+                            client
+                                .getContainer(Subject(kind, "TOOMANY", "1"))
+                                .filterIsInstance<StatusEvent>()
+                                .first { it.message == "Too many results" }
+                        }
+                    status.type shouldBe SubscriptionStatusType.STATUS_OK
                 }
 
                 test("the limit, the default order and the declared type") {

@@ -4,6 +4,7 @@ import com.caplin.datasource.DataSource
 import com.caplin.datasource.Peer
 import com.caplin.datasource.SubjectError
 import com.caplin.datasource.SubjectErrorEvent
+import com.caplin.datasource.SubjectStatusEvent
 import com.caplin.datasource.messaging.CachedMessageFactory
 import com.caplin.datasource.messaging.Message
 import com.caplin.datasource.messaging.MessageFactory
@@ -28,6 +29,8 @@ sealed interface Received {
     data class Update(val value: Any) : Received
 
     data class Mapping(val target: String) : Received
+
+    data class Status(val message: String) : Received
 
     data class Failed(val error: SubjectError) : Received
 
@@ -141,6 +144,13 @@ class FakeLiberators {
             subscribed.getOrPut(message.subject, ::mutableSetOf) += peers
         }
 
+        /** A status goes to the peers that have an image. */
+        fun publishStatus(subject: String, message: String) {
+            subscribed[subject].orEmpty().forEach {
+                received.getOrPut(it to subject, ::mutableListOf) += Received.Status(message)
+            }
+        }
+
         fun publishError(subject: String, error: SubjectError) {
             (waiting.remove(subject).orEmpty() + subscribed.remove(subject).orEmpty()).forEach {
                 received.getOrPut(it to subject, ::mutableListOf) += Received.Failed(error)
@@ -209,6 +219,15 @@ class FakeLiberators {
                         mockk<MappingMessage> { every { subject } returns from }
                             .also { contents[it] = { to } }
                     }
+                every { createSubjectStatusEvent(any(), any(), any()) } answers
+                    {
+                        val subject = firstArg<String>()
+                        val text = thirdArg<String>()
+                        mockk<SubjectStatusEvent> {
+                            every { this@mockk.subject } returns subject
+                            every { message } returns text
+                        }
+                    }
                 every { createSubjectErrorEvent(any(), any()) } answers
                     {
                         errorEvent(firstArg(), secondArg())
@@ -220,6 +239,12 @@ class FakeLiberators {
             }
         every { publishInitialMessage(any()) } answers { subjects.publishInitial(firstArg()) }
         every { publishMappingMessage(any()) } answers { subjects.publishMapping(firstArg()) }
+        every { publishSubjectStatusEvent(any()) } answers
+            {
+                firstArg<SubjectStatusEvent>().let {
+                    subjects.publishStatus(it.subject, it.message)
+                }
+            }
         every { publishSubjectErrorEvent(any()) } answers
             {
                 firstArg<SubjectErrorEvent>().let { subjects.publishError(it.subject, it.error) }

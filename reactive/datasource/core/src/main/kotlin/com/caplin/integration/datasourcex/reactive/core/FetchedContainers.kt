@@ -7,6 +7,7 @@ import com.caplin.datasource.publisher.DiscardEvent
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.datasource.publisher.RequestEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainerConfig
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -300,7 +302,16 @@ internal class FetchedContainers<T : Any>(
             lock.withLock { container.add(open) }
             val limit = config.limit()
             val query = view.request.toQuery(limit, config.refinement?.fieldTypes.orEmpty())
-            val keys = readKeys(path, source, query)
+            val keys =
+                when (val result = readKeys(path, source, query)) {
+                    is ContainerKeys.Rows -> result.versions
+                    is ContainerKeys.Empty -> {
+                        structure.open(emptyList())
+                        structure.show(Notice(result.message, result.status))
+                        // The changes cannot show which Rows the source left out.
+                        awaitCancellation()
+                    }
+                }
             lock.withLock {
                 structure.open(open.onKeys(keys, limit))
                 open.replayEarlyChanges()
@@ -351,7 +362,7 @@ internal class FetchedContainers<T : Any>(
         path: PathAndQuery,
         source: FetchedContainer<T>,
         query: ContainerQuery,
-    ): Map<String, RowVersion> {
+    ): ContainerKeys {
         val keys = scope.async { withPath(path) { source.keys(query) } }
         try {
             return withTimeoutOrNull(config.keysTimeout.toKotlinDuration()) { keys.await() }

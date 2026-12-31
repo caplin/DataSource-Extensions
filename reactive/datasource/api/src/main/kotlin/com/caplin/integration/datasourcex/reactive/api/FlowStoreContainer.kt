@@ -30,7 +30,7 @@ fun <K : Any, V : Any, T : Any> FlowStore<K, V>.fetchedContainer(
     transform: (V) -> T,
 ): FetchedContainer<T> =
     FetchedContainer(
-        keys = { query -> keys(query).mapKeys { rowKey(it.key) } },
+        keys = { query -> ContainerKeys.Rows(keys(query).mapKeys { rowKey(it.key) }) },
         fetch = { text ->
             storeKey(text)?.let { key ->
                 async

@@ -8,6 +8,7 @@ import com.caplin.datasource.DataSource
 import com.caplin.datasource.SubjectError
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
@@ -400,7 +401,7 @@ class DataSourceEndToEndTest : FunSpec() {
             @DestinationVariable("book") book: String,
         ): FetchedContainer<Map<String, String>> =
             FetchedContainer(
-                keys = { mapOf("1" to RowVersion(1)) },
+                keys = { ContainerKeys.Rows(mapOf("1" to RowVersion(1))) },
                 fetch = { key -> Versioned(mapOf("book" to book, "key" to key), 1) },
                 changes = { flow { awaitCancellation() } },
             )

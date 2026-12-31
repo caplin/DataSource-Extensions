@@ -3,6 +3,7 @@ package com.caplin.integration.datasourcex.spring
 import app.cash.turbine.test
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent.Upsert
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.Fetched
 import com.caplin.integration.datasourcex.reactive.api.FetchedContainer
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
@@ -268,7 +269,7 @@ class LiberatorIntegrationTest :
         @DataMessageMapping("/fetchedbook/{id}", type = RECORD_GENERIC)
         fun fetchedBook(@DestinationVariable id: String): FetchedContainer<Map<String, String>> =
             FetchedContainer(
-                keys = { mapOf("1" to RowVersion(1)) },
+                keys = { ContainerKeys.Rows(mapOf("1" to RowVersion(1))) },
                 fetch = { Versioned(mapOf("px" to "100", "book" to id), 1) },
                 changes = { sendAndHold() },
             )

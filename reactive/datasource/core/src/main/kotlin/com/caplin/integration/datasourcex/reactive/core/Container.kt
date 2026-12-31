@@ -49,8 +49,11 @@ internal class Container<T : Any>(
         data object Initialising : ContainerState<Nothing>
 
         /** [changed] holds the Subjects of the Rows that differ from the previous content. */
-        class Content<T>(val rows: PersistentMap<RowPath, Row<T>>, val changed: Set<RowPath>) :
-            ContainerState<T>
+        class Content<T>(
+            val rows: PersistentMap<RowPath, Row<T>>,
+            val changed: Set<RowPath>,
+            val notice: Notice? = null,
+        ) : ContainerState<T>
 
         class Completed(val failure: Throwable? = null) : ContainerState<Nothing>
     }
@@ -63,6 +66,7 @@ internal class Container<T : Any>(
         emit(ContainerState.Initialising)
         var rows = persistentMapOf<RowPath, Row<T>>()
         var inserted = 0L
+        var notice: Notice? = null
 
         flowWithPath(containerPath.pathAndQuery) { supplier(containerPath) }
             .onStart { emit(ContainerEvent.Bulk(emptyList())) }
@@ -100,11 +104,18 @@ internal class Container<T : Any>(
                         when (event) {
                             is ContainerEvent.Bulk -> event.events.forEach(::handleEvent)
                             is ContainerEvent.RowEvent<T> -> handleEvent(event)
+                            is ContainerEvent.Empty -> {
+                                changed += mutableRows.keys
+                                mutableRows.clear()
+                                removed.clear()
+                                notice = Notice(event.message, event.status)
+                            }
                         }
                     }
                 }
 
-                emit(ContainerState.Content(rows, changed))
+                if (rows.isNotEmpty()) notice = null
+                emit(ContainerState.Content(rows, changed, notice))
             }
         emit(ContainerState.Content(persistentMapOf(), rows.keys))
     }
@@ -142,6 +153,9 @@ internal class Container<T : Any>(
                 }
             if (isLimited) {
                 structure.update(content.changed.associateWith(::place))
+                structure.show(content.notice)
+                // The next Rows are the first Rows again.
+                if (content.notice != null) isLimited = false
                 return@collect
             }
             isLimited = content.rows.isNotEmpty()
@@ -154,6 +168,7 @@ internal class Container<T : Any>(
                 isOpen = true
                 structure.open(listed)
             }
+            structure.show(content.notice)
         }
     }
 

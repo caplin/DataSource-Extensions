@@ -3,6 +3,7 @@ package com.caplin.integration.datasourcex.reactive.kotlin
 import com.caplin.integration.datasourcex.reactive.api.ContainerConfig
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.ContainerEvent.RowEvent
+import com.caplin.integration.datasourcex.reactive.api.ContainerKeys
 import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.FieldValue
@@ -97,14 +98,16 @@ class RefinedContainerTest :
                                         { configure() },
                                         keys = { query ->
                                             queries += query
-                                            table.mapValues { (_, row) ->
-                                                RowVersion(
-                                                    row.version,
-                                                    query.fields.associateWith { field ->
-                                                        row.value[field]?.let(FieldValue::of)
-                                                    },
-                                                )
-                                            }
+                                            ContainerKeys.Rows(
+                                                table.mapValues { (_, row) ->
+                                                    RowVersion(
+                                                        row.version,
+                                                        query.fields.associateWith { field ->
+                                                            row.value[field]?.let(FieldValue::of)
+                                                        },
+                                                    )
+                                                },
+                                            )
                                         },
                                         fetch = { key -> table[key] },
                                         changes = { changes },
@@ -335,6 +338,69 @@ class RefinedContainerTest :
                 liberators.structure("A", sorted) shouldContainExactly
                     listOf("$BOOK-items/2?day=1", "$BOOK-items/1?day=1")
             }
+        }
+
+        val tooMany = Received.Status("Too many results")
+
+        test("a Cached container can show a message in place of its rows") {
+            liberators.dataSource.bind(backgroundScope) {
+                activeContainer {
+                    record { pattern("/TRADES/{book}", { limit = { 1 } }) { events } }
+                }
+            }
+            liberators.request("A", BOOK)
+            settle()
+            upsert("1", "price" to "5")
+            settle()
+            rows("A", BOOK) shouldContainExactly listOf("1")
+            events.emit(ContainerEvent.Empty("Too many results"))
+            settle()
+            rows("A", BOOK).shouldBeEmpty()
+            liberators.received("A", BOOK) shouldContainExactly listOf(tooMany)
+            liberators.request("B", BOOK)
+            settle()
+            liberators.received("B", BOOK) shouldContainExactly listOf(tooMany)
+            events.emit(
+                ContainerEvent.Bulk(
+                    listOf("2", "3").map { RowEvent.Upsert(it, mapOf("price" to it)) },
+                ),
+            )
+            settle()
+            rows("A", BOOK) shouldContainExactly listOf("2")
+            liberators.received("A", BOOK) shouldContainExactly
+                listOf(tooMany, tooMany, Received.Status(""))
+        }
+
+        test("the keys of a Fetched container can be a message") {
+            var isTooMany = true
+            liberators.dataSource.bind(backgroundScope) {
+                fetchedContainer {
+                    record {
+                        pattern(
+                            "/TRADES/{book}",
+                            keys = {
+                                if (isTooMany) ContainerKeys.Empty("Too many results")
+                                else ContainerKeys.Rows(emptyMap())
+                            },
+                            fetch = { null },
+                            changes = { changes },
+                        )
+                    }
+                }
+            }
+            liberators.request("A", BOOK)
+            settle()
+            upsert("1", "price" to "5")
+            settle()
+            rows("A", BOOK).shouldBeEmpty()
+            liberators.received("A", BOOK) shouldContainExactly listOf(tooMany)
+            liberators.discard("A", BOOK)
+            isTooMany = false
+            liberators.request("A", BOOK)
+            settle()
+            upsert("2", "price" to "5")
+            settle()
+            rows("A", BOOK) shouldContainExactly listOf("2")
         }
 
         test("the source receives the container's parameters without the refinement") {
