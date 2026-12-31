@@ -44,6 +44,9 @@ library does not have receives NotFound.
   `FieldType.CURRENCY_PAIR` has the rule of Refiner for currency pairs. An adapter must declare it for a field, because the rule does not suit each product.
 - When one search of a regular expression reads more than 1,000,000 characters, the expression matches no more values.
   Without this limit, one request can stop the binding for all the peers.
+- A filter has at most 1,000 terms. The library refuses a longer filter, because the library and the source read the
+  parts of a filter with recursive functions.
+- The structures of a Container share the parsed form of a JSON value. The parse takes longer than the filter.
 - The query of a Container goes after the key in the Subject of a Row. A namespace ignores the text after the `?`.
 
 ## The source of a Fetched container
@@ -62,6 +65,18 @@ The library keeps each structure and publishes it with the `CompatibilityPublish
 including a Cached container without a refinement. The `CachingPublisher` adds an element to its cache when the element is
 inserted. When a Row moves, the cache then holds the element two times, and a late peer receives both. A Cached container
 still publishes the values of its Rows with the `CachingPublisher`, which sends a JSON patch when the patch is smaller.
+
+The library collects changes into a batch and publishes it at a pause of `structureDebounce`, or after one second. When a
+batch changes at least 1,000 Rows and an eighth of the structure, the library sorts the Rows once and publishes an image.
+A message holds at most 65,535 elements. A larger structure is an image and the messages that add the other Rows.
+
+A mapping can change its target to a Container that Liberator already has. Liberator then adds the new Rows to the Rows of
+the previous target. The library therefore publishes an empty image for the source of the mapping before the new target.
+It does this only for a Container that the same `bind` call binds, because the source of a record cannot receive a
+Container.
+
+`RefinementBenchmark` measures the filter, the sort and the changes. Run it with
+`./gradlew :reactive:datasourcex-reactive-core:jmh -PjmhIncludes=RefinementBenchmark`.
 
 ## Considered options
 

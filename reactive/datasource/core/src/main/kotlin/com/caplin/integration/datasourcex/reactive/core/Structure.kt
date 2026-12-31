@@ -1,6 +1,7 @@
 package com.caplin.integration.datasourcex.reactive.core
 
 import com.caplin.datasource.SubjectStatus
+import com.caplin.datasource.messaging.container.ContainerMessage
 import com.caplin.datasource.publisher.Publisher
 import com.caplin.integration.datasourcex.util.PathAndQuery
 import java.util.concurrent.locks.ReentrantLock
@@ -21,10 +22,15 @@ internal class Structure(
     /** The status and the message of an empty structure. */
     data class Notice(val message: String, val status: SubjectStatus)
 
-    /** The Subject of a Row and its position in a structure. */
-    class PlacedRow(val path: RowPath, val position: SortKey)
+    private companion object {
+        /** A batch with fewer changes is always sent as changes, as in the Refiner. */
+        const val MIN_CHANGES_FOR_IMAGE = 1000
 
-    private val rows = mutableListOf<PlacedRow>()
+        /** Liberator receives no elements from a message with more elements. */
+        const val MAX_ELEMENTS = 65_535
+    }
+
+    private val rows = PlacedRows()
     private val positions = hashMapOf<RowPath, SortKey>()
     private var isOpen = false
     private var isClosed = false
@@ -34,9 +40,8 @@ internal class Structure(
     fun open(initial: List<PlacedRow>) {
         lock.withLock {
             if (isClosed) return
-            rows += initial
-            rows.sortBy { it.position }
-            rows.forEach { positions[it.path] = it.position }
+            rows.replaceAll(initial)
+            initial.forEach { positions[it.path] = it.position }
             isOpen = true
             publishImage()
         }
@@ -46,34 +51,55 @@ internal class Structure(
     fun update(changes: Map<RowPath, SortKey?>) {
         lock.withLock {
             if (isClosed) return
-            val message by lazy { createMessage(isImage = false) }
-            var isChanged = false
-            changes.forEach { (path, position) ->
-                val previous = positions[path]
-                if (previous == position || (previous != null && previous.isSameAs(position)))
-                    return@forEach
-                val previousIndex = previous?.let(::indexOf)
-                if (previousIndex != null) {
-                    val _ = rows.removeAt(previousIndex)
-                }
-                if (position == null) {
-                    val _ = positions.remove(path)
-                    message.removeElement(path.pathAndQuery.value)
+            val moved = changes.filter { (path, position) -> !isAt(path, position) }
+            if (moved.isEmpty()) return
+            // For many changes, one sort and an image cost less than a search for each change.
+            if (moved.size >= MIN_CHANGES_FOR_IMAGE && moved.size >= rows.size / 8) replace(moved)
+            else move(moved)
+        }
+    }
+
+    private fun isAt(path: RowPath, position: SortKey?): Boolean {
+        val previous = positions[path]
+        return if (previous == null || position == null) previous === position
+        else previous.compareTo(position) == 0
+    }
+
+    private fun replace(changes: Map<RowPath, SortKey?>) {
+        changes.forEach { (path, position) ->
+            if (position == null) positions.remove(path) else positions[path] = position
+        }
+        rows.replaceAll(positions.map { (path, position) -> PlacedRow(path, position) })
+        createImage().forEach { publisher.publishToSubscribedPeers(it) }
+    }
+
+    private fun move(changes: Map<RowPath, SortKey?>) {
+        val message by lazy { createMessage(isImage = false) }
+        var isChanged = false
+        changes.forEach { (path, position) ->
+            val element = path.pathAndQuery.value
+            val previous = positions[path]
+            if (position == null) {
+                rows.remove(previous!!)
+                val _ = positions.remove(path)
+                message.removeElement(element)
+            } else {
+                positions[path] = position
+                val row = PlacedRow(path, position)
+                if (previous == null) {
+                    val index = rows.insert(row)
+                    if (index == rows.size - 1) message.addElement(element)
+                    else message.insertElement(element, index)
                 } else {
-                    val index = -(indexOf(position) + 1)
-                    rows.add(index, PlacedRow(path, position))
-                    positions[path] = position
-                    if (index == previousIndex) return@forEach
                     // Liberator moves an element that the structure already has. The index is the
                     // position after the move.
-                    if (previousIndex == null && index == rows.lastIndex)
-                        message.addElement(path.pathAndQuery.value)
-                    else message.insertElement(path.pathAndQuery.value, index)
+                    val index = rows.move(previous, row) ?: return@forEach
+                    message.insertElement(element, index)
                 }
-                isChanged = true
             }
-            if (isChanged) publisher.publishToSubscribedPeers(message)
+            isChanged = true
         }
+        if (isChanged) publisher.publishToSubscribedPeers(message)
     }
 
     /** Stops the publication. A cancelled job can still have a change to publish. */
@@ -107,20 +133,26 @@ internal class Structure(
     }
 
     private fun publishImage() {
-        val message = createMessage(isImage = true)
-        rows.forEach { message.addElement(it.path.pathAndQuery.value) }
-        publisher.publishInitialMessage(message)
+        val messages = createImage()
+        publisher.publishInitialMessage(messages.first())
+        // The other peers also receive these messages. They already have the Rows in this order.
+        messages.drop(1).forEach { publisher.publishToSubscribedPeers(it) }
         notice?.let(::publishNotice)
     }
+
+    /** Returns an image, and the messages that add the Rows that the image cannot hold. */
+    private fun createImage(): List<ContainerMessage> =
+        (0 until maxOf(rows.size, 1) step MAX_ELEMENTS).map { start ->
+            val message = createMessage(isImage = start == 0)
+            for (index in start until minOf(start + MAX_ELEMENTS, rows.size)) message.addElement(
+                rows[index].path.pathAndQuery.value,
+            )
+            message
+        }
 
     private fun createMessage(isImage: Boolean) =
         publisher.messageFactory.createContainerMessage(path.value).also {
             it.isDoNotAuthenticate = true
             it.isImage = isImage
         }
-
-    // The sequence makes each position different, so the search finds one Row at most.
-    private fun indexOf(position: SortKey) = rows.binarySearch { it.position.compareTo(position) }
-
-    private fun SortKey.isSameAs(other: SortKey?) = other != null && compareTo(other) == 0
 }

@@ -8,21 +8,33 @@ import java.util.regex.Pattern
 
 internal class FilterParser(private val fieldTypes: Map<String, FieldType>) {
     private companion object {
+        const val MAX_PARTS = 1000
         val FILTER_TYPES = setOf("text", "number")
         val TERM = Regex("([^=!><~#()&|]+)(>=|>|<=|<|!==|!=|==|=|~|#|!)([^=!><~#()&|]*)")
     }
 
-    /**
-     * Splits at the first `&` or `|` outside brackets. The two operators have equal precedence, and
-     * group from the right.
-     */
     fun parse(expression: String): Filter {
         if (expression.isEmpty()) return Filter.All
+        // The library and the source call themselves for each part of a filter. A filter with too
+        // many parts would use all of the stack.
+        require(
+            maxOf(expression.count { it in "&|" }, expression.count { it == '(' }) < MAX_PARTS,
+        ) {
+            "The filter has more than $MAX_PARTS terms or brackets"
+        }
+        return parseExpression(expression)
+    }
+
+    /**
+     * Splits at the first `&` or `|` outside brackets. The two operators have equal precedence, and
+     * group from the right. Only a complete expression can be empty.
+     */
+    private fun parseExpression(expression: String): Filter {
         val unwrapped = unwrap(expression)
         val split = firstOperator(unwrapped)
         if (split == -1) return parseTerm(unwrapped)
-        val first = parse(unwrapped.substring(0, split))
-        val second = parse(unwrapped.substring(split + 1))
+        val first = parseExpression(unwrapped.substring(0, split))
+        val second = parseExpression(unwrapped.substring(split + 1))
         return if (unwrapped[split] == '&') Filter.And(first, second) else Filter.Or(first, second)
     }
 

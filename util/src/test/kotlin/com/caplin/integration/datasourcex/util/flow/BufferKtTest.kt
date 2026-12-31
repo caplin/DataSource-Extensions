@@ -5,6 +5,7 @@ package com.caplin.integration.datasourcex.util.flow
 import app.cash.turbine.test
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.equals.shouldBeEqual
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -12,7 +13,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.toList
 
 class BufferKtTest :
     FunSpec({
@@ -64,6 +67,19 @@ class BufferKtTest :
                 channel.close()
                 awaitComplete()
             }
+        }
+
+        test("bufferingDebounce emits after the longest wait when the upstream never pauses") {
+            flow {
+                    repeat(40) {
+                        emit(it)
+                        delay(10)
+                    }
+                }
+                .bufferingDebounce(100.milliseconds, maxWait = 150.milliseconds)
+                .toList()
+                .also { it.size shouldBeGreaterThan 1 }
+                .flatten() shouldBeEqual (0 until 40).toList()
         }
 
         test("bufferingDebounce emits the remaining elements and then the upstream error") {

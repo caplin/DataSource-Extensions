@@ -14,7 +14,10 @@ sealed class ContainerConfig : SubjectConfig() {
      */
     var insertAt: InsertAt = InsertAt.TAIL
 
-    /** Changes to the container structure are debounced and conflated. */
+    /**
+     * Changes to the container structure are debounced and conflated. A change waits for a pause of
+     * this length, for one second at most. A longer [structureDebounce] is also the longest wait.
+     */
     var structureDebounce: Duration =
         Duration.ofMillis(ActiveContainerConfig.STRUCTURE_DEBOUNCE_DEFAULT)
 

@@ -15,6 +15,7 @@ import com.caplin.integration.datasourcex.reactive.api.Sort
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.Companion.NotFound
 import com.caplin.integration.datasourcex.reactive.kotlin.Received.Image
 import com.caplin.integration.datasourcex.util.store.Versioned
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.core.test.TestScope
@@ -24,11 +25,13 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.launch
 
 private const val BOOK = "/TRADES/X"
 
@@ -130,6 +133,10 @@ class RefinedContainerTest :
                 table["${index + 1}"] = Versioned(mapOf("price" to price), 1)
             }
 
+            fun rowsByIndex(index: Int) {
+                table["$index"] = Versioned(mapOf("price" to "$index"), 1)
+            }
+
             context(kind) {
                 test("a filter and a sort decide the rows and their order") {
                     rowsOf("10", "9", "100", "2")
@@ -164,6 +171,58 @@ class RefinedContainerTest :
                     settle()
                     rows("A", subject) shouldContainExactly listOf("1", "3", "2")
                     if (kind == "Fetched") queries shouldHaveSize 1
+                }
+
+                test("changes that never pause still reach the peers") {
+                    rowsOf("10", "20")
+                    bind { refine {} }
+                    val subject = "$BOOK?sort=price:number:ascending"
+                    liberators.request("A", subject)
+                    settle()
+                    val stream = backgroundScope.launch {
+                        var price = 30
+                        while (true) {
+                            upsert("1", "price" to "${price++}")
+                            delay(20.milliseconds)
+                        }
+                    }
+                    eventually(3.seconds) {
+                        rows("A", subject) shouldContainExactly listOf("2", "1")
+                    }
+                    stream.cancel()
+                }
+
+                test("a batch with many changes keeps the order") {
+                    repeat(3000) { rowsByIndex(it) }
+                    bind { refine {} }
+                    val subject = "$BOOK?sort=price:number:ascending"
+                    liberators.request("A", subject)
+                    settle()
+                    rows("A", subject).first() shouldBe "0"
+                    repeat(3000) { upsert("$it", "price" to "${-it}") }
+                    remove("7")
+                    eventually(5.seconds) {
+                        rows("A", subject) shouldBe (2999 downTo 0).filter { it != 7 }.map { "$it" }
+                    }
+                }
+
+                test("a request that arrives as the last request closes receives the changes") {
+                    rowsOf("10", "20")
+                    bind { refine {} }
+                    val subjects = listOf(5, 6).map { "$BOOK?filter=price%3E$it" }
+                    liberators.request("A", subjects[0])
+                    settle()
+                    repeat(50) {
+                        liberators.discard("A", subjects[it % 2])
+                        liberators.request("A", subjects[(it + 1) % 2])
+                        // The container can close, open or read its rows at this moment.
+                        if (it % 3 == 0) delay(1.milliseconds)
+                    }
+                    settle()
+                    rows("A", subjects[0]) shouldContainExactly listOf("1", "2")
+                    upsert("3", "price" to "30")
+                    settle()
+                    rows("A", subjects[0]) shouldContainExactly listOf("1", "2", "3")
                 }
 
                 test("a value that keeps the position publishes only the row") {

@@ -1,4 +1,7 @@
-plugins { `common-library` }
+plugins {
+    `common-library`
+    alias(libs.plugins.jmh)
+}
 
 description = "Common private implementation for Reactive DataSource extensions"
 
@@ -18,6 +21,19 @@ dependencies {
     testImplementation(libs.kotest.assertions)
     testImplementation(libs.kotest.runner)
     testImplementation(libs.turbine)
+
+    jmh(libs.jmh.core)
+    jmh(libs.jmh.generator)
+}
+
+jmh {
+    duplicateClassesStrategy.set(DuplicatesStrategy.EXCLUDE)
+    includes.addAll(providers.gradleProperty("jmhIncludes").map { listOf(it) }.orElse(emptyList()))
+}
+
+// The benchmarks use the internal classes of the module.
+kotlin.target.compilations {
+    named("jmh") { associateWith(getByName("main")) }
 }
 
 apiValidation { ignoredPackages.add("com.caplin.integration.datasourcex.reactive.core") }

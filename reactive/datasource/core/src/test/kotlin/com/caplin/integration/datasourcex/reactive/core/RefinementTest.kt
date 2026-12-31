@@ -52,6 +52,32 @@ class RefinementTest :
             matches("text:a>=b", "a" to "a") shouldBe false
         }
 
+        test("text comparison keeps spaces, letter case and the order of ISO dates") {
+            matches("a= ", "a" to "") shouldBe false
+            matches("a=", "a" to " ") shouldBe false
+            matches("a=x ", "a" to "x") shouldBe false
+            matches("a=X", "a" to "x") shouldBe false
+            matches("a!=X", "a" to "x") shouldBe true
+            val time = "2026-09-28T14@b46@b44.000000Z"
+            val (before, same, after) =
+                listOf("08", "09", "10").map { "2026-$it-28T14:46:44.000000Z" }
+            mapOf(
+                    "<" to listOf(before),
+                    "<=" to listOf(before, same),
+                    ">" to listOf(after),
+                    ">=" to listOf(same, after),
+                    "=" to listOf(same),
+                    "!=" to listOf(before, after),
+                )
+                .forEach { (operator, expected) ->
+                    withClue(operator) {
+                        listOf(before, same, after).filter {
+                            matches("text:a$operator$time", "a" to it)
+                        } shouldBe expected
+                    }
+                }
+        }
+
         test("numeric operators") {
             matches("a==1", "a" to "1.000001") shouldBe true
             matches("a==1", "a" to "1.001") shouldBe false
@@ -61,6 +87,13 @@ class RefinementTest :
             matches("a<10", "a" to "x") shouldBe false
             matches("a<=10", "a" to "10") shouldBe true
             matches("a>=-1", "a" to "-0.5") shouldBe true
+            matches("a==0", "a" to "0") shouldBe true
+            matches("a==0", "a" to "") shouldBe false
+            matches("a==0", "a" to " ") shouldBe false
+            matches("a==5", "a" to "NZDUSD") shouldBe false
+            matches("a>5", "a" to " 1e1 ") shouldBe true
+            matches("a<5", "a" to "-Infinity") shouldBe true
+            matches("a>5", "a" to 12345678901234567) shouldBe true
         }
 
         test("regular expressions match a part of the value") {
@@ -80,10 +113,22 @@ class RefinementTest :
             matches("a=1&b=1|c=1", "a" to "2", "c" to "1") shouldBe false
             matches("(a=1&b=1)|c=1", "a" to "2", "c" to "1") shouldBe true
             matches("((a=1))", "a" to "1") shouldBe true
+            val ranges = "((((a>5))&((a<7)))|((((b>5))&((b<7)))))"
+            matches(ranges, "a" to "6", "b" to "9") shouldBe true
+            matches(ranges, "a" to "9", "b" to "6") shouldBe true
+            matches(ranges, "a" to "5", "b" to "7") shouldBe false
+            val rates = "(((a>=0&a<=3)|(a>=4&a<=5)|(a>=5&a<=6)|a>=8)&b#^FI.*$)"
+            listOf("2", "3.5", "5", "7", "9").filter {
+                matches(rates, "a" to it, "b" to "Fixed")
+            } shouldBe listOf("2", "5", "9")
+            matches(rates, "a" to "2", "b" to "A Fixed") shouldBe false
         }
 
         test("an escape stands for a reserved character") {
-            matches("a=x@1y@2@0@3@6", "a" to "x(y)@&=") shouldBe true
+            matches("a=@0@1@2@3@4@5@6@7@8@9@a@b@c@d@e", "a" to "@()&|!=><~#:,?;") shouldBe true
+            matches("a@bb=x", "a:b" to "x") shouldBe true
+            matches("a~^@1EUR@4USD@2$", "a" to "USD") shouldBe true
+            shouldThrow<IllegalArgumentException> { parse("filter=a%3D@A") }
             shouldThrow<IllegalArgumentException> { parse("filter=a%3D@z") }
             shouldThrow<IllegalArgumentException> { parse("filter=a%3D@") }
         }
@@ -91,6 +136,9 @@ class RefinementTest :
         test("one element of an array is sufficient") {
             matches("a=x", "a" to listOf("y", "x")) shouldBe true
             matches("a>5", "a" to listOf(1, 2)) shouldBe false
+            matches("a==5", "a" to listOf(5, 6)) shouldBe true
+            matches("a=2017", "a" to listOf(2015, 2017)) shouldBe true
+            matches("a~30\\.0", "a" to listOf(30.0, 1)) shouldBe true
         }
 
         test("a declared type replaces the type of an ordered comparison") {
@@ -116,6 +164,32 @@ class RefinementTest :
             ) shouldContainExactly listOf(null, "x", "-1.5e1", "9", "10")
             sorted("sort=a:number:descending", "a", "10", "x", "9", null) shouldContainExactly
                 listOf("10", "9", "x", null)
+        }
+
+        test("a number sort accepts each form of a number") {
+            // Each value is greater than the value before it, and some are equal as a `double`.
+            val numbers =
+                listOf(
+                    "-1e400",
+                    "-12345678901234567890",
+                    "-1.50",
+                    "-.5",
+                    "0",
+                    "+.25",
+                    "0.3",
+                    "7",
+                    "12345678901234567",
+                    "12345678901234568",
+                    "123456789012345678",
+                    "1234567890123456789.1",
+                    "1234567890123456789.2",
+                    "1e400",
+                )
+            sorted("sort=a:number:ascending", "a", *numbers.reversed().toTypedArray()) shouldBe
+                numbers
+            // The values without a digit at the end, or with two points, are text.
+            sorted("sort=a:number:ascending", "a", "1", "2.", "1.2.3", "-", "", null) shouldBe
+                listOf(null, "2.", "1.2.3", "-", "", "1")
         }
 
         test("a text sort compares text") {
@@ -183,6 +257,12 @@ class RefinementTest :
         test("a request that the library cannot serve is refused") {
             listOf(
                     "filter=${encode("a")}",
+                    "filter=${encode("(==5)")}",
+                    "filter=${encode("|a>5")}",
+                    "filter=${encode("a>5&")}",
+                    "filter=${encode("a>5&()")}",
+                    "filter=${encode("()")}",
+                    "filter=${encode("(a{^b$)")}",
                     "filter=${encode("(a>15")}",
                     "filter=${encode("(a=1)&(b=2")}",
                     "filter=${encode("a=1)")}",
@@ -331,6 +411,17 @@ class RefinementTest :
                 .map { (index, pair) -> SortKey(order, { pair }, index.toLong()) to pair }
                 .sortedBy { it.first }
                 .map { it.second } shouldBe listOf("E", "EUR/GBP", "EURUSD", "GBP_USD", "USD/JPY")
+        }
+
+        test("a filter has at most 1,000 terms, and at most 1,000 brackets") {
+            fun terms(count: Int) = (1..count).joinToString("|") { "a=$it" }
+            fun brackets(count: Int) = "(".repeat(count) + "a=1" + ")".repeat(count)
+            matches(terms(1000), "a" to "1000") shouldBe true
+            matches(terms(1000), "a" to "1001") shouldBe false
+            matches(brackets(999), "a" to "1") shouldBe true
+            listOf(terms(1001), brackets(1001)).forEach {
+                shouldThrow<IllegalArgumentException> { parse("filter=${encode(it)}") }
+            }
         }
 
         test("a slow regular expression stops") {

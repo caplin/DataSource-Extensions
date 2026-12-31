@@ -163,7 +163,30 @@ private constructor(
         }
 
         private fun parseNumber(text: String): BigDecimal? =
-            if (NUMBER_PATTERN.matches(text)) BigDecimal(text.trim()) else null
+            parseShortNumber(text)
+                ?: if (NUMBER_PATTERN.matches(text)) BigDecimal(text.trim()) else null
+
+        /**
+         * Returns the number, or `null` when only [NUMBER_PATTERN] can decide. Most numbers are
+         * short and have no exponent. A sort of many Rows is much faster without the expression.
+         */
+        private fun parseShortNumber(text: String): BigDecimal? {
+            if (text.length !in 1..18 || text.last() !in '0'..'9') return null
+            var digits = 0L
+            var scale = -1
+            for (index in text.indices) {
+                val char = text[index]
+                when {
+                    char in '0'..'9' -> {
+                        digits = digits * 10 + (char - '0')
+                        if (scale >= 0) scale++
+                    }
+                    char == '.' && scale < 0 -> scale = 0
+                    index > 0 || (char != '-' && char != '+') -> return null
+                }
+            }
+            return BigDecimal.valueOf(if (text[0] == '-') -digits else digits, maxOf(scale, 0))
+        }
 
         private fun String.isDigits(length: Int) = this.length == length && all { it in '0'..'9' }
     }

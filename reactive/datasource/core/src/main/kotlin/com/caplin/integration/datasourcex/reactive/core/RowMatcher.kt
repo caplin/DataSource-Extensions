@@ -38,6 +38,8 @@ internal fun Filter.toMatcher(): RowMatcher =
             RowMatcher { row ->
                 when (val value = row.read(field)) {
                     null -> false
+                    // Most values are text, and this check is faster than the check for a list.
+                    is String -> accepts(value)
                     is List<*> -> value.any { it != null && accepts(it) }
                     else -> accepts(value)
                 }
@@ -96,12 +98,20 @@ private fun Comparison.toPredicate(): (Any) -> Boolean =
 /** Accepts the forms that the Refiner accepts, which include a hexadecimal number and `NaN`. */
 private fun doubleOf(value: Any): Double? =
     if (value is Number) value.toDouble()
-    else
+    else {
+        val text = textOf(value)
         try {
-            java.lang.Double.parseDouble(textOf(value))
+            if (text.canBeNumber()) java.lang.Double.parseDouble(text) else null
         } catch (_: NumberFormatException) {
             null
         }
+    }
+
+/** Whether the first character can start a number. An exception for each Row is slow. */
+private fun String.canBeNumber(): Boolean {
+    val first = firstOrNull() ?: return false
+    return first <= '9' || startsWith("NaN") || startsWith("Infinity")
+}
 
 private fun Operator.accepts(order: Int) =
     when (this) {

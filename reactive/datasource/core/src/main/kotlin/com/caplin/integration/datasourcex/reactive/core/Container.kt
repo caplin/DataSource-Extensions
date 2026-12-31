@@ -5,7 +5,6 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerEvent
 import com.caplin.integration.datasourcex.reactive.api.InsertAt
 import com.caplin.integration.datasourcex.reactive.api.RowOrder
 import com.caplin.integration.datasourcex.util.LogField
-import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.mutate
@@ -42,7 +41,16 @@ internal class Container<T : Any>(
         val sequence: Long,
         val value: MutableStateFlow<T>,
         @Volatile var order: RowOrder?,
-    )
+    ) {
+        @Volatile private var latest: Pair<T, FieldReader>? = null
+
+        /** Returns the reader of the current value. All the structures share it. */
+        fun reader(readerOf: (T) -> FieldReader): FieldReader {
+            val current = value.value
+            latest?.let { (value, reader) -> if (value === current) return reader }
+            return readerOf(current).also { latest = current to it }
+        }
+    }
 
     private sealed interface ContainerState<out T> {
         data object Initialising : ContainerState<Nothing>
@@ -69,7 +77,7 @@ internal class Container<T : Any>(
 
         flowWithPath(containerPath.pathAndQuery) { supplier(containerPath) }
             .onStart { emit(ContainerEvent.Bulk(emptyList())) }
-            .bufferingDebounce(config.structureDebounce)
+            .batches(config)
             .collect { containerEvents ->
                 val changed = linkedSetOf<RowPath>()
                 // A Row that is removed and inserted in one batch keeps its position and its peers.
@@ -150,7 +158,7 @@ internal class Container<T : Any>(
         contents(isRow = false).collect { content ->
             fun place(path: RowPath) =
                 content.rows[path]?.let { row ->
-                    view.place(readerOf(row.value.value), row.sequence, row.order)
+                    view.place(row.reader(readerOf), row.sequence, row.order)
                 }
             if (isLimited) {
                 structure.update(content.changed.associateWith(::place))
@@ -162,7 +170,7 @@ internal class Container<T : Any>(
             isLimited = content.rows.isNotEmpty()
             val rows =
                 content.rows.keys.mapNotNull { path ->
-                    place(path)?.let { Structure.PlacedRow(path, it) }
+                    place(path)?.let { PlacedRow(path, it) }
                 }
             val limit = config.limit()
             val listed = if (limit == null) rows else rows.sortedBy { it.position }.take(limit)

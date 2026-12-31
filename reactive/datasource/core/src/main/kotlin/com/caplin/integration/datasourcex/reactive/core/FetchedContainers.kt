@@ -15,7 +15,6 @@ import com.caplin.integration.datasourcex.reactive.api.InsertAt
 import com.caplin.integration.datasourcex.reactive.api.RowOrder
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.util.PathAndQuery
-import com.caplin.integration.datasourcex.util.flow.bufferingDebounce
 import com.caplin.integration.datasourcex.util.store.Version
 import com.caplin.integration.datasourcex.util.store.Versioned
 import java.util.concurrent.TimeoutException
@@ -50,6 +49,15 @@ internal class FetchedContainers<T : Any>(
     private val readerOf: (T) -> FieldReader,
     private val createImage: MessageFactory.(path: PathAndQuery, value: T) -> Message,
 ) {
+    /** A change of a Row, with a reader that all the structures share. */
+    private class RowChange<T : Any>(
+        val version: Version,
+        val event: RowEvent<T>,
+        readerOf: (T) -> FieldReader,
+    ) {
+        val reader = (event as? RowEvent.Upsert)?.let { readerOf(it.value) }
+    }
+
     /** What a structure last read for a Row. */
     private class KnownRow(
         var version: Version,
@@ -66,7 +74,7 @@ internal class FetchedContainers<T : Any>(
         val changes = Channel<Pair<RowPath, SortKey?>>(Channel.UNLIMITED)
 
         /** The changes that arrive before the keys are read. */
-        private var early: MutableList<Versioned<RowEvent<T>>>? = mutableListOf()
+        private var early: MutableList<RowChange<T>>? = mutableListOf()
         private val rows = hashMapOf<String, KnownRow>()
         private var inserted = 0L
 
@@ -76,8 +84,8 @@ internal class FetchedContainers<T : Any>(
         fun versionOf(key: String): Version? = rows[key]?.takeUnless { it.isRemoved }?.version
 
         /** Returns the Rows to list. */
-        fun onKeys(keys: Map<String, RowVersion>, limit: Int?): List<Structure.PlacedRow> {
-            val listed = mutableListOf<Structure.PlacedRow>()
+        fun onKeys(keys: Map<String, RowVersion>, limit: Int?): List<PlacedRow> {
+            val listed = mutableListOf<PlacedRow>()
             var sequence = 0L
             keys.forEach { (key, row) ->
                 val position =
@@ -86,7 +94,7 @@ internal class FetchedContainers<T : Any>(
                 rows[key] = KnownRow(row.version, sequence++, position, row.order)
                 if (position != null)
                     listed +=
-                        Structure.PlacedRow(
+                        PlacedRow(
                             containerPath.rowPath(key, config.rowPathSuffix),
                             position,
                         )
@@ -101,12 +109,12 @@ internal class FetchedContainers<T : Any>(
             changes.forEach { onChange(it) }
         }
 
-        fun onChange(change: Versioned<RowEvent<T>>) {
+        fun onChange(change: RowChange<T>) {
             early?.let {
                 it += change
                 return
             }
-            val event = change.value
+            val event = change.event
             val key = event.key
             val rowPath = containerPath.rowPath(key, config.rowPathSuffix)
             val known = rows[key]
@@ -121,7 +129,7 @@ internal class FetchedContainers<T : Any>(
                         val sequence = known?.sequence ?: nextSequence()
                         val order = event.order ?: known?.order
                         known?.order = order
-                        view.place(readerOf(event.value), sequence, order).also { position ->
+                        view.place(change.reader!!, sequence, order).also { position ->
                             if (known == null)
                                 rows[key] = KnownRow(change.version, sequence, position, order)
                         }
@@ -243,7 +251,8 @@ internal class FetchedContainers<T : Any>(
         }
 
         private fun onChange(change: Versioned<RowEvent<T>>) {
-            structures.forEach { it.onChange(change) }
+            val rowChange = RowChange(change.version, change.value, readerOf)
+            structures.forEach { it.onChange(rowChange) }
             val rowPath = path.rowPath(change.value.key, config.rowPathSuffix)
             val row = rowsByContainer[path]?.get(rowPath) ?: return
             when (val event = change.value) {
@@ -330,7 +339,7 @@ internal class FetchedContainers<T : Any>(
                 val isKeySetComplete = view.isComplete && (limit == null || keys.size < limit)
                 container.onOpened(open, source, isKeySetComplete)
             }
-            open.changes.consumeAsFlow().bufferingDebounce(config.structureDebounce).collect {
+            open.changes.consumeAsFlow().batches(config).collect {
                 lock.withLock {
                     // The latest position of each Row replaces the earlier positions.
                     val changes = it.toMap()

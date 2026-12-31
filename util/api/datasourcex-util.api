@@ -240,6 +240,7 @@ public final class com/caplin/integration/datasourcex/util/TimeoutKt {
 public final class com/caplin/integration/datasourcex/util/flow/BufferKt {
 	public static final fun bufferingDebounce (Lkotlinx/coroutines/flow/Flow;J)Lkotlinx/coroutines/flow/Flow;
 	public static final fun bufferingDebounce (Lkotlinx/coroutines/flow/Flow;Ljava/time/Duration;)Lkotlinx/coroutines/flow/Flow;
+	public static final fun bufferingDebounce-5qebJ5I (Lkotlinx/coroutines/flow/Flow;JJ)Lkotlinx/coroutines/flow/Flow;
 	public static final fun bufferingDebounce-HG0u8IE (Lkotlinx/coroutines/flow/Flow;J)Lkotlinx/coroutines/flow/Flow;
 }
 

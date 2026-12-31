@@ -62,11 +62,12 @@ internal class JsonContext(private val dataSource: DataSource) {
         }
 
     /**
-     * Reads the fields of [value] from its JSON tree. The tree is read for the first field only.
+     * Reads the fields of [value] from its JSON tree. The tree is read for the first field only,
+     * because this takes much longer than a filter or a sort. Use one reader for each value.
      */
     fun readerOf(value: Any): FieldReader {
         val root by
-            lazy(LazyThreadSafetyMode.NONE) {
+            lazy(LazyThreadSafetyMode.PUBLICATION) {
                 jsonHandler.let { it.toObject(it.toJsonTree(toJsonValue(value)), Any::class.java) }
             }
         return FieldReader { field ->

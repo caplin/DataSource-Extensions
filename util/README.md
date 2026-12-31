@@ -28,7 +28,7 @@ transformations.
 
 | Operator | Description |
 | --- | --- |
-| `bufferingDebounce` | Buffers elements until a quiet period elapses, then emits them as a `List`. |
+| `bufferingDebounce` | Buffers elements until a quiet period elapses, then emits them as a `List`. An optional longest wait limits the delay when the upstream never pauses. |
 | `throttleLatest` | Emits at most once per interval, keeping the latest value and dropping older ones. |
 | `flatMapFirst` | Applies a function to the first element together with the entire upstream flow. |
 | `demultiplexBy` | Groups elements by a key selector and processes each group's sub-flow. |
