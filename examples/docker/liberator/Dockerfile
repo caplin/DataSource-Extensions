@@ -1,4 +1,4 @@
-FROM docker-release.caplin.com/platform/core:8.0.9 AS platform
+FROM docker-release.caplin.com/platform/core:8.0.22 AS platform
 
 USER root
 

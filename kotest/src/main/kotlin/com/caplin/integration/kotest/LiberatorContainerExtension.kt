@@ -54,7 +54,7 @@ class LiberatorContainerExtension(
     private companion object {
         const val LIBERATOR_HTTP_PORT = 18080
         const val LIBERATOR_DATA_SOURCE_PORT = 19000
-        const val DEFAULT_BASE_IMAGE = "docker-release.caplin.com/platform/core:8.0.19"
+        const val DEFAULT_BASE_IMAGE = "docker-release.caplin.com/platform/core:8.0.22"
     }
 
     /**
