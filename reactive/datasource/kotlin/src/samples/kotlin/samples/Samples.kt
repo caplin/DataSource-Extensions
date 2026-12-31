@@ -6,9 +6,11 @@ import com.caplin.integration.datasourcex.reactive.api.ContainerQuery
 import com.caplin.integration.datasourcex.reactive.api.FieldType
 import com.caplin.integration.datasourcex.reactive.api.RowVersion
 import com.caplin.integration.datasourcex.reactive.api.Sort
+import com.caplin.integration.datasourcex.reactive.api.fetchedContainer
 import com.caplin.integration.datasourcex.reactive.kotlin.bind
 import com.caplin.integration.datasourcex.util.ObjectMappingToken
 import com.caplin.integration.datasourcex.util.batching
+import com.caplin.integration.datasourcex.util.store.FlowStore
 import com.caplin.integration.datasourcex.util.store.Versioned
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +42,33 @@ class Samples {
                             fetch = { id -> trade(id) },
                             changes = { trades.changes(pathVariables.getValue("book")) },
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    class Trade(val book: String, val price: String)
+
+    fun fetchedFromStore(
+        dataSource: DataSource,
+        store: FlowStore<Long, Trade>,
+        versions: suspend (book: String) -> Map<Long, RowVersion>,
+    ) {
+        dataSource.bind {
+            to("trades") {
+                fetchedContainer {
+                    record {
+                        pattern("/trades/{book}") {
+                            val book = pathVariables.getValue("book")
+                            store.fetchedContainer(
+                                keys = { versions(book) },
+                                rowKey = Long::toString,
+                                storeKey = String::toLongOrNull,
+                                predicate = { _, trade -> trade.book == book },
+                                transform = { mapOf("price" to it.price) },
+                            )
+                        }
                     }
                 }
             }

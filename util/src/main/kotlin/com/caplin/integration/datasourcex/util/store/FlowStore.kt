@@ -52,6 +52,9 @@ interface FlowStore<K : Any, V : Any> {
      * ordered against [asFlow]: a value just published as a delta may not be visible here yet.
      */
     fun get(key: K): V?
+
+    /** Does the same as [get], and also returns the version of the value. */
+    fun getVersioned(key: K): Versioned<V>?
 }
 
 /**

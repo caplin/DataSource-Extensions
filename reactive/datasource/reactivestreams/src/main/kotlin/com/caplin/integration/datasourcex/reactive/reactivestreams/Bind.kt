@@ -8,8 +8,6 @@ import com.caplin.integration.datasourcex.reactive.core.Binder
 import com.caplin.integration.datasourcex.reactive.core.IFlowAdapter
 import com.caplin.integration.datasourcex.reactive.core.ScopedDataSource
 import java.util.function.Consumer
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.reactive.asFlow
 import kotlinx.coroutines.reactive.asPublisher
@@ -61,15 +59,13 @@ class Bind internal constructor(private val binder: Binder) {
          *   that Liberator fills with a username (`%u` or `%U`). Liberator does not encode a
          *   username.
          */
-        @OptIn(DelicateCoroutinesApi::class)
         @JvmSynthetic
         fun using(
             dataSource: DataSource,
             decodeUsernameObjectMappings: Boolean = false,
             bind: Bind.() -> Unit,
         ) {
-            Bind(Binder(ScopedDataSource(dataSource, GlobalScope), decodeUsernameObjectMappings))
-                .also(bind)
+            Bind(Binder(ScopedDataSource(dataSource), decodeUsernameObjectMappings)).also(bind)
         }
     }
 

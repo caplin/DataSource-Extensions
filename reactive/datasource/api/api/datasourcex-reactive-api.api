@@ -366,6 +366,11 @@ public final class com/caplin/integration/datasourcex/reactive/api/Filter$Term :
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/caplin/integration/datasourcex/reactive/api/FlowStoreContainerKt {
+	public static final fun fetchedContainer (Lcom/caplin/integration/datasourcex/util/store/FlowStore;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lcom/caplin/integration/datasourcex/reactive/api/FetchedContainer;
+	public static synthetic fun fetchedContainer$default (Lcom/caplin/integration/datasourcex/util/store/FlowStore;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/caplin/integration/datasourcex/reactive/api/FetchedContainer;
+}
+
 public final class com/caplin/integration/datasourcex/reactive/api/InsertAt : java/lang/Enum {
 	public static final field HEAD Lcom/caplin/integration/datasourcex/reactive/api/InsertAt;
 	public static final field TAIL Lcom/caplin/integration/datasourcex/reactive/api/InsertAt;

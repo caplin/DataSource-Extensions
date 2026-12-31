@@ -41,6 +41,10 @@ query applies to a refined container and to a container with a limit. Other sour
 [batching][com.caplin.integration.datasourcex.util.batching] reads the rows that several peers or clients request at about
 the same time in one query.
 
+`FlowStore.fetchedContainer` makes the source of a container from a store:
+
+@sample samples.Samples.fetchedFromStore
+
 ## Refined containers
 
 When the configuration of the binding calls `refine`, a peer can request an active container with a filter and an order. The binding calculates the

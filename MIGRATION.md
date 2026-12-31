@@ -66,10 +66,17 @@ A version holds one number for each source of a value. `Versioned.version`, `Ver
 results of `StoreWriter` change from `Long` to `Version`.
 
 - `Versioned`, `VersionedMapEvent.Upsert` and `VersionedMapEvent.Removed` keep a constructor that takes a `Long`.
+- `FlowStore` and `AsyncFlowStore` have a new function, `getVersioned`. A class that implements one of them must supply it.
 - In a `StoreWriter`, return `Version(number)` from `write`, `writeAll` and `delete`.
 - In place of `a.version > b.version`, use `a.version.isNewerThan(b.version)`.
 - In JSON, a version with one number is a number. A version with several numbers is an array.
 - Version 4.0 changes the Fory form of `VersionedMapEvent`. Upgrade the applications that exchange it at the same time.
+
+### Lifecycle
+
+- The bindings of a `LifecycleDataSource` now end when it stops. `stop()` and `close()` stop the connections, then cancel
+  the suppliers and their flows. The bindings of another `DataSource` run until the process ends.
+- `LifecycleDataSource` has a new property, `bindingScope`. A class that implements the interface must supply it.
 
 ### Logs
 

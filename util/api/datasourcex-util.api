@@ -84,6 +84,7 @@ public final class com/caplin/integration/datasourcex/util/KLogger {
 public abstract interface class com/caplin/integration/datasourcex/util/LifecycleDataSource : com/caplin/datasource/DataSource, java/lang/AutoCloseable {
 	public static final field Companion Lcom/caplin/integration/datasourcex/util/LifecycleDataSource$Companion;
 	public abstract fun awaitConnected (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getBindingScope ()Lkotlinx/coroutines/CoroutineScope;
 	public abstract fun getPeerStates ()Lkotlinx/coroutines/flow/SharedFlow;
 }
 
@@ -661,6 +662,7 @@ public abstract interface class com/caplin/integration/datasourcex/util/store/As
 	public abstract fun asFlow (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)Lkotlinx/coroutines/flow/Flow;
 	public static synthetic fun asFlow$default (Lcom/caplin/integration/datasourcex/util/store/AsyncFlowStore;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
 	public abstract fun get (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getVersioned (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun valueFlow (Ljava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
 }
 
@@ -681,6 +683,7 @@ public abstract interface class com/caplin/integration/datasourcex/util/store/Fl
 	public static synthetic fun asFlow$default (Lcom/caplin/integration/datasourcex/util/store/FlowStore;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
 	public abstract fun get (Ljava/lang/Object;)Ljava/lang/Object;
 	public abstract fun getAsync ()Lcom/caplin/integration/datasourcex/util/store/AsyncFlowStore;
+	public abstract fun getVersioned (Ljava/lang/Object;)Lcom/caplin/integration/datasourcex/util/store/Versioned;
 	public abstract fun valueFlow (Ljava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
 }
 

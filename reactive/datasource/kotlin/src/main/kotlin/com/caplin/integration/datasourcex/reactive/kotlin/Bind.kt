@@ -8,19 +8,18 @@ import com.caplin.integration.datasourcex.reactive.core.Binder
 import com.caplin.integration.datasourcex.reactive.core.IFlowAdapter
 import com.caplin.integration.datasourcex.reactive.core.ScopedDataSource
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.Flow
 
 /**
- * DSL entrypoint for binding [Flow] publishers to [DataSource] endpoints.
+ * DSL entrypoint for binding [Flow] publishers to [DataSource] endpoints. The bindings of a
+ * [LifecycleDataSource][com.caplin.integration.datasourcex.util.LifecycleDataSource] end when it
+ * stops.
  *
  * @param decodeUsernameObjectMappings whether the bindings URL-decode the path variables that
  *   Liberator fills with a username (`%u` or `%U`). Liberator does not encode a username.
  */
-@OptIn(DelicateCoroutinesApi::class)
 fun DataSource.bind(decodeUsernameObjectMappings: Boolean = false, bind: Bind.() -> Unit) {
-    bind(GlobalScope, decodeUsernameObjectMappings, bind)
+    Bind(Binder(ScopedDataSource(this), decodeUsernameObjectMappings)).also(bind)
 }
 
 internal fun DataSource.bind(

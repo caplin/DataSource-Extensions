@@ -40,14 +40,16 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
     // Blocking on a miss; the caller dispatches it, as with the transactional operations.
     override fun get(key: K): V? = readThrough(key)?.valueOrNull()
 
+    override fun getVersioned(key: K): Versioned<V>? = readThrough(key)?.versionedOrNull()
+
     private fun readThrough(key: K): CacheEntry<V>? = cache.getOrLoad(key, loader::load)
 
     // Suspending [get] for the [async] view: a cache hit returns inline; only a miss is dispatched.
-    internal suspend fun getSuspending(key: K): V? {
+    internal suspend fun getSuspending(key: K): CacheEntry<V>? {
         cache.getIfPresent(key)?.let {
-            return it.valueOrNull()
+            return it
         }
-        return withContext(dispatcher) { cache.getOrLoad(key, loader::load) }?.valueOrNull()
+        return withContext(dispatcher) { cache.getOrLoad(key, loader::load) }
     }
 
     override fun asFlow(
@@ -103,11 +105,14 @@ internal abstract class AbstractFlowStore<K : Any, V : Any>(
         .distinctUntilChanged()
 }
 
-private fun <V> CacheEntry<V>.valueOrNull(): V? =
+internal fun <V> CacheEntry<V>.valueOrNull(): V? =
     when (this) {
         is Live -> value
         is Tombstone -> null
     }
+
+internal fun <V : Any> CacheEntry<V>.versionedOrNull(): Versioned<V>? =
+    valueOrNull()?.let { Versioned(it, version) }
 
 internal fun <V : Any> VersionedMapEvent<*, V>.toEntry(): CacheEntry<V> =
     when (this) {
